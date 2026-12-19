@@ -25,11 +25,16 @@ private struct SummaryDragState {
     var pointerLocation: CGPoint
 }
 
+private struct SummaryResizeState {
+    let kind: SummaryModuleKind
+    let startSize: GridSize
+}
+
 struct SummaryView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var isEditing = false
     @State private var dragState: SummaryDragState?
-    @State private var pickedUpKind: SummaryModuleKind?
+    @State private var resizeState: SummaryResizeState?
     @State private var showModulesSheet = false
     @State private var showCheckInSheet = false
     @State private var showResetConfirm = false
@@ -83,18 +88,39 @@ struct SummaryView: View {
                                     unit: unit,
                                     gap: gap,
                                     onCheckIn: { showCheckInSheet = true },
-                                    onBeginEditing: { beginEditing() },
-                                    onPickUp: { beginPickup(kind: config.kind) },
-                                    onMoveChanged: { value in
-                                        handleMoveChanged(value, kind: config.kind)
-                                    },
-                                    onMoveEnded: { finishDragging() }
+                                    onBeginEditing: { beginEditing() }
                                 )
                                 .offset(isBeingDragged ? dragOffset(for: config.kind) : .zero)
                                 .zIndex(isBeingDragged ? 10 : 0)
                             }
                         }
                         .coordinateSpace(name: "summaryDashboard")
+                        .overlay {
+                            if isEditing {
+                                SummaryGridInteractionView(
+                                    frames: gridFrames,
+                                    kinds: visibleModules.map(\.kind),
+                                    onMoveBegan: { kind, point in
+                                        beginMove(kind: kind, at: point)
+                                    },
+                                    onMoveChanged: { kind, point in
+                                        updateMove(kind: kind, at: point)
+                                    },
+                                    onMoveEnded: {
+                                        finishDragging()
+                                    },
+                                    onResizeBegan: { kind in
+                                        beginResize(kind: kind)
+                                    },
+                                    onResizeChanged: { kind, translation in
+                                        updateResize(kind: kind, translation: translation)
+                                    },
+                                    onResizeEnded: {
+                                        finishResizing()
+                                    }
+                                )
+                            }
+                        }
                         .background {
                             GeometryReader { proxy in
                                 Color.clear.preference(key: SummaryGridWidthKey.self, value: proxy.size.width)
@@ -127,7 +153,7 @@ struct SummaryView: View {
                 .padding(.bottom, 40)
             }
             .background(InraAmbientBackground())
-            .scrollDisabled(isEditing && pickedUpKind != nil)
+            .scrollDisabled(isEditing && (dragState != nil || resizeState != nil))
             .navigationTitle("摘要")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -187,7 +213,7 @@ struct SummaryView: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color.inraAccent)
                 .padding(.top, 2)
-            Text("编辑模式：轻扫仍然可以滚动；长按选中模块后再拖动换位，其他模块会实时补位；拖动右下角的实心小三角调整大小。完成后点右上角「完成」。")
+            Text("编辑模式：轻扫仍然可以滚动；长按选中模块后再拖动换位（选中时有震动），其他模块会实时补位；拖动右下角的实心小三角调整大小。完成后点右上角「完成」。")
                 .font(.caption)
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -262,16 +288,10 @@ struct SummaryView: View {
         }
     }
 
-    private func beginPickup(kind: SummaryModuleKind) {
-        guard pickedUpKind == nil else { return }
-        pickedUpKind = kind
-        InraHaptics.impact(.heavy)
-    }
-
     private func finishEditing() {
         withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
             dragState = nil
-            pickedUpKind = nil
+            resizeState = nil
             isEditing = false
         }
     }
@@ -279,7 +299,12 @@ struct SummaryView: View {
     private func finishDragging() {
         withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
             dragState = nil
-            pickedUpKind = nil
+        }
+    }
+
+    private func finishResizing() {
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+            resizeState = nil
         }
     }
 
@@ -294,7 +319,7 @@ struct SummaryView: View {
         )
     }
 
-    private func handleMoveChanged(_ value: DragGesture.Value, kind: SummaryModuleKind) {
+    private func beginMove(kind: SummaryModuleKind, at point: CGPoint) {
         let currentVisible = model.summaryLayout.filter(\.visible)
         let frames = DashboardGridFrameCalculator.compute(
             width: gridWidth,
@@ -304,34 +329,36 @@ struct SummaryView: View {
         ).frames
         guard let index = currentVisible.firstIndex(where: { $0.kind == kind }),
               index < frames.count else { return }
+        let frame = frames[index]
+        InraHaptics.impact(.heavy)
+        dragState = SummaryDragState(
+            kind: kind,
+            grabOffset: CGSize(width: point.x - frame.minX, height: point.y - frame.minY),
+            pointerLocation: point
+        )
+    }
 
-        if dragState == nil {
-            let frame = frames[index]
-            dragState = SummaryDragState(
-                kind: kind,
-                grabOffset: CGSize(
-                    width: value.startLocation.x - frame.minX,
-                    height: value.startLocation.y - frame.minY
-                ),
-                pointerLocation: value.location
-            )
-        } else if dragState?.kind == kind {
-            dragState?.pointerLocation = value.location
-        } else {
-            return
-        }
+    private func updateMove(kind: SummaryModuleKind, at point: CGPoint) {
+        guard dragState?.kind == kind else { return }
+        dragState?.pointerLocation = point
+        let currentVisible = model.summaryLayout.filter(\.visible)
+        let frames = DashboardGridFrameCalculator.compute(
+            width: gridWidth,
+            sizes: currentVisible.map(\.size),
+            columns: columns,
+            gap: gap
+        ).frames
 
         // Physical insertion: count where the pointer sits in reading order
         // among the other modules. The dragged module is inserted there and
         // all other modules immediately close the gap.
-        let pointer = value.location
         var insertIndex = 0
         for (otherIndex, config) in currentVisible.enumerated()
         where config.kind != kind && otherIndex < frames.count {
             let frame = frames[otherIndex]
             let centerY = frame.midY
-            let isBeforePointer = centerY < pointer.y - 1
-                || (abs(centerY - pointer.y) <= 1 && frame.midX < pointer.x)
+            let isBeforePointer = centerY < point.y - 1
+                || (abs(centerY - point.y) <= 1 && frame.midX < point.x)
             if isBeforePointer { insertIndex += 1 }
         }
 
@@ -341,6 +368,32 @@ struct SummaryView: View {
         if desiredOrder != currentVisible.map(\.kind) {
             withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
                 model.reorderVisibleSummaryModules(desiredOrder)
+            }
+        }
+    }
+
+    private func beginResize(kind: SummaryModuleKind) {
+        guard let config = model.summaryLayout.first(where: { $0.kind == kind }) else { return }
+        resizeState = SummaryResizeState(kind: kind, startSize: config.size)
+        InraHaptics.impact(.light, intensity: 0.75)
+    }
+
+    private func updateResize(kind: SummaryModuleKind, translation: CGSize) {
+        guard let state = resizeState, state.kind == kind, unit > 0 else { return }
+        let rawWidth = Double(state.startSize.width) + Double(translation.width / (unit + gap))
+        let rawHeight = Double(state.startSize.height) + Double(translation.height / (unit + gap))
+        guard let snapped = kind.allowedSizes.min(by: { lhs, rhs in
+            let ldx = Double(lhs.width) - rawWidth
+            let ldy = Double(lhs.height) - rawHeight
+            let rdx = Double(rhs.width) - rawWidth
+            let rdy = Double(rhs.height) - rawHeight
+            return ldx * ldx + ldy * ldy < rdx * rdx + rdy * rdy
+        }) else { return }
+        let current = model.summaryLayout.first(where: { $0.kind == kind })?.size
+        if current != snapped {
+            InraHaptics.impact(.light, intensity: 0.75)
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                model.setSummaryModuleSize(kind, size: snapped)
             }
         }
     }
@@ -362,11 +415,6 @@ struct SummaryModuleTile: View {
     let gap: CGFloat
     let onCheckIn: () -> Void
     let onBeginEditing: () -> Void
-    let onPickUp: () -> Void
-    let onMoveChanged: (DragGesture.Value) -> Void
-    let onMoveEnded: () -> Void
-
-    @State private var dragStartSize: GridSize?
 
     private var style: SummaryTileStyle {
         config.kind == .recovery ? .hero : .standard
@@ -390,6 +438,7 @@ struct SummaryModuleTile: View {
             let width = proxy.size.width
             let height = proxy.size.height
             let cornerRadius = min(28, max(18, min(width, height) * 0.22))
+            let cornerInset = cornerRadius * (1 - 1 / sqrt(2))
             let padding: CGFloat = config.size.width == 1
                 ? 9
                 : min(18, max(11, min(width, height) * 0.085))
@@ -403,36 +452,6 @@ struct SummaryModuleTile: View {
                     .allowsHitTesting(!isEditing)
 
                 if isEditing {
-                    // Transparent move layer. A quick swipe does not pass the
-                    // long-press requirement, so the enclosing ScrollView can
-                    // still scroll. Once picked up, scroll is disabled while
-                    // the module follows the pointer and the grid reflows.
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(Color.clear)
-                        .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                        .simultaneousGesture(
-                            LongPressGesture(minimumDuration: 0.32, maximumDistance: 24)
-                                .sequenced(
-                                    before: DragGesture(
-                                        minimumDistance: 0,
-                                        coordinateSpace: .named("summaryDashboard")
-                                    )
-                                )
-                                .onChanged { value in
-                                    switch value {
-                                    case .first(true):
-                                        onPickUp()
-                                    case .second(true, let drag?):
-                                        onMoveChanged(drag)
-                                    default:
-                                        break
-                                    }
-                                }
-                                .onEnded { _ in
-                                    onMoveEnded()
-                                }
-                        )
-
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .strokeBorder(
                             Color.inraAccent.opacity(0.78),
@@ -442,7 +461,9 @@ struct SummaryModuleTile: View {
 
                     resizeHandle
                         .frame(width: 44, height: 44)
-                        .position(x: width - 2, y: height - 2)
+                        .position(x: width - cornerInset, y: height - cornerInset)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(width: width, height: height)
@@ -500,46 +521,15 @@ struct SummaryModuleTile: View {
         ZStack {
             InraSolidTriangle()
                 .fill(style.primary.opacity(0.78))
-                .frame(width: 9, height: 9)
+                .frame(width: 8, height: 8)
                 .rotationEffect(.degrees(-45))
-                .offset(x: -8, y: -8)
+                .offset(x: -4.5, y: -4.5)
             InraSolidTriangle()
                 .fill(Color.inraAccent)
-                .frame(width: 9, height: 9)
+                .frame(width: 8, height: 8)
                 .rotationEffect(.degrees(135))
-                .offset(x: 8, y: 8)
+                .offset(x: 4.5, y: 4.5)
         }
-        .contentShape(Rectangle())
-        .accessibilityLabel("拖动右下角调整\(config.kind.title)大小")
-        .accessibilityHint("向左上缩小，向右下放大，自动吸附到常用尺寸")
-        .accessibilityAddTraits(.isButton)
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 0, coordinateSpace: .named("summaryDashboard"))
-                .onChanged { value in
-                    guard unit > 0 else { return }
-                    if dragStartSize == nil { dragStartSize = config.size }
-                    guard let start = dragStartSize else { return }
-                    let rawWidth = Double(start.width) + Double(value.translation.width / (unit + gap))
-                    let rawHeight = Double(start.height) + Double(value.translation.height / (unit + gap))
-                    guard let snapped = config.kind.allowedSizes.min(by: { lhs, rhs in
-                        distance(lhs, rawWidth, rawHeight) < distance(rhs, rawWidth, rawHeight)
-                    }) else { return }
-                    let current = model.summaryLayout.first(where: { $0.kind == config.kind })?.size
-                    if current != snapped {
-                        InraHaptics.impact(.light, intensity: 0.65)
-                        model.setSummaryModuleSize(config.kind, size: snapped)
-                    }
-                }
-                .onEnded { _ in
-                    dragStartSize = nil
-                }
-        )
-    }
-
-    private func distance(_ size: GridSize, _ width: Double, _ height: Double) -> Double {
-        let dx = Double(size.width) - width
-        let dy = Double(size.height) - height
-        return dx * dx + dy * dy
     }
 }
 
