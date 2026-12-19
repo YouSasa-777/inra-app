@@ -70,8 +70,7 @@ final class HealthKitWriter {
         _ detail: RideDetail,
         pauses: [RidePauseInterval] = [],
         timerStartAt: Date? = nil,
-        zoneSettings: WorkoutZoneSettings? = nil,
-        markerLocation: CLLocation? = nil
+        zoneSettings: WorkoutZoneSettings? = nil
     ) async throws -> HealthKitWritebackOutcome {
         guard HKHealthStore.isHealthDataAvailable() else { throw HealthKitWriterError.unavailable }
         guard let recordedStart = detail.summary.startAt else { throw HealthKitWriterError.missingStart }
@@ -125,29 +124,9 @@ final class HealthKitWriter {
             try await addWorkoutEvents(builder, events: workoutEvents)
         }
 
-        let recordedLocations = makeLocations(detail.records)
-        let locations: [CLLocation]
-        if !recordedLocations.isEmpty {
-            locations = recordedLocations
-        } else if let markerLocation {
-            // Apple's guidance for developer-created indoor workouts is a
-            // workout route containing the single place where it happened.
-            // This is a marker, not a fabricated travelled path.
-            let timestamp = min(max(markerLocation.timestamp, start), endDate)
-            locations = [
-                CLLocation(
-                    coordinate: markerLocation.coordinate,
-                    altitude: markerLocation.altitude,
-                    horizontalAccuracy: max(markerLocation.horizontalAccuracy, 10),
-                    verticalAccuracy: 10,
-                    timestamp: timestamp
-                ),
-            ]
-        } else {
-            locations = []
-        }
+        let locations = makeLocations(detail.records)
         var routeInserted = false
-        if !locations.isEmpty,
+        if locations.count >= 2,
            let candidate = builder.seriesBuilder(for: HKSeriesType.workoutRoute()) as? HKWorkoutRouteBuilder {
             do {
                 try await insertRouteData(candidate, locations: locations)
