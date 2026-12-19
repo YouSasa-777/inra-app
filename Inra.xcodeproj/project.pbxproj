@@ -28,6 +28,7 @@
 		A20000000000000000000019 /* HealthKitWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* HealthKitWriter.swift */; };
 		A20000000000000000000020 /* RideExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* RideExporter.swift */; };
 		A20000000000000000000021 /* RawRideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* RawRideView.swift */; };
+		A20000000000000000000022 /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* LocationProvider.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -54,6 +55,7 @@
 		A10000000000000000000021 /* HealthKitWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitWriter.swift; sourceTree = "<group>"; };
 		A10000000000000000000022 /* RideExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideExporter.swift; sourceTree = "<group>"; };
 		A10000000000000000000023 /* RawRideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RawRideView.swift; sourceTree = "<group>"; };
+		A10000000000000000000024 /* LocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationProvider.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -98,6 +100,7 @@
 				A10000000000000000000021 /* HealthKitWriter.swift */,
 				A10000000000000000000022 /* RideExporter.swift */,
 				A10000000000000000000023 /* RawRideView.swift */,
+				A10000000000000000000024 /* LocationProvider.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -201,6 +204,7 @@
 				A20000000000000000000019 /* HealthKitWriter.swift in Sources */,
 				A20000000000000000000020 /* RideExporter.swift in Sources */,
 				A20000000000000000000021 /* RawRideView.swift in Sources */,
+				A20000000000000000000022 /* LocationProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -269,6 +273,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Inra;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Inra 需要读取你的健康与健身数据，用于展示恢复、训练和趋势。";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Inra 需要把训练和饮食记录写入 Apple 健康。";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Inra 用当前位置为室内骑行标记地点，让 Apple 健身显示地图背景。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -300,6 +305,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Inra;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Inra 需要读取你的健康与健身数据，用于展示恢复、训练和趋势。";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Inra 需要把训练和饮食记录写入 Apple 健康。";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Inra 用当前位置为室内骑行标记地点，让 Apple 健身显示地图背景。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
