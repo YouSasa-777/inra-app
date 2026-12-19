@@ -328,12 +328,10 @@ final class HealthKitWriter {
 
     private func makeMetadata(_ summary: RideSummary, asOutdoor: Bool) -> [String: Any] {
         var metadata: [String: Any] = [
+            HKMetadataKeyIndoorWorkout: summary.isIndoor && !asOutdoor,
             HKMetadataKeySyncIdentifier: "com.yousasa777.inra.igpsport.\(summary.sourceRideId)",
             HKMetadataKeySyncVersion: 1,
         ]
-        if summary.isIndoor && !asOutdoor {
-            metadata[HKMetadataKeyIndoorWorkout] = true
-        }
         if let ascent = summary.ascentM, ascent > 0 {
             metadata[HKMetadataKeyElevationAscended] = HKQuantity(unit: .meter(), doubleValue: ascent)
         }
