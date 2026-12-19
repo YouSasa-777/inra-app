@@ -180,15 +180,13 @@ struct SummaryLayoutEditorView: View {
         let localFrame = CGRect(origin: .zero, size: frame.size)
         let cornerRadius = SummaryResizeGeometry.cornerRadius(for: frame.size)
         let handleCenter = SummaryResizeGeometry.handleCenter(for: localFrame)
-        let offset: CGSize
-        if let state = dragState, state.kind == config.kind {
-            offset = CGSize(
+        let offset: CGSize = {
+            guard let state = dragState, state.kind == config.kind else { return .zero }
+            return CGSize(
                 width: state.pointerLocation.x - state.grabOffset.width - frame.minX,
                 height: state.pointerLocation.y - state.grabOffset.height - frame.minY
             )
-        } else {
-            offset = .zero
-        }
+        }()
 
         ZStack(alignment: .topLeading) {
             SummaryModuleTile(
