@@ -304,26 +304,44 @@ final class InraAppModel: ObservableObject {
 
     /// Writes one ride to Apple Health as a single workout with every writable
     /// sample attached. The local UUID mapping makes a second tap a no-op.
-    func writeRideToHealthKit(id: Int64) async {
+    /// With `replacingExisting`, the old Inra workout and its samples are
+    /// removed first so a corrected write does not leave duplicates behind.
+    func writeRideToHealthKit(id: Int64, replacingExisting: Bool = false) async {
         guard !isWritingBack else { return }
         guard let detail = rideDetail(id: id) else {
             writebackRideID = id
             writebackMessage = "找不到这条骑行的本地数据。"
             return
         }
-        if detail.summary.hkWorkoutUUID != nil || detail.summary.writebackStatus == "written" {
+        if !replacingExisting && (detail.summary.hkWorkoutUUID != nil || detail.summary.writebackStatus == "written") {
             writebackRideID = id
             writebackMessage = "这次骑行已经写入过 Apple 健康，不会重复写入。"
             return
         }
 
         writebackRideID = id
-        writebackMessage = "正在把这次骑行写回 Apple 健康…"
         isWritingBack = true
         defer { isWritingBack = false }
 
         do {
-            let outcome = try await healthWriter.write(detail)
+            if replacingExisting {
+                writebackMessage = "正在移除旧的 Apple 健康记录…"
+                if let uuidString = detail.summary.hkWorkoutUUID, let uuid = UUID(uuidString: uuidString) {
+                    try await healthWriter.deleteWorkout(uuid: uuid)
+                }
+                if let db {
+                    try db.setWriteback(id: id, status: "pending", workoutUUID: nil, error: nil)
+                    rides = try db.fetchRideSummaries()
+                }
+            }
+
+            writebackMessage = "正在把这次骑行写回 Apple 健康…"
+            let pauseInfo = loadPauseInfo(from: detail)
+            let outcome = try await healthWriter.write(
+                detail,
+                pauses: pauseInfo.pauses,
+                timerStartAt: pauseInfo.timerStartAt
+            )
             let warningText = outcome.warnings.isEmpty ? nil : outcome.warnings.joined(separator: "；")
             if let db {
                 do {
@@ -339,7 +357,7 @@ final class InraAppModel: ObservableObject {
                     return
                 }
             }
-            var message = "已写入 Apple 健康 · \(outcome.samplesWritten) 条样本"
+            var message = (replacingExisting ? "已重新写入" : "已写入") + " Apple 健康 · \(outcome.samplesWritten) 条样本"
             if outcome.routeSaved { message += " · 路线已保存" }
             if let warningText { message += " · \(warningText)" }
             writebackMessage = message
@@ -355,6 +373,17 @@ final class InraAppModel: ObservableObject {
             }
             writebackMessage = "写入失败：\(message)"
         }
+    }
+
+    private func loadPauseInfo(from detail: RideDetail) -> (pauses: [RidePauseInterval], timerStartAt: Date?) {
+        guard let db,
+              let filename = detail.summary.rawRelativePath,
+              let url = try? db.rawFileURL(forFilename: filename),
+              let data = try? Data(contentsOf: url),
+              let parsed = try? FITParser.parse(data) else {
+            return ([], nil)
+        }
+        return (parsed.pauses, parsed.timerStartAt)
     }
 
     private static func describe(_ error: Error) -> String {

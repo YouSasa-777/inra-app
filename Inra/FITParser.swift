@@ -238,6 +238,7 @@ struct FITParser {
         guard !parsed.records.isEmpty else { throw FITParserError.noRecords }
         parsed.records.sort { $0.timestamp < $1.timestamp }
         fillFallbackSession(&parsed)
+        fillTimerData(&parsed)
         return parsed
     }
 
@@ -349,6 +350,13 @@ struct FITParser {
                 parsed.softwareVersion = String(format: "%.2f", version / 100.0)
             }
 
+        case 21:
+            // event message: event == 0 is the timer; event_type 0 = start,
+            // 1 = stop, 4 = stop_all. Other event messages are irrelevant here.
+            guard let timestamp = fitDate(fields, 253), integer(fields, 0) == 0 else { return }
+            let eventType = integer(fields, 1) ?? -1
+            parsed.timerEvents.append(RideTimerEvent(timestamp: timestamp, type: eventType))
+
         default:
             break
         }
@@ -382,6 +390,33 @@ struct FITParser {
         }
         if session.maxCadence == nil { session.maxCadence = parsed.records.compactMap(\.cadence).max() }
         parsed.session = session
+    }
+
+    private static func fillTimerData(_ parsed: inout ParsedFit) {
+        let events = parsed.timerEvents.sorted { $0.timestamp < $1.timestamp }
+        guard !events.isEmpty else { return }
+        if let firstStart = events.first(where: { $0.type == 0 })?.timestamp {
+            parsed.timerStartAt = firstStart
+        }
+
+        var pauses: [RidePauseInterval] = []
+        var pendingPauseStart: Date?
+        for event in events {
+            switch event.type {
+            case 0: // timer start (or resume)
+                if let pending = pendingPauseStart, event.timestamp > pending {
+                    pauses.append(RidePauseInterval(start: pending, end: event.timestamp))
+                }
+                pendingPauseStart = nil
+            case 1: // timer stop (pause)
+                pendingPauseStart = event.timestamp
+            case 4: // timer stop_all (end of activity)
+                pendingPauseStart = nil
+            default:
+                break
+            }
+        }
+        parsed.pauses = pauses
     }
 
     // MARK: - FIT scalar decoding

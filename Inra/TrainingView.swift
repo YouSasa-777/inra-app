@@ -198,6 +198,7 @@ struct RideDetailView: View {
     @State private var exportCSV: URL?
     @State private var exportJSON: URL?
     @State private var exportError: String?
+    @State private var showRewriteConfirmation = false
 
     var body: some View {
         ScrollView {
@@ -215,6 +216,17 @@ struct RideDetailView: View {
         .background(InraAmbientBackground())
         .navigationTitle(ride.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .alert("重新写回 Apple 健康？", isPresented: $showRewriteConfirmation) {
+            Button("重新写回", role: .destructive) {
+                Task {
+                    await model.writeRideToHealthKit(id: ride.id, replacingExisting: true)
+                    detail = model.rideDetail(id: ride.id)
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("会先移除 Inra 之前写入的这条训练和关联样本，再用 FIT 里的正确计时重新写入。Apple Watch 或其他 App 的记录不会被改动。")
+        }
         .task(id: ride.id) {
             guard let loaded = model.rideDetail(id: ride.id) else {
                 detail = nil
@@ -446,6 +458,13 @@ struct RideDetailView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.inraAccent)
                         .padding(.top, 2)
+                    Button("重新写回 Apple 健康…") {
+                        showRewriteConfirmation = true
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .disabled(model.isWritingBack)
+                    .padding(.top, 2)
                 }
             }
         }

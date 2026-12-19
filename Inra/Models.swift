@@ -113,10 +113,26 @@ struct ParsedFit {
     var records: [RideRecordPoint] = []
     var laps: [RideLapSummary] = []
     var session: RideSessionSummary?
+    var timerStartAt: Date?
+    var pauses: [RidePauseInterval] = []
+    var timerEvents: [RideTimerEvent] = []
     var manufacturerID: Int?
     var productID: Int?
     var softwareVersion: String?
     var fileCreatedAt: Date?
+}
+
+/// A period during which the bike computer's timer was stopped. FIT stores
+/// this separately from the wall-clock elapsed time; HealthKit represents the
+/// same idea with pause/resume workout events.
+struct RidePauseInterval: Codable, Hashable {
+    let start: Date
+    let end: Date
+}
+
+struct RideTimerEvent: Hashable {
+    let timestamp: Date
+    let type: Int
 }
 
 struct RideDetail {

@@ -66,12 +66,20 @@ final class HealthKitWriter {
         _ = try await store.requestAuthorization(toShare: Self.shareTypes, read: read)
     }
 
-    func write(_ detail: RideDetail) async throws -> HealthKitWritebackOutcome {
+    func write(
+        _ detail: RideDetail,
+        pauses: [RidePauseInterval] = [],
+        timerStartAt: Date? = nil
+    ) async throws -> HealthKitWritebackOutcome {
         guard HKHealthStore.isHealthDataAvailable() else { throw HealthKitWriterError.unavailable }
-        guard let start = detail.summary.startAt else { throw HealthKitWriterError.missingStart }
+        guard let recordedStart = detail.summary.startAt else { throw HealthKitWriterError.missingStart }
+
+        // The FIT timer can start a beat before the first recorded sample. Use
+        // that earlier moment so pause/resume math lands on total_timer_time.
+        let start = timerStartAt.map { min($0, recordedStart) } ?? recordedStart
 
         let lastRecord = detail.records.last?.timestamp
-        let fallbackEnd = start.addingTimeInterval(detail.summary.durationSec ?? 0)
+        let fallbackEnd = recordedStart.addingTimeInterval(detail.summary.durationSec ?? 0)
         let endDate = max(lastRecord ?? fallbackEnd, start.addingTimeInterval(1))
         guard endDate > start else { throw HealthKitWriterError.invalidDates }
 
@@ -98,6 +106,10 @@ final class HealthKitWriter {
             try await addSamples(builder, samples: samplesToAdd)
         }
         try await addMetadata(builder, metadata: makeMetadata(detail.summary))
+        let workoutEvents = makeWorkoutEvents(pauses: pauses, start: start, end: endDate)
+        if !workoutEvents.isEmpty {
+            try await addWorkoutEvents(builder, events: workoutEvents)
+        }
 
         let locations = makeLocations(detail.records)
         var routeBuilder: HKWorkoutRouteBuilder?
@@ -122,6 +134,15 @@ final class HealthKitWriter {
                 if !routeSaved { warnings.append("路线没有保存成功。") }
             } catch {
                 warnings.append("路线保存失败：\(error.localizedDescription)")
+            }
+        }
+
+        if let expected = detail.summary.durationSec, expected > 0 {
+            let difference = abs(workout.duration - expected)
+            if difference > 2 {
+                warnings.append(
+                    "Apple 健康记录的训练时长为 \(InraFormat.compactDuration(workout.duration))，与 FIT 计时 \(InraFormat.compactDuration(expected)) 不一致。"
+                )
             }
         }
 
@@ -259,6 +280,99 @@ final class HealthKitWriter {
         }
     }
 
+    /// FIT timer stops become HealthKit pause events. With pause/resume pairs
+    /// around each break, HKWorkoutBuilder calculates the "体能训练时间" from
+    /// active time instead of wall-clock elapsed time.
+    private func makeWorkoutEvents(
+        pauses: [RidePauseInterval],
+        start: Date,
+        end: Date
+    ) -> [HKWorkoutEvent] {
+        var events: [HKWorkoutEvent] = []
+        for pause in pauses.sorted(by: { $0.start < $1.start }) {
+            let pauseStart = max(pause.start, start)
+            let pauseEnd = min(pause.end, end)
+            guard pauseEnd.timeIntervalSince(pauseStart) > 0.5 else { continue }
+            events.append(HKWorkoutEvent(type: .pause, date: pauseStart, metadata: [:]))
+            events.append(HKWorkoutEvent(type: .resume, date: pauseEnd, metadata: [:]))
+        }
+        return events
+    }
+
+    // MARK: Replacing a workout previously written by Inra
+
+    /// Removes the workout and the samples Inra attached to it (but never
+    /// touches samples from Apple Watch or other apps), so a corrected write
+    /// does not leave duplicate records behind.
+    func deleteWorkout(uuid: UUID) async throws {
+        guard HKHealthStore.isHealthDataAvailable() else { throw HealthKitWriterError.unavailable }
+        let predicate = HKQuery.predicateForObject(with: uuid)
+        let workouts: [HKWorkout] = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[HKWorkout], Error>) in
+            let query = HKSampleQuery(
+                sampleType: HKObjectType.workoutType(),
+                predicate: predicate,
+                limit: 1,
+                sortDescriptors: nil
+            ) { _, samples, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+                }
+            }
+            store.execute(query)
+        }
+        guard let workout = workouts.first else { return }
+
+        let associated = try await objectsAssociated(with: workout)
+        if !associated.isEmpty {
+            try await deleteObjects(associated)
+        }
+        try await deleteObjects([workout])
+    }
+
+    private func objectsAssociated(with workout: HKWorkout) async throws -> [HKObject] {
+        let predicate = HKQuery.predicateForObjects(from: workout)
+        var types: [HKSampleType] = [
+            HKQuantityType.quantityType(forIdentifier: .heartRate)!,
+            HKQuantityType.quantityType(forIdentifier: .cyclingPower)!,
+            HKQuantityType.quantityType(forIdentifier: .cyclingCadence)!,
+            HKQuantityType.quantityType(forIdentifier: .cyclingSpeed)!,
+            HKQuantityType.quantityType(forIdentifier: .distanceCycling)!,
+            HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!,
+            HKSeriesType.workoutRoute(),
+        ]
+        types = Array(Set(types))
+        var found: [HKObject] = []
+        for type in types {
+            let samples: [HKSample] = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[HKSample], Error>) in
+                let query = HKSampleQuery(
+                    sampleType: type,
+                    predicate: predicate,
+                    limit: HKObjectQueryNoLimit,
+                    sortDescriptors: nil
+                ) { _, samples, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume(returning: samples ?? [])
+                    }
+                }
+                store.execute(query)
+            }
+            found.append(contentsOf: samples)
+        }
+        return found
+    }
+
+    private func deleteObjects(_ objects: [HKObject]) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            store.delete(objects) { _, error in
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        }
+    }
+
     // MARK: Continuation bridges around the completion-handler HealthKit API
 
     private func begin(_ builder: HKWorkoutBuilder, at date: Date) async throws {
@@ -280,6 +394,14 @@ final class HealthKitWriter {
     private func addMetadata(_ builder: HKWorkoutBuilder, metadata: [String: Any]) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             builder.addMetadata(metadata) { _, error in
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        }
+    }
+
+    private func addWorkoutEvents(_ builder: HKWorkoutBuilder, events: [HKWorkoutEvent]) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            builder.addWorkoutEvents(events) { _, error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
             }
         }

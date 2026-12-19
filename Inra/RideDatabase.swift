@@ -273,7 +273,7 @@ final class RideDatabase {
     // MARK: Writeback bookkeeping
 
     func setWriteback(id: Int64, status: String, workoutUUID: String?, error: String?) throws {
-        let sql = "UPDATE rides SET writeback_status = ?, hk_workout_uuid = COALESCE(?, hk_workout_uuid), writeback_error = ? WHERE id = ?"
+        let sql = "UPDATE rides SET writeback_status = ?, hk_workout_uuid = ?, writeback_error = ? WHERE id = ?"
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
         bindText(statement, 1, status)
