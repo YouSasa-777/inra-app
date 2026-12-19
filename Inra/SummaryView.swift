@@ -210,7 +210,7 @@ struct SummaryModuleTile: View {
 
                 linkedContent
                     .padding(padding)
-                    .opacity(isEditing ? 0.68 : 1)
+                    .opacity(isEditing ? 0.95 : 1)
                     .allowsHitTesting(!isEditing)
 
                 if isEditing {

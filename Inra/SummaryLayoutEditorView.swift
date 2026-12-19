@@ -189,16 +189,16 @@ struct SummaryLayoutEditorView: View {
         }()
 
         ZStack(alignment: .topLeading) {
-            LayoutEditorPreview(
+            SummaryModuleTile(
                 config: config,
-                cornerRadius: cornerRadius
+                isEditing: true,
+                isBeingDragged: isBeingDragged,
+                unit: unit,
+                gap: gap,
+                onCheckIn: {},
+                onBeginEditing: {}
             )
             .allowsHitTesting(false)
-
-            resizeTriangles(for: config)
-                .frame(width: 44, height: 44)
-                .position(x: handleCenter.x, y: handleCenter.y)
-                .allowsHitTesting(false)
 
             // Whole-module move layer. There is no ScrollView in this editor,
             // so the drag is not competing with a scroll pan.
@@ -262,23 +262,6 @@ struct SummaryLayoutEditorView: View {
         )
         .zIndex(isBeingDragged ? 10 : 0)
         .animation(.spring(response: 0.24, dampingFraction: 0.86), value: isBeingDragged)
-    }
-
-    private func resizeTriangles(for config: SummaryModuleConfig) -> some View {
-        let style: SummaryTileStyle = config.kind == .recovery ? .hero : .standard
-        return ZStack {
-            InraSolidTriangle()
-                .fill(style.primary.opacity(0.78))
-                .frame(width: 8, height: 8)
-                .rotationEffect(.degrees(-45))
-                .offset(x: -4.5, y: -4.5)
-            InraSolidTriangle()
-                .fill(Color.inraAccent)
-                .frame(width: 8, height: 8)
-                .rotationEffect(.degrees(135))
-                .offset(x: 4.5, y: 4.5)
-        }
-        .frame(width: 44, height: 44)
     }
 
     private func handleMoveChanged(
@@ -366,57 +349,6 @@ struct SummaryLayoutEditorView: View {
             withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
                 model.setSummaryModuleSize(kind, size: snapped)
             }
-        }
-    }
-}
-
-/// A calm, readable preview for the layout canvas. It deliberately shows only
-/// the icon, module name and current grid size instead of squeezing the normal
-/// dashboard typography into the auto-fitted canvas.
-private struct LayoutEditorPreview: View {
-    let config: SummaryModuleConfig
-    let cornerRadius: CGFloat
-
-    private var style: SummaryTileStyle {
-        config.kind == .recovery ? .hero : .standard
-    }
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            let shortest = min(width, height)
-            let padding = max(9, min(16, shortest * 0.12))
-
-            ZStack(alignment: .topLeading) {
-                SummaryTileBackground(style: style, cornerRadius: cornerRadius)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .center, spacing: 5) {
-                        Image(systemName: config.kind.icon)
-                            .font(.system(size: min(18, max(12, shortest * 0.21)), weight: .semibold))
-                            .foregroundStyle(style.accent)
-                        Spacer(minLength: 0)
-                    }
-                    Spacer(minLength: 0)
-                    Text(config.kind.title)
-                        .font(.system(size: min(17, max(11, shortest * 0.22)), weight: .semibold, design: .rounded))
-                        .foregroundStyle(style.primary)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.72)
-                    Text(config.size.label)
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
-                        .foregroundStyle(style.tertiary)
-                }
-                .padding(padding)
-
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        Color.inraAccent.opacity(0.72),
-                        style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])
-                    )
-            }
-            .frame(width: width, height: height)
         }
     }
 }
