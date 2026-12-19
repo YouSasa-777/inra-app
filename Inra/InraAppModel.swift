@@ -58,9 +58,13 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var hasIGPSPORTCredentials = false
     @Published private(set) var accountLabel = ""
     @Published private(set) var storeError: String?
+    @Published private(set) var isWritingBack = false
+    @Published private(set) var writebackRideID: Int64?
+    @Published private(set) var writebackMessage = ""
 
     private let db: RideDatabase?
     private let healthService = HealthSummaryService()
+    private let healthWriter = HealthKitWriter()
     private var bootstrapped = false
     private static let visibleTabsKey = "inra.visible_tabs.v1"
 
@@ -294,6 +298,63 @@ final class InraAppModel: ObservableObject {
     func rawFileURL(for ride: RideSummary) -> URL? {
         guard let db, let filename = ride.rawRelativePath else { return nil }
         return try? db.rawFileURL(forFilename: filename)
+    }
+
+    // MARK: Apple Health writeback
+
+    /// Writes one ride to Apple Health as a single workout with every writable
+    /// sample attached. The local UUID mapping makes a second tap a no-op.
+    func writeRideToHealthKit(id: Int64) async {
+        guard !isWritingBack else { return }
+        guard let detail = rideDetail(id: id) else {
+            writebackRideID = id
+            writebackMessage = "找不到这条骑行的本地数据。"
+            return
+        }
+        if detail.summary.hkWorkoutUUID != nil || detail.summary.writebackStatus == "written" {
+            writebackRideID = id
+            writebackMessage = "这次骑行已经写入过 Apple 健康，不会重复写入。"
+            return
+        }
+
+        writebackRideID = id
+        writebackMessage = "正在把这次骑行写回 Apple 健康…"
+        isWritingBack = true
+        defer { isWritingBack = false }
+
+        do {
+            let outcome = try await healthWriter.write(detail)
+            let warningText = outcome.warnings.isEmpty ? nil : outcome.warnings.joined(separator: "；")
+            if let db {
+                do {
+                    try db.setWriteback(
+                        id: id,
+                        status: "written",
+                        workoutUUID: outcome.workoutUUID.uuidString,
+                        error: warningText
+                    )
+                    rides = try db.fetchRideSummaries()
+                } catch {
+                    writebackMessage = "已写入 Apple 健康，但本地映射保存失败：\(error.localizedDescription)"
+                    return
+                }
+            }
+            var message = "已写入 Apple 健康 · \(outcome.samplesWritten) 条样本"
+            if outcome.routeSaved { message += " · 路线已保存" }
+            if let warningText { message += " · \(warningText)" }
+            writebackMessage = message
+        } catch {
+            let message = Self.describe(error)
+            if let db {
+                do {
+                    try db.setWriteback(id: id, status: "failed", workoutUUID: nil, error: message)
+                    rides = try db.fetchRideSummaries()
+                } catch {
+                    storeError = error.localizedDescription
+                }
+            }
+            writebackMessage = "写入失败：\(message)"
+        }
     }
 
     private static func describe(_ error: Error) -> String {

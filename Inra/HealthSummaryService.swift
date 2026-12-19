@@ -46,11 +46,13 @@ final class HealthSummaryService {
             if let type = HKObjectType.quantityType(forIdentifier: identifier) { read.insert(type) }
         }
         if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { read.insert(sleep) }
+        read.insert(HKSeriesType.workoutRoute())
 
         var share: Set<HKSampleType> = [HKObjectType.workoutType()]
         for identifier in writeQuantityIDs {
             if let type = HKObjectType.quantityType(forIdentifier: identifier) { share.insert(type) }
         }
+        share.insert(HKSeriesType.workoutRoute())
         _ = try await store.requestAuthorization(toShare: share, read: read)
     }
 

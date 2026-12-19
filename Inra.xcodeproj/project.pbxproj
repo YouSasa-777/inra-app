@@ -25,6 +25,9 @@
 		A20000000000000000000016 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000018 /* SettingsView.swift */; };
 		A20000000000000000000017 /* BodyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000019 /* BodyView.swift */; };
 		A20000000000000000000018 /* CapacityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* CapacityView.swift */; };
+		A20000000000000000000019 /* HealthKitWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* HealthKitWriter.swift */; };
+		A20000000000000000000020 /* RideExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* RideExporter.swift */; };
+		A20000000000000000000021 /* RawRideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* RawRideView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,6 +51,9 @@
 		A10000000000000000000018 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A10000000000000000000019 /* BodyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyView.swift; sourceTree = "<group>"; };
 		A10000000000000000000020 /* CapacityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacityView.swift; sourceTree = "<group>"; };
+		A10000000000000000000021 /* HealthKitWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitWriter.swift; sourceTree = "<group>"; };
+		A10000000000000000000022 /* RideExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideExporter.swift; sourceTree = "<group>"; };
+		A10000000000000000000023 /* RawRideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RawRideView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +95,9 @@
 				A10000000000000000000018 /* SettingsView.swift */,
 				A10000000000000000000019 /* BodyView.swift */,
 				A10000000000000000000020 /* CapacityView.swift */,
+				A10000000000000000000021 /* HealthKitWriter.swift */,
+				A10000000000000000000022 /* RideExporter.swift */,
+				A10000000000000000000023 /* RawRideView.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -189,6 +198,9 @@
 				A20000000000000000000016 /* SettingsView.swift in Sources */,
 				A20000000000000000000017 /* BodyView.swift in Sources */,
 				A20000000000000000000018 /* CapacityView.swift in Sources */,
+				A20000000000000000000019 /* HealthKitWriter.swift in Sources */,
+				A20000000000000000000020 /* RideExporter.swift in Sources */,
+				A20000000000000000000021 /* RawRideView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

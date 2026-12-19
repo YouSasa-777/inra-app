@@ -195,6 +195,9 @@ struct RideDetailView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var detail: RideDetail?
     @State private var loadError: String?
+    @State private var exportCSV: URL?
+    @State private var exportJSON: URL?
+    @State private var exportError: String?
 
     var body: some View {
         ScrollView {
@@ -213,9 +216,20 @@ struct RideDetailView: View {
         .navigationTitle(ride.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: ride.id) {
-            detail = model.rideDetail(id: ride.id)
-            if detail == nil {
+            guard let loaded = model.rideDetail(id: ride.id) else {
+                detail = nil
                 loadError = model.storeError ?? "无法读取这条骑行的本地详情。"
+                return
+            }
+            detail = loaded
+            loadError = nil
+            do {
+                let files = try RideExporter.export(detail: loaded)
+                exportCSV = files.csv
+                exportJSON = files.json
+                exportError = nil
+            } catch {
+                exportError = "导出文件生成失败：\(error.localizedDescription)"
             }
         }
     }
@@ -316,6 +330,30 @@ struct RideDetailView: View {
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                     }
+                    HStack(spacing: 8) {
+                        NavigationLink {
+                            RawRideView(ride: ride, records: detail.records)
+                        } label: {
+                            exportChip("逐段浏览", icon: "list.bullet")
+                        }
+                        .buttonStyle(.plain)
+                        if let exportCSV {
+                            ShareLink(item: exportCSV) {
+                                exportChip("CSV", icon: "square.and.arrow.up")
+                            }
+                        }
+                        if let exportJSON {
+                            ShareLink(item: exportJSON) {
+                                exportChip("JSON", icon: "square.and.arrow.up")
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                    if let exportError {
+                        Text(exportError)
+                            .font(.caption)
+                            .foregroundStyle(Color.red)
+                    }
                 } else if let loadError {
                     Text(loadError)
                         .font(.caption)
@@ -348,28 +386,96 @@ struct RideDetailView: View {
         }
     }
 
+    private func exportChip(_ title: String, icon: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+            Text(title)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.inraAccent)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.inraField, in: Capsule())
+    }
+
     private var writebackCard: some View {
         InraCard {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Apple 健康")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.inraText)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Apple 健康")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Spacer(minLength: 8)
+                    Image(systemName: "heart.text.square.fill")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Color.inraAccent)
+                        .accessibilityHidden(true)
+                }
                 Text(writebackText)
                     .font(.footnote)
                     .foregroundStyle(Color.inraSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if model.writebackRideID == ride.id, !model.writebackMessage.isEmpty {
+                    Text(model.writebackMessage)
+                        .font(.caption)
+                        .foregroundStyle(model.writebackMessage.contains("失败") ? Color.red : Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if canWriteBack {
+                    Button {
+                        Task {
+                            await model.writeRideToHealthKit(id: ride.id)
+                            detail = model.rideDetail(id: ride.id)
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if model.writebackRideID == ride.id && model.isWritingBack {
+                                ProgressView().tint(.white)
+                            }
+                            Text(writeButtonTitle)
+                        }
+                    }
+                    .buttonStyle(InraGradientButtonStyle())
+                    .disabled(model.isWritingBack)
+                    .opacity(model.isWritingBack ? 0.7 : 1)
+                    .padding(.top, 2)
+                } else {
+                    Label("已写入 Apple 健康", systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.inraAccent)
+                        .padding(.top, 2)
+                }
             }
         }
     }
 
+    private var currentSummary: RideSummary {
+        detail?.summary ?? ride
+    }
+
+    private var canWriteBack: Bool {
+        currentSummary.hkWorkoutUUID == nil && currentSummary.writebackStatus != "written"
+    }
+
+    private var writeButtonTitle: String {
+        if model.writebackRideID == ride.id && model.isWritingBack { return "正在写回…" }
+        return currentSummary.writebackStatus == "failed" ? "重试写回 Apple 健康" : "写回 Apple 健康"
+    }
+
     private var writebackText: String {
-        switch ride.writebackStatus {
+        let summary = currentSummary
+        switch summary.writebackStatus {
         case "written":
+            if let warning = summary.writebackError, !warning.isEmpty {
+                return "这次骑行已经写入 Apple 健康。\n提醒：\(warning)"
+            }
             return "这次骑行已经写入 Apple 健康。"
         case "failed":
-            return "上次写入失败：\(ride.writebackError ?? "未知错误")"
+            return "上次写入失败：\(summary.writebackError ?? "未知错误")"
         default:
-            return "尚未写回 Apple 健康。写回会包含这次骑行在 HealthKit 中可写的全部字段。"
+            return "写回会在 Apple 健康中创建一条骑行 workout，并把心率、功率、踏频、速度、距离、活动能量等 HealthKit 允许的内容全部关联进去。"
         }
     }
 }
