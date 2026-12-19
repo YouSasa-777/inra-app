@@ -15,7 +15,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # HealthKit workout zones (iOS 27) need the Xcode 27 SDK.
+    runs-on: xcode-27
     timeout-minutes: 20
 
     steps:

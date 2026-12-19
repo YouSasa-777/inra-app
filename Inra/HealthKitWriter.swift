@@ -69,7 +69,8 @@ final class HealthKitWriter {
     func write(
         _ detail: RideDetail,
         pauses: [RidePauseInterval] = [],
-        timerStartAt: Date? = nil
+        timerStartAt: Date? = nil,
+        zoneSettings: WorkoutZoneSettings? = nil
     ) async throws -> HealthKitWritebackOutcome {
         guard HKHealthStore.isHealthDataAvailable() else { throw HealthKitWriterError.unavailable }
         guard let recordedStart = detail.summary.startAt else { throw HealthKitWriterError.missingStart }
@@ -92,13 +93,25 @@ final class HealthKitWriter {
 
         var warnings: [String] = []
         var samplesToAdd: [HKSample] = []
-        for group in makeSampleGroups(detail: detail, start: start, end: endDate) {
+        for group in makeSampleGroups(detail: detail, start: start, end: endDate, pauses: pauses) {
             guard !group.samples.isEmpty else { continue }
             if store.authorizationStatus(for: group.type) == .sharingDenied {
                 warnings.append("「\(group.title)」的写入权限被关闭，未写入 Apple 健康。")
                 continue
             }
             samplesToAdd.append(contentsOf: group.samples)
+        }
+
+        if #available(iOS 27.0, *) {
+            if let zoneSettings {
+                do {
+                    try await configureZones(builder, settings: zoneSettings)
+                } catch {
+                    warnings.append("训练区间没有写入：\(error.localizedDescription)")
+                }
+            } else {
+                warnings.append("没有取得 iGPSPORT 的区间配置，本次未写入心率／功率区间。")
+            }
         }
 
         try await begin(builder, at: start)
@@ -146,6 +159,20 @@ final class HealthKitWriter {
             }
         }
 
+        if #available(iOS 27.0, *), let zoneSettings {
+            let groups = workout.zoneGroupsByType ?? [:]
+            if zoneSettings.hasHeartRateZones,
+               let type = HKObjectType.quantityType(forIdentifier: .heartRate),
+               groups[type] == nil {
+                warnings.append("HealthKit 没有生成心率区间。")
+            }
+            if zoneSettings.hasPowerZones,
+               let type = HKObjectType.quantityType(forIdentifier: .cyclingPower),
+               groups[type] == nil {
+                warnings.append("HealthKit 没有生成功率区间。")
+            }
+        }
+
         return HealthKitWritebackOutcome(
             workoutUUID: workout.uuid,
             samplesWritten: samplesToAdd.count,
@@ -165,7 +192,8 @@ final class HealthKitWriter {
     private func makeSampleGroups(
         detail: RideDetail,
         start: Date,
-        end: Date
+        end: Date,
+        pauses: [RidePauseInterval]
     ) -> [SampleGroup] {
         let records = detail.records.sorted { $0.timestamp < $1.timestamp }
         let perMinute = HKUnit.count().unitDivided(by: .minute())
@@ -217,10 +245,40 @@ final class HealthKitWriter {
             previous = (record.timestamp, distance)
         }
 
+        // HealthKit prorates an energy sample that spans a paused interval
+        // against active time (e.g. 227 kcal over 1939 s became 210 kcal after
+        // pauses were excluded). Keep the full FIT total by covering only the
+        // active intervals, splitting the total proportionally by their length.
         var energySamples: [HKQuantitySample] = []
-        if let calories = detail.summary.calories, calories > 0,
-           let sample = quantitySample(.activeEnergyBurned, unit: .kilocalorie(), value: calories, start: start, end: end) {
-            energySamples.append(sample)
+        if let calories = detail.summary.calories, calories > 0 {
+            let active = activeIntervals(start: start, end: end, pauses: pauses)
+            let activeDuration = active.reduce(0) { $0 + $1.duration }
+            if active.count > 1, activeDuration > 0 {
+                var remaining = calories
+                for (index, interval) in active.enumerated() {
+                    let value = index == active.count - 1
+                        ? remaining
+                        : calories * interval.duration / activeDuration
+                    remaining -= value
+                    if let sample = quantitySample(
+                        .activeEnergyBurned,
+                        unit: .kilocalorie(),
+                        value: value,
+                        start: interval.start,
+                        end: interval.end
+                    ) {
+                        energySamples.append(sample)
+                    }
+                }
+            } else if let sample = quantitySample(
+                .activeEnergyBurned,
+                unit: .kilocalorie(),
+                value: calories,
+                start: start,
+                end: end
+            ) {
+                energySamples.append(sample)
+            }
         }
 
         return [
@@ -252,7 +310,6 @@ final class HealthKitWriter {
     private func makeMetadata(_ summary: RideSummary) -> [String: Any] {
         var metadata: [String: Any] = [
             HKMetadataKeyIndoorWorkout: summary.isIndoor,
-            HKMetadataKeyWorkoutBrandName: "Inra",
             HKMetadataKeySyncIdentifier: "com.yousasa777.inra.igpsport.\(summary.sourceRideId)",
             HKMetadataKeySyncVersion: 1,
         ]
@@ -297,6 +354,59 @@ final class HealthKitWriter {
             events.append(HKWorkoutEvent(type: .resume, date: pauseEnd, metadata: [:]))
         }
         return events
+    }
+
+    private func activeIntervals(
+        start: Date,
+        end: Date,
+        pauses: [RidePauseInterval]
+    ) -> [DateInterval] {
+        guard end > start else { return [] }
+        var result: [DateInterval] = []
+        var cursor = start
+        for pause in pauses.sorted(by: { $0.start < $1.start }) {
+            let pauseStart = max(pause.start, start)
+            let pauseEnd = min(pause.end, end)
+            guard pauseEnd > pauseStart else { continue }
+            if pauseStart > cursor {
+                result.append(DateInterval(start: cursor, end: pauseStart))
+            }
+            cursor = max(cursor, pauseEnd)
+        }
+        if cursor < end {
+            result.append(DateInterval(start: cursor, end: end))
+        }
+        return result
+    }
+
+    @available(iOS 27.0, *)
+    private func configureZones(
+        _ builder: HKWorkoutBuilder,
+        settings: WorkoutZoneSettings
+    ) async throws {
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
+        if settings.hasHeartRateZones,
+           let type = HKObjectType.quantityType(forIdentifier: .heartRate) {
+            let boundaries = settings.heartRateBoundaries.sorted().map {
+                HKQuantity(unit: perMinute, doubleValue: $0)
+            }
+            let zoneConfiguration = try HKWorkoutZoneConfiguration(
+                quantityType: type,
+                zoneBoundaries: boundaries
+            )
+            try await builder.setCustomZoneConfiguration(zoneConfiguration, for: type)
+        }
+        if settings.hasPowerZones,
+           let type = HKObjectType.quantityType(forIdentifier: .cyclingPower) {
+            let boundaries = settings.powerBoundaries.sorted().map {
+                HKQuantity(unit: .watt(), doubleValue: $0)
+            }
+            let zoneConfiguration = try HKWorkoutZoneConfiguration(
+                quantityType: type,
+                zoneBoundaries: boundaries
+            )
+            try await builder.setCustomZoneConfiguration(zoneConfiguration, for: type)
+        }
     }
 
     // MARK: Replacing a workout previously written by Inra

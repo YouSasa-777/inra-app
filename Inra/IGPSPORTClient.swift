@@ -179,6 +179,43 @@ actor IGPSPORTClient {
         return data
     }
 
+    /// Athlete FTP / threshold heart rate and the active zone tables.
+    /// `heartRateComputeMode` selects which heart-rate table iGPSPORT used:
+    /// 0 = max HR, 1 = heart-rate reserve, 2 = lactate threshold.
+    func fetchZoneSettings() async throws -> WorkoutZoneSettings {
+        guard let token else { throw IGPSPORTError.notLoggedIn }
+        let url = try Self.url("mobile/api/v2/User/UserIntervalInfo")
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+        request.setValue("Asia/Shanghai", forHTTPHeaderField: "timezone")
+        request.setValue("https://app.igpsport.cn", forHTTPHeaderField: "Origin")
+        request.setValue("https://app.igpsport.cn/", forHTTPHeaderField: "Referer")
+        request.timeoutInterval = 30
+
+        let data = try await Self.send(request)
+        let envelope = try Self.envelope(data)
+        guard let payload = envelope["data"] as? [String: Any] else { throw IGPSPORTError.invalidResponse }
+        let member = payload["member"] as? [String: Any] ?? [:]
+        let computeMode = Self.intValue(member["heartRateComputeMode"]) ?? 0
+        let preferredKey: String
+        switch computeMode {
+        case 1: preferredKey = "heartRateReserve"
+        case 2: preferredKey = "heartRateLactateThreshold"
+        default: preferredKey = "heartRate"
+        }
+        let heartRate = Self.zoneBoundaries(from: payload[preferredKey])
+            ?? Self.zoneBoundaries(from: payload["heartRate"])
+            ?? []
+        let power = Self.zoneBoundaries(from: payload["power"]) ?? []
+        guard !heartRate.isEmpty || !power.isEmpty else {
+            throw IGPSPORTError.server("没有找到心率／功率区间配置")
+        }
+        return WorkoutZoneSettings(heartRateBoundaries: heartRate, powerBoundaries: power)
+    }
+
     // MARK: Helpers
 
     private static func url(_ path: String) throws -> URL {
@@ -233,6 +270,16 @@ actor IGPSPORTClient {
         if let number = value as? NSNumber { return number.doubleValue }
         if let text = value as? String { return Double(text) }
         return nil
+    }
+
+    /// iGPSPORT's zone tables are [{start, end}, ...] from zone 1 to zone N.
+    /// A HealthKit zone configuration takes the upper boundary of every zone
+    /// except the last, which equals the `start` of every zone after the first.
+    private static func zoneBoundaries(from value: Any?) -> [Double]? {
+        guard let rows = value as? [[String: Any]], rows.count >= 3 else { return nil }
+        let starts = rows.dropFirst().compactMap { doubleValue($0["start"]) }.sorted()
+        guard starts.count >= 2, starts.count <= 8 else { return nil }
+        return starts
     }
 }
 

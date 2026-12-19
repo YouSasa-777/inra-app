@@ -52,6 +52,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var rides: [RideSummary] = []
     @Published private(set) var health = HealthSnapshot.empty
     @Published private(set) var healthStatus = "尚未读取 Apple 健康"
+    @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
     @Published private(set) var isSyncing = false
     @Published private(set) var syncMessage = "尚未同步 iGPSPORT"
     @Published private(set) var signInError: String?
@@ -67,6 +68,7 @@ final class InraAppModel: ObservableObject {
     private let healthWriter = HealthKitWriter()
     private var bootstrapped = false
     private static let visibleTabsKey = "inra.visible_tabs.v1"
+    private static let zoneSettingsKey = "inra.igpsport.zone_settings.v1"
 
     private static let newRidesPerSync = 10
 
@@ -89,6 +91,11 @@ final class InraAppModel: ObservableObject {
         let restored = Self.normalizedTabs(savedTabs.compactMap(InraTab.init(rawValue:)))
         self.visibleTabs = restored
         self.selectedTab = restored.first ?? .today
+
+        if let data = UserDefaults.standard.data(forKey: Self.zoneSettingsKey),
+           let savedZones = try? JSONDecoder().decode(WorkoutZoneSettings.self, from: data) {
+            self.zoneSettings = savedZones
+        }
     }
 
     // MARK: Lifecycle
@@ -159,6 +166,7 @@ final class InraAppModel: ObservableObject {
             try IGPSPORTCredentialsStore.save(IGPSPORTCredentials(username: account, password: password))
             hasIGPSPORTCredentials = true
             accountLabel = account
+            await refreshZoneSettings(using: client)
         } catch {
             let message = Self.describe(error)
             signInError = message
@@ -189,6 +197,7 @@ final class InraAppModel: ObservableObject {
         let client = IGPSPORTClient(username: credentials.username, password: credentials.password)
         do {
             try await client.login()
+            await refreshZoneSettings(using: client)
             try await importNewActivities(using: client)
         } catch {
             syncMessage = "同步失败：\(Self.describe(error))"
@@ -337,10 +346,12 @@ final class InraAppModel: ObservableObject {
 
             writebackMessage = "正在把这次骑行写回 Apple 健康…"
             let pauseInfo = loadPauseInfo(from: detail)
+            let zones = await ensureZoneSettings()
             let outcome = try await healthWriter.write(
                 detail,
                 pauses: pauseInfo.pauses,
-                timerStartAt: pauseInfo.timerStartAt
+                timerStartAt: pauseInfo.timerStartAt,
+                zoneSettings: zones
             )
             let warningText = outcome.warnings.isEmpty ? nil : outcome.warnings.joined(separator: "；")
             if let db {
@@ -384,6 +395,35 @@ final class InraAppModel: ObservableObject {
             return ([], nil)
         }
         return (parsed.pauses, parsed.timerStartAt)
+    }
+
+    private func refreshZoneSettings(using client: IGPSPORTClient) async {
+        do {
+            let settings = try await client.fetchZoneSettings()
+            zoneSettings = settings
+            if let data = try? JSONEncoder().encode(settings) {
+                UserDefaults.standard.set(data, forKey: Self.zoneSettingsKey)
+            }
+        } catch {
+            // Zone configuration is supplementary: never fail a ride sync for it.
+        }
+    }
+
+    private func ensureZoneSettings() async -> WorkoutZoneSettings? {
+        if let zoneSettings { return zoneSettings }
+        guard let credentials = IGPSPORTCredentialsStore.load() else { return nil }
+        let client = IGPSPORTClient(username: credentials.username, password: credentials.password)
+        do {
+            try await client.login()
+            let settings = try await client.fetchZoneSettings()
+            zoneSettings = settings
+            if let data = try? JSONEncoder().encode(settings) {
+                UserDefaults.standard.set(data, forKey: Self.zoneSettingsKey)
+            }
+            return settings
+        } catch {
+            return nil
+        }
     }
 
     private static func describe(_ error: Error) -> String {

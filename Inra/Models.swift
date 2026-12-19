@@ -167,6 +167,22 @@ struct HealthSnapshot: Equatable {
     static let empty = HealthSnapshot()
 }
 
+/// The iGPSPORT zones that were active when a ride was recorded. HealthKit 27
+/// uses "upper bound of each zone except the last" when creating a custom
+/// workout-zone configuration, which is exactly the shape stored here.
+struct WorkoutZoneSettings: Codable, Equatable {
+    let heartRateBoundaries: [Double]
+    let powerBoundaries: [Double]
+
+    var hasHeartRateZones: Bool {
+        (2...8).contains(heartRateBoundaries.count)
+    }
+
+    var hasPowerZones: Bool {
+        (2...8).contains(powerBoundaries.count)
+    }
+}
+
 // MARK: - Formatting helpers
 
 enum InraFormat {
