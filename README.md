@@ -1,10 +1,10 @@
 # Inra
 
-一个只用于自用的 iOS 健康、训练与饮食应用。目前处于 **M0 真机验证收尾**，App 首页暂时是 HealthKit 探针（`HealthProbeView`）。
+一个只用于自用的 iOS 健康、训练与饮食应用。目前 **M0 全部通过，进入 M1**；App 首页暂时仍是 HealthKit 探针（`HealthProbeView`），下一步替换为正式的数据底座和第一条竖切片。
 
 ## 项目计划与验证记录
 
-- [产品与开发路线图 v0.5](docs/ROADMAP.md)
+- [产品与开发路线图 v0.6](docs/ROADMAP.md)
 - [M0 路线 C 验证记录](docs/M0-C-RUNBOOK.md)
 
 ## 当前已验证的事实
@@ -12,7 +12,8 @@
 - 设备：iPhone 17（iOS 27.4 Beta）、Apple Watch Ultra 2。
 - 构建：没有 Mac；GitHub Actions 的 macOS runner 负责编译未签名 IPA。
 - 签名：**Impactor CLI（`plumesign`）** + 免费 Apple ID，每约 7 天重签。Sideloadly 免费重签会丢失 HealthKit entitlement，Inra 不使用它。
-- 真机：已成功读到步数、心率、静息心率、HRV、活动能量、体重、三大营养素、睡眠、体能训练等 HealthKit 样本。
+- 真机：HealthKit 读取成功；心率、活动能量、骑行距离、骑行功率、骑行踏频、骑行速度、骑行 workout 七类写入探针全部成功；Impactor 重签后本地启动次数 1→2，数据保留。
+- iGPSPORT 国内站：私有接口自动登录、活动列表、活动详情和原始 FIT 下载已验证；最新 FIT 解析出 7,227 个逐段记录（功率、心率、踏频、速度、距离、海拔、温度）。
 - Bundle ID：`com.yousasa777.inra`。
 - 私有仓库：`YouSasa-777/inra-app`（不公开源码或健康数据）。
 
@@ -29,6 +30,6 @@
 
 1. 完成 M0 收尾：验证 Impactor 重签后本地数据保留；确定 iGPSPORT → Inra 的导入方式；验证 HealthKit 写回字段。
 2. 进入 M1：数据底座（iGPSPORT FIT 导入、HealthKit 读写、去重、原始/规范存储）与第一条竖切片。
-3. 详细范围、周期和待确认问题见 [路线图 v0.5](docs/ROADMAP.md)。
+3. 详细范围、周期和待确认问题见 [路线图 v0.6](docs/ROADMAP.md)。
 
 > 安全提醒：构建机登录凭据、Apple ID 数据和下载的临时工具都只放在已被 `.gitignore` 忽略的本地目录（`.gh-config/`、`.downloads/`），不要提交到仓库。Apple ID 密码和双重验证码只在本机终端输入，不发给任何人。
