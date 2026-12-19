@@ -1,4 +1,13 @@
 import SwiftUI
+import UIKit
+
+enum InraHaptics {
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle, intensity: CGFloat = 0.9) {
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred(intensity: intensity)
+    }
+}
 
 enum SummaryTileStyle {
     case standard
@@ -20,6 +29,7 @@ struct SummaryView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var isEditing = false
     @State private var dragState: SummaryDragState?
+    @State private var pickedUpKind: SummaryModuleKind?
     @State private var showModulesSheet = false
     @State private var showCheckInSheet = false
     @State private var showResetConfirm = false
@@ -74,6 +84,7 @@ struct SummaryView: View {
                                     gap: gap,
                                     onCheckIn: { showCheckInSheet = true },
                                     onBeginEditing: { beginEditing() },
+                                    onPickUp: { beginPickup(kind: config.kind) },
                                     onMoveChanged: { value in
                                         handleMoveChanged(value, kind: config.kind)
                                     },
@@ -116,6 +127,7 @@ struct SummaryView: View {
                 .padding(.bottom, 40)
             }
             .background(InraAmbientBackground())
+            .scrollDisabled(isEditing && pickedUpKind != nil)
             .navigationTitle("摘要")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -175,7 +187,7 @@ struct SummaryView: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color.inraAccent)
                 .padding(.top, 2)
-            Text("编辑模式：直接按住模块拖动换位，下面的模块会实时让位；拖动右下角的两个小箭头调整大小。完成后点右上角「完成」。")
+            Text("编辑模式：轻扫仍然可以滚动；长按选中模块后再拖动换位，其他模块会实时补位；拖动右下角的实心小三角调整大小。完成后点右上角「完成」。")
                 .font(.caption)
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -244,14 +256,22 @@ struct SummaryView: View {
 
     private func beginEditing() {
         guard !isEditing else { return }
+        InraHaptics.impact(.medium)
         withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
             isEditing = true
         }
     }
 
+    private func beginPickup(kind: SummaryModuleKind) {
+        guard pickedUpKind == nil else { return }
+        pickedUpKind = kind
+        InraHaptics.impact(.heavy)
+    }
+
     private func finishEditing() {
         withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
             dragState = nil
+            pickedUpKind = nil
             isEditing = false
         }
     }
@@ -259,6 +279,7 @@ struct SummaryView: View {
     private func finishDragging() {
         withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
             dragState = nil
+            pickedUpKind = nil
         }
     }
 
@@ -341,6 +362,7 @@ struct SummaryModuleTile: View {
     let gap: CGFloat
     let onCheckIn: () -> Void
     let onBeginEditing: () -> Void
+    let onPickUp: () -> Void
     let onMoveChanged: (DragGesture.Value) -> Void
     let onMoveEnded: () -> Void
 
@@ -381,15 +403,34 @@ struct SummaryModuleTile: View {
                     .allowsHitTesting(!isEditing)
 
                 if isEditing {
-                    // Transparent move layer. It sits below the resize corner,
-                    // which owns its own drag gesture.
+                    // Transparent move layer. A quick swipe does not pass the
+                    // long-press requirement, so the enclosing ScrollView can
+                    // still scroll. Once picked up, scroll is disabled while
+                    // the module follows the pointer and the grid reflows.
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .fill(Color.clear)
                         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                        .gesture(
-                            DragGesture(minimumDistance: 0, coordinateSpace: .named("summaryDashboard"))
-                                .onChanged(onMoveChanged)
-                                .onEnded { _ in onMoveEnded() }
+                        .simultaneousGesture(
+                            LongPressGesture(minimumDuration: 0.32, maximumDistance: 24)
+                                .sequenced(
+                                    before: DragGesture(
+                                        minimumDistance: 0,
+                                        coordinateSpace: .named("summaryDashboard")
+                                    )
+                                )
+                                .onChanged { value in
+                                    switch value {
+                                    case .first(true):
+                                        onPickUp()
+                                    case .second(true, let drag?):
+                                        onMoveChanged(drag)
+                                    default:
+                                        break
+                                    }
+                                }
+                                .onEnded { _ in
+                                    onMoveEnded()
+                                }
                         )
 
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -400,12 +441,11 @@ struct SummaryModuleTile: View {
                         .allowsHitTesting(false)
 
                     resizeHandle
-                        .frame(width: 38, height: 38)
-                        .position(x: width, y: height)
+                        .frame(width: 44, height: 44)
+                        .position(x: width - 2, y: height - 2)
                 }
             }
             .frame(width: width, height: height)
-            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .scaleEffect(isBeingDragged ? 1.03 : 1)
             .shadow(
                 color: Color.black.opacity(isBeingDragged ? 0.24 : 0),
@@ -454,18 +494,20 @@ struct SummaryModuleTile: View {
         }
     }
 
-    /// OriginOS-style resize corner: one small arrow inside the card, one
-    /// outside; the hit target is centered on the bottom-right corner.
+    /// OriginOS-style resize corner: two solid triangles, one inside the card
+    /// and one outside, straddling the bottom-right corner.
     private var resizeHandle: some View {
         ZStack {
-            Image(systemName: "arrow.up.left")
-                .font(.system(size: 9, weight: .black))
-                .foregroundStyle(style.primary.opacity(0.72))
-                .offset(x: -6, y: -6)
-            Image(systemName: "arrow.down.right")
-                .font(.system(size: 9, weight: .black))
-                .foregroundStyle(Color.inraAccent)
-                .offset(x: 6, y: 6)
+            InraSolidTriangle()
+                .fill(style.primary.opacity(0.78))
+                .frame(width: 9, height: 9)
+                .rotationEffect(.degrees(-45))
+                .offset(x: -8, y: -8)
+            InraSolidTriangle()
+                .fill(Color.inraAccent)
+                .frame(width: 9, height: 9)
+                .rotationEffect(.degrees(135))
+                .offset(x: 8, y: 8)
         }
         .contentShape(Rectangle())
         .accessibilityLabel("拖动右下角调整\(config.kind.title)大小")
@@ -484,6 +526,7 @@ struct SummaryModuleTile: View {
                     }) else { return }
                     let current = model.summaryLayout.first(where: { $0.kind == config.kind })?.size
                     if current != snapped {
+                        InraHaptics.impact(.light, intensity: 0.65)
                         model.setSummaryModuleSize(config.kind, size: snapped)
                     }
                 }
@@ -497,6 +540,17 @@ struct SummaryModuleTile: View {
         let dx = Double(size.width) - width
         let dy = Double(size.height) - height
         return dx * dx + dy * dy
+    }
+}
+
+struct InraSolidTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 
