@@ -64,21 +64,8 @@ enum SummaryModuleKind: String, Codable, CaseIterable, Identifiable {
         let fourByOne = GridSize(width: 4, height: 1)
         let fourByTwo = GridSize(width: 4, height: 2)
         let fourByFour = GridSize(width: 4, height: 4)
-
-        switch self {
-        case .recovery:
-            return [twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
-        case .bodyBattery, .fatigue, .sleep, .trainingLoad:
-            return [oneByOne, oneByTwo, twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
-        case .hrv, .restingHR, .steps:
-            return [oneByOne, oneByTwo, twoByOne, twoByTwo, fourByOne, fourByTwo]
-        case .checkIn:
-            return [twoByOne, twoByTwo, fourByOne, fourByTwo]
-        case .recentRide:
-            return [twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo, fourByFour]
-        case .appleWorkout:
-            return [twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
-        }
+        let common = [oneByOne, oneByTwo, twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
+        return self == .recentRide ? common + [fourByFour] : common
     }
 
     var defaultSize: GridSize {
@@ -201,6 +188,23 @@ struct DashboardGridLayout: Layout {
     }
 
     private func compute(width: CGFloat) -> (frames: [CGRect], height: CGFloat) {
+        DashboardGridFrameCalculator.compute(
+            width: width,
+            sizes: sizes,
+            columns: columns,
+            gap: gap
+        )
+    }
+}
+
+/// Shared pure geometry used both by the layout and by the drag interaction.
+enum DashboardGridFrameCalculator {
+    static func compute(
+        width: CGFloat,
+        sizes: [GridSize],
+        columns: Int,
+        gap: CGFloat
+    ) -> (frames: [CGRect], height: CGFloat) {
         guard width > 0, columns > 0 else { return ([], 0) }
         let unit = (width - gap * CGFloat(columns - 1)) / CGFloat(columns)
         guard unit > 0 else { return ([], 0) }
