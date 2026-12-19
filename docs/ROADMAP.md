@@ -1,5 +1,7 @@
 # Inra 产品与开发路线图
 
+> **v0.4 修订进行中（2026-12-19）**：骑行数据流已由你更正为 **iGPSPORT → Inra → Apple 健康**。Inra 需要直接导入 iGPSPORT 数据并把骑行写入 HealthKit；Intervals.icu 不再作为 Apple 健康的写入方。等 C 路线的 HealthKit 验证结果出来后，再据此重写数据层、写入范围和周期，发布 v0.4。本文件中尚未改写的“Intervals.icu → Apple 健康 → Inra”段落暂以本说明为准。
+>
 > 版本：v0.3（根据第二轮反馈修订） · 2026-12-19  
 > 状态：已切换到纯 Windows 的 C 路线并完成范围收缩；先过 M0 的 HealthKit 真机验证，再进入功能开发  
 > 现有工程骨架：[README](../README.md) · [Inra.xcodeproj](../Inra.xcodeproj)
