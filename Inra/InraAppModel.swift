@@ -52,6 +52,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var rides: [RideSummary] = []
     @Published private(set) var health = HealthSnapshot.empty
     @Published private(set) var healthStatus = "尚未读取 Apple 健康"
+    @Published private(set) var healthHistoryStatus = "尚未同步健康历史"
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
     @Published private(set) var isSyncing = false
     @Published private(set) var syncMessage = "尚未同步 iGPSPORT"
@@ -65,6 +66,7 @@ final class InraAppModel: ObservableObject {
 
     private let db: RideDatabase?
     private let healthService = HealthSummaryService()
+    private let healthSyncService = HealthKitSyncService()
     private let healthWriter = HealthKitWriter()
     private var bootstrapped = false
     private static let visibleTabsKey = "inra.visible_tabs.v1"
@@ -142,6 +144,22 @@ final class InraAppModel: ObservableObject {
             healthStatus = "已更新 \(Date().formatted(date: .omitted, time: .shortened))"
         } catch {
             healthStatus = "读取失败：\(error.localizedDescription)"
+        }
+        await syncHealthHistory()
+    }
+
+    private func syncHealthHistory() async {
+        guard let db else { return }
+        healthHistoryStatus = "正在回补最近 90 天健康历史…"
+        do {
+            let summary = try await healthSyncService.sync(database: db)
+            var text = "已缓存 HRV \(summary.hrvCount) 条 · 静息心率 \(summary.restingHeartRateCount) 条 · 睡眠 \(summary.sleepCount) 段"
+            if let warning = summary.warning, !warning.isEmpty {
+                text += " · \(warning)"
+            }
+            healthHistoryStatus = text
+        } catch {
+            healthHistoryStatus = "健康历史同步失败：\(error.localizedDescription)"
         }
     }
 

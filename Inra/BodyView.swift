@@ -77,6 +77,11 @@ struct BodyView: View {
                         .font(.caption2)
                         .foregroundStyle(Color.inraTertiaryText)
                         .padding(.horizontal, 4)
+                    Text(model.healthHistoryStatus)
+                        .font(.caption2)
+                        .foregroundStyle(Color.inraTertiaryText)
+                        .padding(.horizontal, 4)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 4)

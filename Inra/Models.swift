@@ -183,6 +183,24 @@ struct WorkoutZoneSettings: Codable, Equatable {
     }
 }
 
+struct StoredHealthSample {
+    let kind: String
+    let uuid: String
+    let startAt: Date
+    let endAt: Date
+    let value: Double
+    let unit: String?
+    let sourceName: String?
+    let sourceBundleID: String?
+}
+
+struct HealthHistorySummary: Equatable {
+    let hrvCount: Int
+    let restingHeartRateCount: Int
+    let sleepCount: Int
+    let warning: String?
+}
+
 // MARK: - Formatting helpers
 
 enum InraFormat {

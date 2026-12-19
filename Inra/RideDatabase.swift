@@ -116,7 +116,21 @@ final class RideDatabase {
             UNIQUE(source, source_ride_id)
         );
         CREATE INDEX IF NOT EXISTS rides_start_at_idx ON rides(start_at DESC);
-        PRAGMA user_version = 1;
+        CREATE TABLE IF NOT EXISTS health_samples (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL,
+            uuid TEXT NOT NULL UNIQUE,
+            start_at REAL NOT NULL,
+            end_at REAL NOT NULL,
+            value REAL,
+            unit TEXT,
+            source_name TEXT,
+            source_bundle_id TEXT,
+            synced_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS health_samples_kind_start_idx
+            ON health_samples(kind, start_at);
+        PRAGMA user_version = 2;
         """)
     }
 
@@ -281,6 +295,78 @@ final class RideDatabase {
         bindText(statement, 3, error)
         sqlite3_bind_int64(statement, 4, id)
         guard sqlite3_step(statement) == SQLITE_DONE else { throw queryError() }
+    }
+
+    // MARK: HealthKit history
+
+    func upsertHealthSamples(_ samples: [StoredHealthSample]) throws {
+        guard !samples.isEmpty else { return }
+        let sql = """
+            INSERT OR REPLACE INTO health_samples
+                (kind, uuid, start_at, end_at, value, unit, source_name, source_bundle_id, synced_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+        try exec("BEGIN IMMEDIATE")
+        do {
+            for sample in samples {
+                bindText(statement, 1, sample.kind)
+                bindText(statement, 2, sample.uuid)
+                bindDate(statement, 3, sample.startAt)
+                bindDate(statement, 4, sample.endAt)
+                bindDouble(statement, 5, sample.value)
+                bindText(statement, 6, sample.unit)
+                bindText(statement, 7, sample.sourceName)
+                bindText(statement, 8, sample.sourceBundleID)
+                bindDouble(statement, 9, Date().timeIntervalSince1970)
+                guard sqlite3_step(statement) == SQLITE_DONE else { throw queryError() }
+                sqlite3_reset(statement)
+                sqlite3_clear_bindings(statement)
+            }
+            try exec("COMMIT")
+        } catch {
+            _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+            throw error
+        }
+    }
+
+    func deleteHealthSamples(uuids: [String]) throws {
+        guard !uuids.isEmpty else { return }
+        let statement = try prepare("DELETE FROM health_samples WHERE uuid = ?")
+        defer { sqlite3_finalize(statement) }
+        try exec("BEGIN IMMEDIATE")
+        do {
+            for uuid in uuids {
+                bindText(statement, 1, uuid)
+                guard sqlite3_step(statement) == SQLITE_DONE else { throw queryError() }
+                sqlite3_reset(statement)
+                sqlite3_clear_bindings(statement)
+            }
+            try exec("COMMIT")
+        } catch {
+            _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+            throw error
+        }
+    }
+
+    func healthSampleCounts() throws -> [String: Int] {
+        let statement = try prepare("SELECT kind, COUNT(*) FROM health_samples GROUP BY kind")
+        defer { sqlite3_finalize(statement) }
+        var result: [String: Int] = [:]
+        while true {
+            let step = sqlite3_step(statement)
+            if step == SQLITE_ROW {
+                if let kind = Self.text(statement, 0) {
+                    result[kind] = Int(sqlite3_column_int(statement, 1))
+                }
+            } else if step == SQLITE_DONE {
+                break
+            } else {
+                throw queryError()
+            }
+        }
+        return result
     }
 
     // MARK: C API helpers
