@@ -4,7 +4,7 @@
 
 ## 项目计划与验证记录
 
-- [产品与开发路线图 v0.4](docs/ROADMAP.md)
+- [产品与开发路线图 v0.5](docs/ROADMAP.md)
 - [M0 路线 C 验证记录](docs/M0-C-RUNBOOK.md)
 
 ## 当前已验证的事实
@@ -29,6 +29,6 @@
 
 1. 完成 M0 收尾：验证 Impactor 重签后本地数据保留；确定 iGPSPORT → Inra 的导入方式；验证 HealthKit 写回字段。
 2. 进入 M1：数据底座（iGPSPORT FIT 导入、HealthKit 读写、去重、原始/规范存储）与第一条竖切片。
-3. 详细范围、周期和待确认问题见 [路线图 v0.4](docs/ROADMAP.md)。
+3. 详细范围、周期和待确认问题见 [路线图 v0.5](docs/ROADMAP.md)。
 
 > 安全提醒：构建机登录凭据、Apple ID 数据和下载的临时工具都只放在已被 `.gitignore` 忽略的本地目录（`.gh-config/`、`.downloads/`），不要提交到仓库。Apple ID 密码和双重验证码只在本机终端输入，不发给任何人。

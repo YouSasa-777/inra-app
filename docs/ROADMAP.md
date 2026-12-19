@@ -1,7 +1,7 @@
 # Inra 产品与开发路线图
 
-> 版本：v0.4（M0 真机验证后修订） · 2026-12-19  
-> 状态：C 路线已通过真机 HealthKit 验证（GitHub Actions 云端编译 + Impactor 本地签名）；M0 收尾中（重签数据保留、iGPSPORT 导入与 HealthKit 写回验证）  
+> 版本：v0.5（自动同步与完整写回修订） · 2026-12-19  
+> 状态：C 路线已通过真机 HealthKit 验证（GitHub Actions 云端编译 + Impactor 本地签名）；M0 收尾中（重签数据保留、iGPSPORT 自动同步与 HealthKit 完整写回验证）  
 > 现有工程骨架：[README](../README.md) · [Inra.xcodeproj](../Inra.xcodeproj) · [M0 验证记录](M0-C-RUNBOOK.md)
 
 ## 0. 本版改了什么
@@ -15,15 +15,21 @@
 | 骑行导入 | 取消原生 FIT 解析，以 HealthKit 为唯一入口 | 恢复 **iGPSPORT 数据导入（优先 FIT）** 和 **HealthKit 写回**；M0 收尾确认导出方式与可写字段 |
 | 周期 | 26 个开发周 | **27 个开发周**（补回 iGPSPORT 导入与 HealthKit 写回约 1 周），加 15–20% 缓冲后约 31–33 个日历周 |
 
+**v0.5 追加修订（按你的最新反馈）**
+
+- **iGPSPORT 自动同步，不再以手动导出 FIT 为主**：Inra 登录一次你的 iGPSPORT 账号，调用社区已整理的 iGPSPORT 云端接口拉取活动列表、活动详情和原始 FIT；新增骑行自动进入 Inra（打开 App / 后台允许时同步）。手动 FIT 导入只保留为补录和 API 失效时的后备。
+- **HealthKit 完整写回**：凡是 Inra 有、并且 HealthKit 允许第三方写入的字段，全部写回 Apple 健康，不为了省事自行省略。只有 HealthKit 本身拒绝写入的字段才留在 Inra 本地，并且会先明确告诉你具体是哪个字段、Apple 的限制是什么。
+- **iGPSPORT 自动同步需要先实测**：这些是社区逆向的私有接口（不是 iGPSPORT 官方公开 API），可能受账号区域、验证码、风控或接口变更影响；M0 收尾会用你的账号先验证“登录 → 活动列表 → 下载 FIT”，若不行则用 iGPSPORT 官方支持的其他自动同步入口作为 Inra 的输入桥。
+
 ## 1. 已确认的反馈与默认假设
 
-| 维度 | 已确认 | v0.4 的处理 |
+| 维度 | 已确认 | v0.5 的处理 |
 | --- | --- | --- |
 | 设备与系统 | iPhone 17（iOS 27.4 Beta）、Apple Watch Ultra 2、没有 Mac | iPhone 为主设备；Watch 数据经 HealthKit；V1 不做独立 watchOS App |
 | 构建与签名 | 能接受重签；先走纯 Windows 的 C 路线 | **已验证可行**：云端构建；Windows 上用 Impactor CLI + 免费 Apple ID 签名；每 7 天需要重签；Sideloadly 不再用于 Inra |
 | 开发投入 | 平均每天 1–2 小时，或长或短 | 按平均约 1.5 小时/天、约 10–11 小时/周估算；27 个开发周 + 15–20% 缓冲 |
 | 运动 | 骑行、力量为主；居家哑铃 | 骑行做功率/负荷/表现分析；力量按 Apple 原本数据 + 手动部位标签做轻量版 |
-| 骑行数据 | 功率计、心率带、iGPSPORT；**iGPSPORT → Inra → Apple 健康** | Inra 从 iGPSPORT 侧导入骑行原始数据，作为骑行规范源，计算后写回 HealthKit；Apple Watch 同时段骑行记录不与 Inra 规范数据重复计数 |
+| 骑行数据 | 功率计、心率带、iGPSPORT；**iGPSPORT → Inra → Apple 健康**；平时手动导 FIT，希望自动导出；Inra 有的且 Apple 能导入的字段不能省略 | Inra 通过 iGPSPORT 云端接口自动同步原始 FIT（手动 FIT 仅作后备）；作为骑行规范源，计算后**把 HealthKit 允许的全部字段写回**；Apple Watch 同时段骑行记录不与 Inra 规范数据重复计数 |
 | 健康重点 | 身体电量、恢复程度、近期 HRV 水平、体能与疲劳，用来判断怎么练 | 延续 v0.3：恢复/HRV/身体电量在 M2，骑行 CTL/ATL/TSB 在 M3，力量心率负荷在 M4 |
 | 目标 | 等产品出来再说 | 不要求现在定目标；M6 做目标/日程录入向导，开发期用示例目标；你的真实目标届时再填 |
 | 饮食 | 外食极少；记录每日三大营养素；按身体数据与目标调整结构；要 AI 教练；不拍照 | 延续 v0.3：M5 做三大营养素记录与自适应调整参考；AI 教练横跨训练与饮食 |
@@ -37,18 +43,18 @@
 ### 2.1 数据层：iGPSPORT 进、Inra 算、Apple 健康收
 
 - **骑行主链**：iGPSPORT 码表（功率计、心率带、GPS）→ **Inra 导入** → Inra 规范库 → 分析与展示 → **Inra 写回 Apple 健康**。Inra 是骑行数据的中转和计算中心；Apple 健康是接收方，而不是 Inra 骑行分析的唯一来源。
-- **iGPSPORT 导入方式**：优先导入 iGPSPORT 导出的 `.fit` 文件（“文件” App 选择、分享面板，或 M0 确认可用的其他导出方式）。Intervals.icu 若仍被用作取数工具，也只能把数据送进 Inra；由 Inra 负责去重、指标计算和写回。具体取数方式在 M0 收尾确认。
+- **iGPSPORT 自动同步**：Inra 使用 iGPSPORT 账号登录（凭据只存 Keychain / 安全存储），调用社区整理的私有云端接口获取活动列表和详情，再下载原始 FIT 并落本地（中国站与国际站两套入口，按账号区域选择）。打开 App 时自动拉取新增活动；系统允许时在后台刷新。手动 FIT 导入（文件/分享）保留为补录和接口失效时的后备。凭据、token 与 FIT 原文件不进入仓库或 CI。M0 收尾先用你的账号验证该接口在本机可用。
 - **HealthKit 读取**：Apple Watch Ultra 2 的 HRV（SDNN）、静息心率、睡眠、心率、呼吸、活动能量、体重、力量训练与既有营养记录等；继续保留样本级来源、时间与同步状态。现有 Intervals.icu 留下的旧骑行样本可以只读展示，但不作为新骑行规范源。
-- **HealthKit 写回**：Inra 把骑行活动按 HealthKit 允许的类型写回（能写什么由 M0 收尾真机验证）：至少目标是体能训练、时长、心率、活动能量、距离、路线，以及系统允许的功率/踏频/速度等样本。**写不进去的字段留在 Inra 本地并明确标注“未写入 Apple 健康”**，不伪造。
+- **HealthKit 完整写回**：Inra 尽量把 iGPSPORT FIT 中可映射的字段全部写回 Apple 健康，不自行省略。候选包括：骑行 workout（时长、距离、活动能量、海拔等元数据）、路线、心率、功率、踏频、速度，以及 HealthKit 存在的其他可映射类型。M0 收尾用**写入探针逐类型实测**：HealthKit 允许的全部写；只有系统明确拒绝写入的类型才留 Inra 本地，界面标注原因，并在阶段验收时逐项报告，不把“写不了”当作默认选项。
 - **原始层与规范层**：
-  - 原始层：iGPSPORT 导入的 FIT 文件/解析后的逐段数据、HealthKit 样本，以及导入错误记录都保留。
+  - 原始层：iGPSPORT 自动下载的原始 FIT 文件及其解析后的逐段数据、HealthKit 样本、手动补录的 FIT，以及导入错误记录都保留。
   - 规范层：骑行以 Inra 导入的 iGPSPORT 数据为准；Apple Watch 同时段重叠的骑行 workout 不再进入骑行汇总；HealthKit 中标记为 Inra 自己写回的样本不回流为新的骑行源。
 - **力量数据**：读取 Apple Watch / Apple 健身写入 HealthKit 的力量训练（类型、时长、心率曲线、活动消耗）；Inra 只额外保存你**手动选择**的训练部位标签，不做自动识别，也不做逐组/重量/RPE/RIR/休息计时/1RM。
 - **边界**：这里的“原始数据”是 FIT 与 HealthKit 中真实存在的字段。Apple Watch 不提供连续加速度计/陀螺仪流，HealthKit 也有写回类型限制；缺失或不能写的字段直接说明。
 
 ### 2.2 状态层：身体电量、恢复、近期 HRV、体能与疲劳
 
-| 模块 | v0.4 定义 | 主要输入 | 阶段 |
+| 模块 | v0.5 定义 | 主要输入 | 阶段 |
 | --- | --- | --- | --- |
 | **近期 HRV 水平** | 最近 7 天有效 HRV 样本相对个人 60 天基线的位置；显示偏低/正常/偏高、有效样本数与趋势 | Apple Watch 写入的 HRV（SDNN 样本） | M2 |
 | **恢复程度** | 今日早晨综合评估：HRV 相对基线、静息心率偏移、昨夜睡眠、近期负荷和主观感受；缺输入时降低置信度 | HRV、静息心率、睡眠、近期负荷、每日主观打分 | M2 |
@@ -63,10 +69,10 @@
 
 **骑行（M3）**
 
-- **数据源**：Inra 导入的 iGPSPORT FIT（逐段功率、心率、踏频、速度、海拔、GPS、计圈）是规范源；Apple Watch 自己录的骑行只保留为健康/原始记录，不与 iGPSPORT 重复计数。
+- **数据源**：Inra 自动同步并导入的 iGPSPORT FIT（逐段功率、心率、踏频、速度、海拔、GPS、计圈）是规范源；Apple Watch 自己录的骑行只保留为健康/原始记录，不与 iGPSPORT 重复计数。
 - **核心指标**：平均/标准化功率（NP）、强度系数（IF）、TSS、功（kJ）、峰值功率曲线、功率/心率区间时间、效率因子（EF）、有氧解耦、训练后心率恢复、计圈/分段、路线、功率个人纪录。
 - **负荷与趋势**：CTL/ATL/TSB、急慢性负荷比、周/月训练量；同路线或同类训练对比；每个指标有说明页。
-- **写回 Apple 健康**：一份骑行规范记录对应一个 Inra 写回的 HealthKit workout（带路线和可写样本）；Inra 用来源/外部 ID 标记避免重复导入。哪些字段 HealthKit 允许第三方写，以 M0 收尾实测为准；不可写的留在 Inra 本地。
+- **写回 Apple 健康**：一份骑行规范记录对应一个 Inra 写回的 HealthKit workout（带路线和全部可写样本）；Inra 用来源/外部 ID 标记避免重复导入。**凡是 HealthKit 允许写入的字段全部写回**；M0 写入探针给出逐类型结果，真正被系统拒绝的类型才留在 Inra 本地并明确说明。
 - 高级项（CP/W′、比赛预测、自动间歇识别）留在 1.0 之后。
 
 **力量（M4，轻量版）**
@@ -82,7 +88,7 @@
 - **记录体验**：本地食物库搜索、最近/收藏、自定义食物与菜品、份量换算；包装食品条码作为可选增强；中式家常菜/自炊菜品可一次建立长期复用。外食很少，外食库不优先。
 - **数据来源**：USDA FoodData Central（CC0，基础食材）、Open Food Facts（ODbL，包装食品，需署名并遵守许可）、你的自定义食物/菜品；显示来源与“数据可能不完整”的提示。离线可记录。
 - **目标与结构调整**：由你设定目标，结合体重趋势、训练量、恢复情况给出三大营养素参考和结构建议（如长骑日调整碳水）；基于 7 天体重均线等慢变量，不追单日波动；调整目标前经你确认并展示依据；不做极端节食或医疗营养处方。
-- 饮食记录可选用写回 HealthKit，带来源标记避免 Inra 重复读取自己的记录。
+- 饮食记录中能映射到 HealthKit 的宏量/微量与饮水，在取得写入授权后**全部自动写回**（带来源标记避免 Inra 重复读取自己的记录）；不提供“图省事就少写”的开关。没有对应 HealthKit 类型的本地字段不适用。
 
 ### 2.5 教练层：本地计划引擎 + 可关闭的 AI 大模型
 
@@ -123,8 +129,8 @@
 
 | 阶段 | 周次 | 主题 | 到这一阶段你能得到什么 |
 | --- | --- | --- | --- |
-| **M0** | 第 1–2 周（进行中，C1–C3 已过） | 构建验证 + 数据/写回盘点 | 已确认免费签名可读 HealthKit；确定 iGPSPORT 如何进 Inra、哪些字段能写回；重签数据保留验证 |
-| **M1** | 第 3–6 周 | 数据底座 + 第一条竖切片 | iGPSPORT FIT 导入、HealthKit 读取/写回、本地原始/规范库；初版今日页、训练列表、原始浏览器与导出 |
+| **M0** | 第 1–2 周（进行中，C1–C3 已过） | 构建验证 + 数据/写回盘点 | 已确认免费签名可读 HealthKit；验证 iGPSPORT 云端自动同步与 HealthKit 完整写回；重签数据保留验证 |
+| **M1** | 第 3–6 周 | 数据底座 + 第一条竖切片 | iGPSPORT 自动同步 + FIT 解析、HealthKit 读取/完整写回、本地原始/规范库；初版今日页、训练列表、原始浏览器与导出 |
 | **M2** | 第 7–10 周 | 每日状态：恢复 / HRV / 身体电量 | 恢复程度、近期 HRV、身体电量 v0 的今日页与趋势；Apple 健康/健身式浅深色体验 |
 | **M3** | 第 11–14 周 | 骑行专业分析 1.0 | 基于 Inra 规范骑行数据的功率、区间、TSS、NP/IF、峰值功率、CTL/ATL/TSB、路线/分段，并写回 Apple 健康 |
 | **M4** | 第 15 周 | 力量训练基线（轻量） | Apple 健身原本的力量数据展示 + 手动训练部位标签 + 独立心率负荷 |
@@ -145,22 +151,22 @@
 
 **M0 剩余工作**
 - **重签保留测试**：在探针里放一个本地标记（如 UserDefaults 计数），用 Impactor 对同一 bundle ID 再签名安装，确认标记/本地数据保留；形成固定重签步骤。
-- **明确 iGPSPORT 入 Inra 的方式**：验证能否从 iGPSPORT 导出 FIT 并在 Inra 解析；若必须经过 Intervals.icu，则确认 Intervals.icu 只作为 Inra 的输入桥，不写 Apple 健康。
-- **HealthKit 写回验证**：用一个写入探针保存测试骑行（或最短的测试 workout），确认真机上哪些字段能写（workout、心率、活动能量、距离、路线、功率、踏频、速度等）；不能写的字段明确留在 Inra 本地。
-- **产出**：更新 `docs/M0-C-RUNBOOK.md` 或 `docs/P0-RESULT.md`、路线图 v0.5（如需要）；更新工程与 CI。
-- **G0 通过条件**：重签后本地数据保留；已选定 iGPSPORT 导入方式；至少已真机验证骑行 workout + 路线可写回（其他字段可按实测降级）。通过后进入 M1。
+- **iGPSPORT 自动同步验证**：按社区项目公开的私有接口（账号登录 → 活动列表 → 详情 → fitUrl → 下载原始 FIT）用你的账号做一次真机/本机测试；确认中国站或国际站、验证码与风控情况。手动 FIT 只作为后备；若私有接口不可用，则评估 iGPSPORT 官方自动推送到 Strava/Intervals.icu 后再由 Inra 拉取（Inra 仍是 Apple 健康的唯一写入方）。
+- **HealthKit 完整写回验证**：用一个写入探针保存测试骑行（或最短的测试 workout），逐类型确认真机能否写入：workout、路线、心率、活动能量、距离、功率、踏频、速度、海拔等。**允许写的一次性全部写入**；只对系统明确拒绝的类型记录原因并保留在 Inra 本地，逐项报告，不自行省略。
+- **产出**：更新 `docs/M0-C-RUNBOOK.md` 或 `docs/P0-RESULT.md`、路线图 v0.6（如需要）；更新工程与 CI。
+- **G0 通过条件**：重签后本地数据保留；iGPSPORT 自动同步已真机/本机验证至少能下载并解析一条真实活动；已得到 HealthKit 可写字段的逐类型实测清单，并且所有可写字段都成功写入。通过后进入 M1。
 
 ### M1 · 数据底座 + 第一条竖切片（第 3–6 周）
 
-**目的**：让真实数据最快走通“iGPSPORT FIT 导入 / HealthKit 读取 → 本地规范库 → 界面 → 写回 Apple 健康 / 导出”。
+**目的**：让真实数据最快走通“iGPSPORT 云端自动同步 / HealthKit 读取 → 本地规范库 → 界面 → 完整写回 Apple 健康 / 导出”。
 
-- **工程结构**：iGPSPORT 导入、HealthKit 读写、原始/规范存储、指标引擎、设计系统、功能页面模块化；数据访问不集中堆在 SwiftUI View。
-- **iGPSPORT 导入**：从“文件” App / 分享面板导入 `.fit`；解析 session/lap/record（功率、心率、踏频、速度、海拔、GPS、时间）；保留原文件哈希，重复导入去重；错误报告明确。具体取数路径按 M0 结论。
+- **工程结构**：iGPSPORT 同步/导入、HealthKit 读写、原始/规范存储、指标引擎、设计系统、功能页面模块化；数据访问不集中堆在 SwiftUI View。
+- **iGPSPORT 自动同步**：`IGPSPORTClient` 登录（Keychain 保存凭据/token，支持中国站/国际站）→ 分页拉取活动列表 → 详情获取 `fitUrl` → 下载原始 FIT → 解析 session/lap/record（功率、心率、踏频、速度、海拔、GPS、时间）。只拉新增活动（按 rideId/哈希去重）；失败有重试上限与错误提示；保留原文件哈希与解析错误。手动 `.fit` 导入（文件/分享）作为补录与后备。
 - **HealthKit 同步**：授权（读取 + 写回）、锚定增量查询、按类型游标、删除跟踪、来源保留；初始最近 90 天、历史可补；前台刷新先跑通。
 - **规范层去重**：骑行以 Inra 导入的 iGPSPORT 数据为规范源；Apple Watch 同时段骑行 workout 不进骑行汇总；Inra 写回的 HealthKit 样本带标记，不回流为新的骑行源。
-- **HealthKit 写回**：实现 `HealthKitWriter` 保存骑行 workout、路线与可写样本；写入后校验并保留映射（本地活动 ID ↔ HealthKit UUID）；不可写字段标为 Inra-only。
+- **HealthKit 完整写回**：实现 `HealthKitWriter` 保存骑行 workout、路线与所有可写样本；写入后校验并保留映射（本地活动 ID ↔ HealthKit UUID）；仅 Apple 明确拒绝的类型标为 Inra-only，并在设置/活动详情逐项说明。
 - **第一条竖切片**：简版“今日”（真实 HRV/RHR/睡眠/最近训练）+ 训练记录列表（骑行/力量）+ 原始数据浏览器 + JSON/CSV 导出；设计 token 与基础组件、Light/Dark。
-- **验收**：最近 90 天 HealthKit 读取和至少 10 条 iGPSPORT 骑行导入成功；一条骑行写回 Apple 健康后，在 Apple 健身/健康中能看到对应训练及允许的字段；增量同步不重复；每条记录可看来源；导出可核对。
+- **验收**：最近 90 天 HealthKit 读取和至少 10 条 iGPSPORT 骑行自动同步/解析成功；一条骑行写回 Apple 健康后，在 Apple 健身/健康中能看到对应训练及全部可写字段；再次打开只拉新增活动、不重复；每条记录可看来源；导出可核对。
 
 ### M2 · 每日状态：恢复 / HRV / 身体电量（第 7–10 周）
 
@@ -176,7 +182,7 @@
 - **个人参数与区间**：FTP、最大心率、静息心率、阈值心率、体重；支持手动输入和修改历史；没有功率的骑行使用心率降级口径并标明；没有 FTP 不偷偷用默认值。
 - **单次骑行**：平均/标准化功率（NP）、IF、TSS、功（kJ）、平均/最大功率、踏频、速度、海拔、GPS 路线、计圈/分段；功率/心率区间时间；EF、有氧解耦、训练后心率恢复。
 - **负荷与趋势**：CTL（42 天）、ATL（7 天）、TSB、急慢性负荷比；峰值功率曲线（如 5 秒、1 分钟、5 分钟、20 分钟、60 分钟）；功率/时长 PR；同路线/同类训练对比。
-- **数据与写回**：分析全部基于 Inra 规范骑行数据；对每条完成骑行确保 Apple 健康中有对应的 Inra 写入记录（若用户开启写回），不重复。
+- **数据与写回**：分析全部基于 Inra 规范骑行数据；对每条完成骑行确保 Apple 健康中有对应的 Inra 写入记录，并已写入全部可写字段，不重复。
 - **验证**：至少 20 个手算/独立参考实现用例（NP、IF、TSS、CTL/ATL/TSB、EF、解耦、峰值功率等）；零值、缺采样、跨午夜、重复导入、无功率等边界；与 Intervals.icu/GoldenCheetah 只做趋势对照，不追求私有分数一致。
 - **验收**：最近 90 天骑行图表与负荷趋势稳定可解释；每个数字可追溯到 FIT 字段或公式；没有 NaN、无穷大或静默归零。
 
@@ -195,7 +201,7 @@
 - **食物来源**：打包的 USDA 基础数据子集 + Open Food Facts 在线条码查询（缓存、离线回退手动输入）+ 自定义食物/菜品；显示来源与不完整提示；遵守各自许可。
 - **三大营养素目标**：按目标、体重/体成分趋势、训练量给出热量、蛋白质、碳水、脂肪参考；训练日/休息日可不同，尤其是长骑/高强度日碳水；你先确认目标才生效。
 - **结构调整建议**：例如“今天长骑，午餐加一份主食、晚餐保持蛋白质”“最近两周体重均线下降过快，建议上调多少”；基于 7 天体重均线与训练量，不追单日波动；由你确认，不做医疗处方。
-- **报表与集成**：今日剩余/已摄入、7/30 天趋势、周报、体重趋势；HealthKit 饮食写回可选关闭；完整导出。
+- **报表与集成**：今日剩余/已摄入、7/30 天趋势、周报、体重趋势；能映射到 HealthKit 的饮食字段一经授权全部自动写回；完整导出。
 - **验收**：离线可完整记录/编辑/查看；连续 7 天真实记录后，常见自炊餐次录入平均不超过约 30 秒；宏量计算与份量换算有单测；调整建议可展示计算依据并保留历史版本；不依赖拍照识别。
 
 ### M6 · AI 教练：目标 + 长期计划 + 单日调整（第 20–24 周）
@@ -223,9 +229,9 @@
 
 ```text
 iGPSPORT（功率计 / 心率带 / GPS）
-        │  FIT 文件（文件/分享导入，具体导出方式 M0 确认）
+        │ 自动同步（账号登录 → 活动列表/详情 → fitUrl → 原始 FIT）
         ▼
-   IGPSPORTImporter ──► 原始文件/解析结果 ──► 规范化骑行 ──┐
+   IGPSPORTClient/Importer ──► 原始 FIT/解析结果 ──► 规范化骑行 ──┐
                                                         │
 Apple Watch Ultra 2 ──► HealthKit 读取 ──► 健康/力量原始层 ─┤
                                                         ▼
@@ -246,13 +252,13 @@ Apple Watch Ultra 2 ──► HealthKit 读取 ──► 健康/力量原始层 
                                                         ▼
                                        SwiftUI · Swift Charts · MapKit
                                                         │
-                          Inra 规范骑行 ──► HealthKitWriter ──► Apple 健康（读取/写回均需授权）
+              Inra 规范骑行/饮食等可映射字段 ──► HealthKitWriter ──► Apple 健康（读取/写回均需授权）
 ```
 
 **默认技术选型**（M0/M1 锁定，可随实测调整）：
 - **语言/UI**：M1 从现有 Swift 5 骨架迁移到 Swift 6 语言模式；SwiftUI、Swift Charts、MapKit；以云端 runner 可用的最新 Xcode 构建，最低 iOS 版本在 M0 按你的 iPhone 17 与工具链确定（现有骨架的 iOS 17 只是占位起点）。
 - **本地存储**：优先 SQLite + GRDB，一套引擎覆盖原始时间序列、业务数据、FTS 搜索、食物库；本地优先，不依赖 iCloud 或自建后端。若更偏好零第三方依赖，可改 SwiftData，但先做真实规模压测。
-- **FIT 解析**：M0 先核对 iGPSPORT 导出的真实样本字段，再决定使用 Garmin FIT SDK 还是成熟的 Swift FIT 解析库；原文件哈希、解析错误保留以便复现。
+- **iGPSPORT 自动同步与 FIT 解析**：M0 先用你的账号验证私有云接口能否登录并下载真实 FIT；解析库在核对字段后选型（Garmin FIT SDK 或成熟 Swift FIT 库）。凭据/token 存 Keychain，原文件哈希、解析错误保留以便复现；手动 FIT 是后备入口。
 - **HealthKit 写回**：封装 `HealthKitWriter`，写 workout/route/可写 quantity samples；记录本地活动与 HealthKit UUID 映射、状态（成功/失败/不支持）；不把写入失败当成成功。
 - **并发与测试**：Swift 并发，actor 隔离导入、存储与重计算；指标/营养/护栏尽量纯函数并配金标准测试；真实数据不进仓库。
 - **AI**：AI Coach Gateway 只输出结构化“建议”，经 PlanEngine 校验并让你确认；默认关闭云端时本地记录、指标与手动计划可用。
@@ -262,18 +268,18 @@ Apple Watch Ultra 2 ──► HealthKit 读取 ──► 健康/力量原始层 
 - 骑行 → Inra 导入的 iGPSPORT 数据为规范源；Apple Watch 同时段骑行 workout 不进骑行汇总；Inra 自己写回的 HealthKit 样本不回流。
 - 健康/恢复 → Apple Watch Ultra 2 写入的 HealthKit 样本为主。
 - 力量 → Apple Watch / Apple 健身写入 HealthKit 的力量训练 + Inra 本地手动部位标签。
-- 营养 → Inra 本地记录为主，HealthKit 写回为可选副本。
+- 营养 → Inra 本地记录为主，能映射到 HealthKit 的字段全部自动写回。
 
 ## 7. 指标与模型清单（V1 边界）
 
 | 模块 | V1 做 | 依赖 | 阶段 |
 | --- | --- | --- | --- |
-| 数据层 | iGPSPORT FIT 导入、HealthKit 读写、去重、原始/规范库、导出 | iGPSPORT 导出 + HealthKit 授权 | M0–M1 |
+| 数据层 | iGPSPORT 私有云接口自动同步 + FIT 解析、手动 FIT 后备、HealthKit 读写、去重、原始/规范库、导出 | iGPSPORT 账号 + HealthKit 授权 | M0–M1 |
 | 恢复与主观状态 | 近期 HRV（7 天 vs 60 天基线）、静息心率、睡眠、呼吸摘要、每日主观精力/疲劳/酸痛/压力 | HealthKit + 轻量打卡 | M2 |
 | 身体电量 | 0–100 的 Inra 估算（早晨起点 + 日间活动/训练消耗与恢复）、组成解释、置信度 | 睡眠/HRV/RHR/负荷/活动能量 | M2 |
-| 骑行表现 | NP、IF、TSS、功、峰值功率、功率/心率区间、EF、解耦、心率恢复、计圈/分段、路线、PR | Inra 导入的 iGPSPORT FIT | M3 |
+| 骑行表现 | NP、IF、TSS、功、峰值功率、功率/心率区间、EF、解耦、心率恢复、计圈/分段、路线、PR | Inra 自动同步的 iGPSPORT FIT | M3 |
 | 骑行负荷 | CTL/ATL/TSB、急慢性负荷比；完整“体能与疲劳”卡片 | 骑行 TSS、个人 FTP/阈值 | M3 |
-| HealthKit 写回 | 骑行 workout + 路线 + 系统允许的字段；映射、校验、失败提示 | HealthKit 写权限 + 真机 M0 字段清单 | M1 / M3 |
+| HealthKit 写回 | 骑行 workout + 路线 + **全部 HealthKit 允许的字段**；饮食可映射字段全部自动写回；映射、校验、失败提示 | HealthKit 写权限 + 真机 M0 字段清单 | M1 / M3 / M5 |
 | 力量 | Apple 健身原本的力量训练展示 + 手动部位标签 + 独立心率负荷（TRIMP 类，估算）；不做逐组/重量/RPE/RIR/容量/e1RM | HealthKit 力量训练 + 本地标签 | M4 |
 | 营养 | 热量、蛋白质、碳水、脂肪；饮水/纤维/钠可选；目标与结构调整建议；周报 | 食物库/自定义菜品/饮食记录 | M5 |
 | 教练 | 目标与日程、4–12 周计划、周期/减量、单日调整、训练/饮食解释与确认、可撤销 | 以上模块 + 本地护栏 + 可选 AI | M6 |
@@ -294,8 +300,8 @@ Apple Watch Ultra 2 ──► HealthKit 读取 ──► 健康/力量原始层 
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
 | 免费签名 7 天过期、Impactor 或 iOS 更新导致签名失效 / 证书数量限制 | 使用中断或无法安装新构建 | 已保留可复现的 Impactor CLI 流程与工具版本；M0 验证重签后本地数据保留；证书数量/过期时按工具提示清理旧证书；M7 写 SOP 并定期备份 |
-| iGPSPORT 无法方便导出 FIT 或字段不完整 | 骑行主数据源缺失，部分指标做不了 | M0 收尾先用真实活动确认导出/导入方式；若只能从 Intervals.icu 取数，则把它作为 Inra 的输入桥，不写 Apple 健康；字段缺失的指标不做假 |
-| HealthKit 不允许第三方写某些骑行字段（功率/踏频/速度/路线等） | Apple 健康里缺少部分字段 | M0 收尾做写回探针确认每个字段；可写的写，不能写的留 Inra 本地并在界面标注，不伪造 Apple 写入 |
+| iGPSPORT 私有接口失效、变更或触发风控/验证码 | 自动同步中断，骑行主数据源受影响 | M0 收尾先用你的账号实测；保存原始 FIT 到本地以便补录；接口失败时回退到手动的 FIT 文件导入，或评估 iGPSPORT 官方自动推送 Strava/Intervals.icu 后再由 Inra 拉取（仅作为输入，仍由 Inra 写 Apple 健康）；不把接口当永久保证 |
+| HealthKit 不允许第三方写某些骑行字段（功率/踏频/速度/路线等） | Apple 健康里缺少这些字段 | M0 收尾做写入探针**逐类型**实测；HealthKit 允许写的**全部写**，仅对系统明确拒绝的字段记录 Apple 的错误/原因并留在 Inra 本地，在界面和验收中逐项告诉你，绝不自行省略 |
 | Inra 写回的样本与读取/Apple Watch 记录重复 | 重复计数或重复训练 | 本地活动 ↔ HealthKit UUID 映射；Inra 来源标记；规范层排除自写样本与同时段 AW 骑行 |
 | Apple Watch HRV 样本不密集（SDNN，非连续） | 恢复/身体电量置信度低 | 显示有效样本数与基线；前 14–28 天只校准；不靠单次 HRV 下结论；结合主观感受与其他信号 |
 | 身体电量/恢复被误解为 Garmin 同款或医学指标 | 信任受损、误导训练 | 标注实验性估算；公开输入、权重与置信度；不做疾病判断；与 Garmin 数据只做趋势对照 |
@@ -315,17 +321,17 @@ Apple Watch Ultra 2 ──► HealthKit 读取 ──► 健康/力量原始层 
 
 | 如果你说 | 我会怎样改 |
 | --- | --- |
-| “iGPSPORT 的 FIT 只能用 Intervals.icu 导出” | M1 的 IGPSPORTImporter 增加“Intervals.icu 文件作为输入”的路径；仍由 Inra 计算并写 Apple 健康，不改变主链方向 |
-| “体育数据里有无法写进 Apple 健康的字段就算了” | M1 的 HealthKitWriter 只写实测可写的字段；Inra 本地完整分析，Apple 健康保持干净 |
+| “iGPSPORT 的私有接口用不了，但我已经开了 Strava/Intervals.icu 自动同步” | M1 增加这些入口作为 Inra 的输入桥；仍由 Inra 计算并写 Apple 健康，不改变主链方向 |
+| “Apple 确实拒绝写某个字段” | 只有 HealthKit 明确返回不允许的类型才留在 Inra 本地；我会列出字段名、错误原因、对 Apple 健康的影响，其余可写字段继续全量写回 |
 | “力量我还是想记重量和次数” | M4 从 1 周扩回 3–4 周，加入轻量组数记录；总周期延长，届时重排 |
 | “AI 教练提前，骑行细节可以少做” | M3 的峰值功率/高阶图表后置或压缩 1–2 周，留给 M6 的基础计划与护栏；CP/W′ 本来就在 1.0 之后 |
 | “先只交付一个每天能用的状态页” | 先完成 M0–M2 的 Alpha（约 W10）并验收，再继续骑行、力量、饮食和教练 |
 | “M0 重签后数据丢了” | 立即停下来修复备份/恢复与重签路径；在任何新功能前把 M0 的重签保留验证恢复到通过 |
 
-## 12. 需要你继续确认的问题（用于 v0.5）
+## 12. 需要你继续确认的问题（用于 v0.6）
 
-1. **iGPSPORT 如何进入 Inra**：你现在能导出 FIT 文件吗（iGPSPORT App 分享/保存到“文件”、码表 USB 读卡、或只有 Intervals.icu 能导出）？如果只能从 Intervals.icu 取，能接受“Intervals.icu 只作为 Inra 的输入，Apple 健康由 Inra 写入”这个澄清吗？
-2. **HealthKit 写回范围**：如果实测发现 Apple 健康不允许第三方写功率或踏频（只能写 workout/心率/路线等），你可以接受把这些字段只保留在 Inra 内吗？
+1. **iGPSPORT 账号区域与自动同步测试**：你的 iGPSPORT 账号是国内站（iGPSPORT 中国 App）还是国际站？是否同意我用社区公开的私有接口，以你的账号做一次“登录 → 活动列表 → 下载最新一条 FIT”的本机验证？密码只在隐藏输入里输入，不进入仓库或聊天。
+2. **自动同步的后备入口**：如果 iGPSPORT 私有接口在你的账号上登录失败或触发风控，你是否接受用 iGPSPORT 官方自动推送到 Strava/Intervals.icu、再由 Inra 拉取作为输入桥？Apple 健康仍只由 Inra 写入。
 3. **力量部位标签**：默认用“胸、背、肩、手臂、核心、臀腿、全身”这套手动分类可以吗？不需要逐组记录、RPE/RIR、休息计时或重量次数的理解对吗？
 4. **节奏**：27 个开发周 + 15–20% 缓冲、按每天 1–2 小时，是否可以接受？
 
@@ -335,6 +341,7 @@ Apple Watch Ultra 2 ──► HealthKit 读取 ──► 健康/力量原始层 
 - [Apple：Developer account overview](https://developer.apple.com/help/account/basics/about-your-developer-account) 与 [Apple 工程师关于免费配置 7 天有效期的答复](https://developer.apple.com/forums/thread/712540)
 - [Apple：HealthKit 数据类型](https://developer.apple.com/documentation/healthkit/data-types) 与 [Nutrition Type Identifiers](https://developer.apple.com/documentation/healthkit/nutrition-type-identifiers)
 - [Impactor（bitxeno/PlumeImpactor 活跃分支）](https://github.com/bitxeno/PlumeImpactor) · [本次使用的 v2.7.1-patch.19 发布](https://github.com/bitxeno/PlumeImpactor/releases/tag/v2.7.1-patch.19)
+- [SportFitSync（iGPSPORT 登录/活动列表/FIT 下载接口的公开实现参考）](https://github.com/Guo-HT/SportFitSync) · [igpsport-mcp](https://github.com/dengxuhui/igpsport-mcp)
 - [Vinking：免费开发者账号下 HealthKit 授权的踩坑记录](https://www.vinking.top/posts/codes/healthkit-authorization-free-apple-developer-account)
 - [DeepSeek：Chat Completions API](https://api-docs.deepseek.com/api/create-chat-completion)（现有网络层的官方接口说明；AI 教练在 M6 再决定是否采用）
 - [Elavatine App Store 页面](https://apps.apple.com/cn/app/elavatine-%E4%B8%93%E4%B8%9A%E5%81%A5%E8%BA%AB%E8%90%A5%E5%85%BB%E7%AE%A1%E7%90%86/id6503123667)（饮食记录与计划的对标参考）
@@ -343,6 +350,7 @@ Apple Watch Ultra 2 ──► HealthKit 读取 ──► 健康/力量原始层 
 
 ## 14. 版本记录
 
+- **v0.5 · 2026-12-19**：iGPSPORT 默认改为云端接口自动同步原始 FIT（手动 FIT 仅作后备）；HealthKit 写回改为“Inra 有且 HealthKit 允许的字段全部写回”，不再保留自行省略的可选项；仍在 M0 收尾验证。
 - **v0.4 · 2026-12-19**：M0 真机验证后修订。C 路线通过 Impactor 验证（HealthKit 读取授权通过）；固定 bundle ID `com.yousasa777.inra`；骑行数据流改为 iGPSPORT → Inra → Apple 健康，恢复 iGPSPORT FIT 导入与 HealthKit 写回验证；周期调整为 27 个开发周。
 - **v0.3 · 2026-12-19**：切换为纯 Windows 的 C 路线并设为 M0 门槛；骑行数据入口曾改为 iGPSPORT → Intervals.icu → Apple 健康；力量收窄为 Apple 原本数据 + 手动部位标签；目标延后至产品内录入；26 个开发周。
 - **v0.2 · 2026-12-19**：按第一轮反馈重排为骑行 + 力量主线；加入身体电量/恢复/HRV/体能与疲劳、三大营养素和 AI 教练；29 个开发周。

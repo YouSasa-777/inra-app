@@ -31,7 +31,7 @@
 ## 下一步（M0 收尾）
 
 1. 用 Impactor 对同一个 bundle ID（`com.yousasa777.inra`）再签名安装一次，确认重签后 App 容器内本地数据保留；可先用 probe 写入一个本地标记完成验证。
-2. C4：按更正后的数据流 “iGPSPORT → Inra → Apple 健康” 重新设计数据导入与 HealthKit 写回，并在真机验证 Inra 能写入哪些骑行字段（功率/踏频/速度/路线可能受 HealthKit 写入类型限制）。
+2. C4：按更正后的数据流 “iGPSPORT → Inra → Apple 健康” 做自动同步与完整写回验证：用你的 iGPSPORT 账号验证私有云接口的登录、活动列表、详情和 FIT 下载（手动 FIT 只作后备）；用 HealthKit 写入探针逐类型确认哪些字段能写——**HealthKit 允许的全部写入**，只有系统明确拒绝的才留在 Inra 本地并逐项说明。
 3. 用 Impactor（`plumesign`）替代 Sideloadly 作为固定的免费签名路线。GitHub Actions 继续只负责云端编译。
 
 ## 结果记录
