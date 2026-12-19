@@ -134,7 +134,7 @@ final class HealthSummaryService {
         for workout in workouts where workout.sourceRevision.source.bundleIdentifier != ownBundle {
             return HealthWorkoutSummary(
                 id: workout.uuid,
-                title: Self.workoutTitle(workout.activityType),
+                title: Self.workoutTitle(workout.workoutActivityType),
                 start: workout.startDate,
                 durationSec: workout.duration,
                 calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie())
