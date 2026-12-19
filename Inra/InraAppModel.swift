@@ -2,15 +2,53 @@ import Combine
 import CryptoKit
 import Foundation
 
-enum InraTab: Hashable {
+enum InraTab: String, CaseIterable, Identifiable, Hashable {
     case today
-    case training
-    case settings
+    case body
+    case activity
+    case capacity
+    case profile
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .today: return "今日"
+        case .body: return "身体"
+        case .activity: return "运动"
+        case .capacity: return "体能"
+        case .profile: return "我的"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .today: return "sun.max.fill"
+        case .body: return "waveform.path.ecg"
+        case .activity: return "figure.outdoor.cycle"
+        case .capacity: return "chart.line.uptrend.xyaxis"
+        case .profile: return "person.crop.circle"
+        }
+    }
+
+    var tabDescription: String {
+        switch self {
+        case .today: return "今天的身体状态与最近一次骑行"
+        case .body: return "HRV、静息心率、睡眠与步数"
+        case .activity: return "已同步的骑行记录"
+        case .capacity: return "从骑行数据里长出来的体能轮廓"
+        case .profile: return "账号、设置与关于"
+        }
+    }
+
+    /// "我的" stays visible so the navigation settings are always reachable.
+    var isFixed: Bool { self == .profile }
 }
 
 @MainActor
 final class InraAppModel: ObservableObject {
     @Published var selectedTab: InraTab = .today
+    @Published private(set) var visibleTabs: [InraTab] = InraTab.allCases
     @Published private(set) var rides: [RideSummary] = []
     @Published private(set) var health = HealthSnapshot.empty
     @Published private(set) var healthStatus = "尚未读取 Apple 健康"
@@ -24,6 +62,7 @@ final class InraAppModel: ObservableObject {
     private let db: RideDatabase?
     private let healthService = HealthSummaryService()
     private var bootstrapped = false
+    private static let visibleTabsKey = "inra.visible_tabs.v1"
 
     private static let newRidesPerSync = 10
 
@@ -41,6 +80,11 @@ final class InraAppModel: ObservableObject {
             self.hasIGPSPORTCredentials = true
             self.accountLabel = saved.username
         }
+
+        let savedTabs = UserDefaults.standard.stringArray(forKey: Self.visibleTabsKey) ?? []
+        let restored = Self.normalizedTabs(savedTabs.compactMap(InraTab.init(rawValue:)))
+        self.visibleTabs = restored
+        self.selectedTab = restored.first ?? .today
     }
 
     // MARK: Lifecycle
@@ -153,6 +197,37 @@ final class InraAppModel: ObservableObject {
         accountLabel = ""
         signInError = nil
         syncMessage = "已退出 iGPSPORT；本地已同步的骑行仍保留"
+    }
+
+    // MARK: Navigation bar
+
+    func setTabVisible(_ tab: InraTab, visible: Bool) {
+        guard !tab.isFixed else { return }
+        var selection = Set(visibleTabs)
+        if visible {
+            selection.insert(tab)
+        } else {
+            selection.remove(tab)
+        }
+        let normalized = Self.normalizedTabs(Array(selection))
+        guard normalized != visibleTabs else { return }
+        visibleTabs = normalized
+        UserDefaults.standard.set(normalized.map(\.rawValue), forKey: Self.visibleTabsKey)
+        if !normalized.contains(selectedTab) {
+            selectedTab = normalized.first ?? .today
+        }
+    }
+
+    private static func normalizedTabs(_ tabs: [InraTab]) -> [InraTab] {
+        var chosen = Set(tabs)
+        chosen.insert(.profile)
+        var ordered = InraTab.allCases.filter { chosen.contains($0) }
+        if ordered.filter({ $0 != .profile }).isEmpty {
+            ordered = [.today, .profile]
+        }
+        ordered.removeAll { $0 == .profile }
+        ordered.append(.profile)
+        return ordered
     }
 
     private func importNewActivities(using client: IGPSPORTClient) async throws {

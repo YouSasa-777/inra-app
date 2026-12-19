@@ -5,24 +5,32 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $model.selectedTab) {
-            TodayView()
-                .environmentObject(model)
-                .tabItem { Label("今日", systemImage: "sun.max.fill") }
-                .tag(InraTab.today)
-
-            TrainingView()
-                .environmentObject(model)
-                .tabItem { Label("训练", systemImage: "figure.outdoor.cycle") }
-                .tag(InraTab.training)
-
-            SettingsView()
-                .environmentObject(model)
-                .tabItem { Label("我的", systemImage: "person.crop.circle") }
-                .tag(InraTab.settings)
+            ForEach(model.visibleTabs) { tab in
+                tabRoot(for: tab)
+                    .environmentObject(model)
+                    .tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                    .tag(tab)
+            }
         }
         .tint(Color.inraAccent)
         .task {
             await model.bootstrap()
+        }
+    }
+
+    @ViewBuilder
+    private func tabRoot(for tab: InraTab) -> some View {
+        switch tab {
+        case .today:
+            TodayView()
+        case .body:
+            BodyView()
+        case .activity:
+            TrainingView()
+        case .capacity:
+            CapacityView()
+        case .profile:
+            SettingsView()
         }
     }
 }

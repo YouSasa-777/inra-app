@@ -50,7 +50,7 @@ struct TrainingView: View {
                 .padding(.bottom, 40)
             }
             .background(InraAmbientBackground())
-            .navigationTitle("训练")
+            .navigationTitle("运动")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

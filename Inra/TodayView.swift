@@ -230,11 +230,13 @@ struct TodayView: View {
             HStack(alignment: .firstTextBaseline) {
                 InraSectionTitle(title: "最近骑行")
                 Spacer(minLength: 8)
-                Button("全部训练") {
-                    model.selectedTab = .training
+                if model.visibleTabs.contains(.activity) {
+                    Button("全部运动") {
+                        model.selectedTab = .activity
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.inraAccent)
                 }
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.inraAccent)
             }
 
             NavigationLink {
