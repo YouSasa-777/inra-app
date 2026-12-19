@@ -20,16 +20,17 @@
 ## 当前内容
 
 - `Inra/InraApp.swift`：SwiftUI App 生命周期入口。
-- `Inra/HealthProbeView.swift`：M0 临时首页；请求 HealthKit 读取授权并读取最近 90 天样本。
+- `Inra/HealthProbeView.swift`：M0 临时首页；请求 HealthKit 读写授权、读取最近 90 天样本、运行 7 类写入探针，并显示本地启动次数。
 - `Inra/Inra.entitlements`：HealthKit entitlement 声明。
 - `Inra/ContentView.swift`、`Inra/DeepSeekService.swift`：最早的 SwiftUI + DeepSeek 基础骨架，暂未接到正式首页，保留给后续 AI 教练模块。
 - `.github/workflows/m0-unsigned-ipa.yml`、`scripts/ci/build-ios-unsigned.sh`：云端编译和占位 ad-hoc 签名，输出未签名 IPA。
-- `Assets.xcassets`：占位的 App 图标与强调色资源目录。
+- `Inra/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`：已选定的 App 图标「04 Radiance」——黑色底、白色大写 I、红紫色内光。
+- [图标设计与候选稿](design/icon-concepts/)：包含最终选用的 [Inra-I-04-Radiance.png](design/icon-concepts/Inra-I-04-Radiance.png) 及对照预览。
 
 ## 下一步
 
-1. 完成 M0 收尾：验证 Impactor 重签后本地数据保留；确定 iGPSPORT → Inra 的导入方式；验证 HealthKit 写回字段。
-2. 进入 M1：数据底座（iGPSPORT FIT 导入、HealthKit 读写、去重、原始/规范存储）与第一条竖切片。
+1. 进入 M1：iGPSPORT 自动同步 + FIT 解析、HealthKit 读取/完整写回、本地原始/规范库。
+2. 第一条竖切片：初版今日页、训练列表、原始数据浏览器与导出。
 3. 详细范围、周期和待确认问题见 [路线图 v0.6](docs/ROADMAP.md)。
 
 > 安全提醒：构建机登录凭据、Apple ID 数据和下载的临时工具都只放在已被 `.gitignore` 忽略的本地目录（`.gh-config/`、`.downloads/`），不要提交到仓库。Apple ID 密码和双重验证码只在本机终端输入，不发给任何人。
