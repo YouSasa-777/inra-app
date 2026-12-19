@@ -84,6 +84,7 @@ struct RecoveryAssessment: Equatable {
     var checkIn: DailyCheckIn?
     var subjectiveScore: Double?
     var loadLast24hTSS: Double = 0
+    var load7dTSS: Double = 0
     var todayLoadTSS: Double = 0
     var loadPenalty: Double = 0
 
@@ -93,6 +94,12 @@ struct RecoveryAssessment: Equatable {
     var confidence: RecoveryConfidence = .insufficient
     var factors: [RecoveryFactor] = []
     var missingInputs: [String] = []
+
+    var fatigueScore: Int?
+    var fatigueLabel: String = "待观察"
+    var fatigueSubjectiveComponent: Double?
+    var fatigueLoadComponent: Double?
+    var fatigueHRVDropComponent: Double?
 
     var bodyBatteryMorning: Int?
     var bodyBatteryCurrent: Int?
@@ -209,7 +216,49 @@ enum RecoveryEngine {
             }
             return partial + tss
         }
+        let cutoff7d = now.addingTimeInterval(-7 * 86_400)
+        assessment.load7dTSS = rides.reduce(0) { partial, ride in
+            guard let tss = ride.tss, let start = ride.startAt, start >= cutoff7d, start <= now else {
+                return partial
+            }
+            return partial + tss
+        }
         assessment.loadPenalty = min(assessment.loadLast24hTSS / 120.0, 1.0) * 8.0
+
+        // MARK: Fatigue estimate (higher = more tired)
+
+        assessment.fatigueSubjectiveComponent = checkIn.map { clamp(Double($0.fatigue - 1) / 4.0, lower: 0, upper: 1) }
+        assessment.fatigueLoadComponent = clamp(assessment.loadLast24hTSS / 150.0, lower: 0, upper: 1)
+        if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
+            assessment.fatigueHRVDropComponent = clamp((1.0 - ratio) / 0.25, lower: 0, upper: 1)
+        }
+        var fatigueWeighted = 0.0
+        var fatigueCoverage = 0.0
+        if let value = assessment.fatigueSubjectiveComponent {
+            fatigueWeighted += value * 0.50
+            fatigueCoverage += 0.50
+        }
+        if let value = assessment.fatigueLoadComponent {
+            fatigueWeighted += value * 0.30
+            fatigueCoverage += 0.30
+        }
+        if let value = assessment.fatigueHRVDropComponent {
+            fatigueWeighted += value * 0.20
+            fatigueCoverage += 0.20
+        }
+        if fatigueCoverage >= 0.50 {
+            let score = Int(clamp(fatigueWeighted / fatigueCoverage * 100.0, lower: 0, upper: 100).rounded())
+            assessment.fatigueScore = score
+            if score >= 70 {
+                assessment.fatigueLabel = "较高"
+            } else if score >= 50 {
+                assessment.fatigueLabel = "偏高"
+            } else if score >= 25 {
+                assessment.fatigueLabel = "一般"
+            } else {
+                assessment.fatigueLabel = "较轻"
+            }
+        }
 
         // MARK: Factors
 

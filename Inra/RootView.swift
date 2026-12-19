@@ -22,7 +22,7 @@ struct RootView: View {
     private func tabRoot(for tab: InraTab) -> some View {
         switch tab {
         case .today:
-            TodayView()
+            SummaryView()
         case .body:
             BodyView()
         case .activity:

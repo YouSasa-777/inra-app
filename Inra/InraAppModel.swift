@@ -13,7 +13,7 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .today: return "今日"
+        case .today: return "摘要"
         case .body: return "身体"
         case .activity: return "运动"
         case .capacity: return "体能"
@@ -33,7 +33,7 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
 
     var tabDescription: String {
         switch self {
-        case .today: return "今天的身体状态与最近一次骑行"
+        case .today: return "可自定义、可调整大小的模块化身体摘要"
         case .body: return "HRV、静息心率、睡眠与步数"
         case .activity: return "已同步的骑行记录"
         case .capacity: return "从骑行数据里长出来的体能轮廓"
@@ -56,6 +56,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var recovery = RecoveryAssessment.empty
     @Published private(set) var trendData = RecoveryTrendData.empty
     @Published private(set) var todayCheckIn: DailyCheckIn?
+    @Published private(set) var summaryLayout: [SummaryModuleConfig] = SummaryLayoutStore.load()
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
     @Published private(set) var isSyncing = false
     @Published private(set) var syncMessage = "尚未同步 iGPSPORT"
@@ -315,6 +316,44 @@ final class InraAppModel: ObservableObject {
         ordered.removeAll { $0 == .profile }
         ordered.append(.profile)
         return ordered
+    }
+
+    // MARK: Summary dashboard layout
+
+    func setSummaryModuleSize(_ kind: SummaryModuleKind, size: GridSize) {
+        guard kind.allowedSizes.contains(size) else { return }
+        guard let index = summaryLayout.firstIndex(where: { $0.kind == kind }) else { return }
+        var updated = summaryLayout
+        updated[index].size = size
+        summaryLayout = updated
+        SummaryLayoutStore.save(updated)
+    }
+
+    func moveSummaryModule(_ kind: SummaryModuleKind, by offset: Int) {
+        guard let index = summaryLayout.firstIndex(where: { $0.kind == kind }) else { return }
+        let target = index + offset
+        guard summaryLayout.indices.contains(target) else { return }
+        var updated = summaryLayout
+        updated.swapAt(index, target)
+        summaryLayout = updated
+        SummaryLayoutStore.save(updated)
+    }
+
+    func setSummaryModuleVisible(_ kind: SummaryModuleKind, visible: Bool) {
+        guard let index = summaryLayout.firstIndex(where: { $0.kind == kind }) else { return }
+        var updated = summaryLayout
+        updated[index].visible = visible
+        if visible, !kind.allowedSizes.contains(updated[index].size) {
+            updated[index].size = kind.defaultSize
+        }
+        summaryLayout = updated
+        SummaryLayoutStore.save(updated)
+    }
+
+    func resetSummaryLayout() {
+        let defaults = SummaryLayoutStore.defaultLayout
+        summaryLayout = defaults
+        SummaryLayoutStore.save(defaults)
     }
 
     private func importNewActivities(using client: IGPSPORTClient) async throws {

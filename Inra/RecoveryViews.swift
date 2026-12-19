@@ -384,6 +384,7 @@ struct RecoveryDetailView: View {
                 RecoveryHeroCard(showsDetailLink: false)
                 factorsCard
                 loadCard
+                fatigueCard
                 batteryCard
                 explanationCard
             }
@@ -486,6 +487,74 @@ struct RecoveryDetailView: View {
         }
     }
 
+    private var fatigueCard: some View {
+        let assessment = model.recovery
+        return InraCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("疲劳估算")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Text("实验性")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(Color.inraTertiaryText)
+                    Spacer(minLength: 8)
+                    Text(assessment.fatigueLabel)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(assessment.fatigueScore == nil ? Color.inraTertiaryText : Color.inraAccent)
+                }
+
+                if let score = assessment.fatigueScore {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(score)")
+                            .font(.system(size: 34, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                        Text("/ 100")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                        Spacer(minLength: 8)
+                        Text(score >= 50 ? "今天可优先考虑恢复" : "当前疲劳负担不高")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    ProgressView(value: Double(score) / 100)
+                        .tint(Color(red: 0.95, green: 0.56, blue: 0.26))
+                } else {
+                    Text("— · 数据还不够")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+
+                Text("晨间疲劳 50% · 近 24 小时训练负荷 30% · HRV 相对基线下降 20%。按可用项归一化；权重覆盖不足 50% 时不给分。数值越高越疲劳。")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                InraFactorLine(
+                    title: "晨间疲劳",
+                    detail: model.todayCheckIn.map { "\($0.fatigue) / 5" } ?? "今天还没有打卡",
+                    score: assessment.fatigueSubjectiveComponent
+                )
+                InraFactorLine(
+                    title: "近 24 小时训练负荷",
+                    detail: "\(Int(assessment.loadLast24hTSS.rounded())) TSS",
+                    score: assessment.fatigueLoadComponent
+                )
+                InraFactorLine(
+                    title: "HRV 下降",
+                    detail: assessment.fatigueHRVDropComponent == nil ? "基线不足或没有近期样本" : "\(Int(((assessment.fatigueHRVDropComponent ?? 0) * 100).rounded()))%",
+                    score: assessment.fatigueHRVDropComponent
+                )
+
+                Text("它和恢复分是两个不同的视角：疲劳高代表消耗/压力更大；恢复分还考虑睡眠和静息心率。两者都是估算值，不作为诊断依据。")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraTertiaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private var explanationCard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 8) {
@@ -510,6 +579,29 @@ struct RecoveryDetailView: View {
                     .foregroundStyle(Color.inraSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+}
+
+struct InraFactorLine: View {
+    let title: String
+    let detail: String
+    let score: Double?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                Spacer(minLength: 6)
+                Text(detail)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.inraText)
+                    .lineLimit(1)
+            }
+            ProgressView(value: score ?? 0)
+                .tint(Color.inraAccent)
         }
     }
 }

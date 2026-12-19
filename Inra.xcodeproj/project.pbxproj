@@ -31,6 +31,9 @@
 		A20000000000000000000022 /* HealthKitSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* HealthKitSyncService.swift */; };
 		A20000000000000000000023 /* RecoveryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* RecoveryEngine.swift */; };
 		A20000000000000000000024 /* RecoveryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* RecoveryViews.swift */; };
+		A20000000000000000000025 /* SummaryLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* SummaryLayout.swift */; };
+		A20000000000000000000026 /* SummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000028 /* SummaryView.swift */; };
+		A20000000000000000000027 /* SummaryModules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* SummaryModules.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -60,6 +63,9 @@
 		A10000000000000000000024 /* HealthKitSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitSyncService.swift; sourceTree = "<group>"; };
 		A10000000000000000000025 /* RecoveryEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryEngine.swift; sourceTree = "<group>"; };
 		A10000000000000000000026 /* RecoveryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryViews.swift; sourceTree = "<group>"; };
+		A10000000000000000000027 /* SummaryLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryLayout.swift; sourceTree = "<group>"; };
+		A10000000000000000000028 /* SummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryView.swift; sourceTree = "<group>"; };
+		A10000000000000000000029 /* SummaryModules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryModules.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -107,6 +113,9 @@
 				A10000000000000000000024 /* HealthKitSyncService.swift */,
 				A10000000000000000000025 /* RecoveryEngine.swift */,
 				A10000000000000000000026 /* RecoveryViews.swift */,
+				A10000000000000000000027 /* SummaryLayout.swift */,
+				A10000000000000000000028 /* SummaryView.swift */,
+				A10000000000000000000029 /* SummaryModules.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -213,6 +222,9 @@
 				A20000000000000000000022 /* HealthKitSyncService.swift in Sources */,
 				A20000000000000000000023 /* RecoveryEngine.swift in Sources */,
 				A20000000000000000000024 /* RecoveryViews.swift in Sources */,
+				A20000000000000000000025 /* SummaryLayout.swift in Sources */,
+				A20000000000000000000026 /* SummaryView.swift in Sources */,
+				A20000000000000000000027 /* SummaryModules.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

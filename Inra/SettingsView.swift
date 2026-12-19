@@ -118,7 +118,7 @@ struct SettingsView: View {
                         }
                         model.selectedTab = .today
                     } label: {
-                        Label("去今日连接", systemImage: "arrow.up.right")
+                        Label("去摘要连接", systemImage: "arrow.up.right")
                     }
                     .buttonStyle(InraGradientButtonStyle())
                 }
