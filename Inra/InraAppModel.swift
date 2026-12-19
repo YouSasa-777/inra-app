@@ -1,4 +1,5 @@
 import Combine
+import CoreLocation
 import CryptoKit
 import Foundation
 
@@ -66,6 +67,7 @@ final class InraAppModel: ObservableObject {
     private let db: RideDatabase?
     private let healthService = HealthSummaryService()
     private let healthWriter = HealthKitWriter()
+    private let locationProvider = LocationProvider()
     private var bootstrapped = false
     private static let visibleTabsKey = "inra.visible_tabs.v1"
     private static let zoneSettingsKey = "inra.igpsport.zone_settings.v1"
@@ -315,7 +317,11 @@ final class InraAppModel: ObservableObject {
     /// sample attached. The local UUID mapping makes a second tap a no-op.
     /// With `replacingExisting`, the old Inra workout and its samples are
     /// removed first so a corrected write does not leave duplicates behind.
-    func writeRideToHealthKit(id: Int64, replacingExisting: Bool = false) async {
+    func writeRideToHealthKit(
+        id: Int64,
+        replacingExisting: Bool = false,
+        asOutdoor: Bool = false
+    ) async {
         guard !isWritingBack else { return }
         guard let detail = rideDetail(id: id) else {
             writebackRideID = id
@@ -346,15 +352,31 @@ final class InraAppModel: ObservableObject {
 
             let pauseInfo = loadPauseInfo(from: detail)
             let zones = await ensureZoneSettings()
+            var markerLocation: CLLocation?
+            var mapWarnings: [String] = []
+            let hasRecordedGPS = detail.records.contains {
+                $0.latitude != nil && $0.longitude != nil
+            }
+            if asOutdoor && !hasRecordedGPS {
+                writebackMessage = "正在获取当前位置，为地图背景标记地点…"
+                if let location = await locationProvider.currentLocation() {
+                    markerLocation = location
+                } else {
+                    mapWarnings.append("未取得位置；Apple 健身不会显示地图背景。")
+                }
+            }
 
             writebackMessage = "正在把这次骑行写回 Apple 健康…"
             let outcome = try await healthWriter.write(
                 detail,
                 pauses: pauseInfo.pauses,
                 timerStartAt: pauseInfo.timerStartAt,
-                zoneSettings: zones
+                zoneSettings: zones,
+                asOutdoor: asOutdoor,
+                markerLocation: markerLocation
             )
-            let warningText = outcome.warnings.isEmpty ? nil : outcome.warnings.joined(separator: "；")
+            let allWarnings = outcome.warnings + mapWarnings
+            let warningText = allWarnings.isEmpty ? nil : allWarnings.joined(separator: "；")
             if let db {
                 do {
                     try db.setWriteback(
@@ -369,8 +391,15 @@ final class InraAppModel: ObservableObject {
                     return
                 }
             }
-            var message = (replacingExisting ? "已重新写入" : "已写入") + " Apple 健康 · \(outcome.samplesWritten) 条样本"
-            if outcome.routeSaved { message += " · 路线已保存" }
+            var message: String
+            if asOutdoor {
+                message = "已按“户外骑行”重新写入 Apple 健康 · \(outcome.samplesWritten) 条样本"
+            } else {
+                message = (replacingExisting ? "已重新写入" : "已写入") + " Apple 健康 · \(outcome.samplesWritten) 条样本"
+            }
+            if outcome.routeSaved {
+                message += asOutdoor && detail.summary.isIndoor ? " · 地点已保存" : " · 路线已保存"
+            }
             if let warningText { message += " · \(warningText)" }
             writebackMessage = message
         } catch {

@@ -199,6 +199,7 @@ struct RideDetailView: View {
     @State private var exportJSON: URL?
     @State private var exportError: String?
     @State private var showRewriteConfirmation = false
+    @State private var showOutdoorTestConfirmation = false
 
     var body: some View {
         ScrollView {
@@ -226,6 +227,17 @@ struct RideDetailView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("会先移除 Inra 之前写入的这条训练和关联样本，再用 FIT 里的正确计时重新写入。Apple Watch 或其他 App 的记录不会被改动。")
+        }
+        .alert("以“户外骑行”重写？", isPresented: $showOutdoorTestConfirmation) {
+            Button("重写为户外骑行", role: .destructive) {
+                Task {
+                    await model.writeRideToHealthKit(id: ride.id, replacingExisting: true, asOutdoor: true)
+                    detail = model.rideDetail(id: ride.id)
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("这会把这条骑行台上的训练在 Apple 健康／健身中显示为“户外骑行”，并附加当前位置的单点标记；来源仍是 Inra。之后点“重新写回 Apple 健康…”可以恢复为真实的室内骑行。")
         }
         .task(id: ride.id) {
             guard let loaded = model.rideDetail(id: ride.id) else {
@@ -465,6 +477,15 @@ struct RideDetailView: View {
                     .foregroundStyle(Color.inraSecondaryText)
                     .disabled(model.isWritingBack)
                     .padding(.top, 2)
+                    if ride.isIndoor {
+                        Button("测试：以“户外骑行”重写（显示地图）…") {
+                            showOutdoorTestConfirmation = true
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.inraAccent)
+                        .disabled(model.isWritingBack)
+                        .padding(.top, 2)
+                    }
                 }
             }
         }

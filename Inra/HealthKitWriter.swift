@@ -70,7 +70,9 @@ final class HealthKitWriter {
         _ detail: RideDetail,
         pauses: [RidePauseInterval] = [],
         timerStartAt: Date? = nil,
-        zoneSettings: WorkoutZoneSettings? = nil
+        zoneSettings: WorkoutZoneSettings? = nil,
+        asOutdoor: Bool = false,
+        markerLocation: CLLocation? = nil
     ) async throws -> HealthKitWritebackOutcome {
         guard HKHealthStore.isHealthDataAvailable() else { throw HealthKitWriterError.unavailable }
         guard let recordedStart = detail.summary.startAt else { throw HealthKitWriterError.missingStart }
@@ -88,7 +90,8 @@ final class HealthKitWriter {
 
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .cycling
-        configuration.locationType = detail.summary.isIndoor ? .indoor : .outdoor
+        let writeAsIndoor = detail.summary.isIndoor && !asOutdoor
+        configuration.locationType = writeAsIndoor ? .indoor : .outdoor
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
 
         var warnings: [String] = []
@@ -118,15 +121,28 @@ final class HealthKitWriter {
         if !samplesToAdd.isEmpty {
             try await addSamples(builder, samples: samplesToAdd)
         }
-        try await addMetadata(builder, metadata: makeMetadata(detail.summary))
+        try await addMetadata(builder, metadata: makeMetadata(detail.summary, asOutdoor: asOutdoor))
         let workoutEvents = makeWorkoutEvents(pauses: pauses, start: start, end: endDate)
         if !workoutEvents.isEmpty {
             try await addWorkoutEvents(builder, events: workoutEvents)
         }
 
-        let locations = makeLocations(detail.records)
+        let recordedLocations = makeLocations(detail.records)
+        var locations = recordedLocations
+        if asOutdoor && locations.isEmpty, let markerLocation {
+            let timestamp = min(max(markerLocation.timestamp, start), endDate)
+            locations = [
+                CLLocation(
+                    coordinate: markerLocation.coordinate,
+                    altitude: markerLocation.altitude,
+                    horizontalAccuracy: max(markerLocation.horizontalAccuracy, 10),
+                    verticalAccuracy: 10,
+                    timestamp: timestamp
+                ),
+            ]
+        }
         var routeInserted = false
-        if locations.count >= 2,
+        if !locations.isEmpty, asOutdoor || locations.count >= 2,
            let candidate = builder.seriesBuilder(for: HKSeriesType.workoutRoute()) as? HKWorkoutRouteBuilder {
             do {
                 try await insertRouteData(candidate, locations: locations)
@@ -310,12 +326,14 @@ final class HealthKitWriter {
         )
     }
 
-    private func makeMetadata(_ summary: RideSummary) -> [String: Any] {
+    private func makeMetadata(_ summary: RideSummary, asOutdoor: Bool) -> [String: Any] {
         var metadata: [String: Any] = [
-            HKMetadataKeyIndoorWorkout: summary.isIndoor,
             HKMetadataKeySyncIdentifier: "com.yousasa777.inra.igpsport.\(summary.sourceRideId)",
             HKMetadataKeySyncVersion: 1,
         ]
+        if summary.isIndoor && !asOutdoor {
+            metadata[HKMetadataKeyIndoorWorkout] = true
+        }
         if let ascent = summary.ascentM, ascent > 0 {
             metadata[HKMetadataKeyElevationAscended] = HKQuantity(unit: .meter(), doubleValue: ascent)
         }
