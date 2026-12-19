@@ -111,11 +111,17 @@ final class InraAppModel: ObservableObject {
             try IGPSPORTCredentialsStore.save(IGPSPORTCredentials(username: account, password: password))
             hasIGPSPORTCredentials = true
             accountLabel = account
-            try await importNewActivities(using: client)
         } catch {
             let message = Self.describe(error)
             signInError = message
             syncMessage = "登录失败：\(message)"
+            return
+        }
+
+        do {
+            try await importNewActivities(using: client)
+        } catch {
+            syncMessage = "已登录，但同步失败：\(Self.describe(error))"
         }
     }
 
@@ -189,7 +195,7 @@ final class InraAppModel: ObservableObject {
 
         rides = (try? db.fetchRideSummaries()) ?? rides
         let imported = batch.count - failures.count
-        let failureText = failures.isEmpty ? "" : " · \(failures.count) 条失败"
+        let failureText = failures.isEmpty ? "" : " · \(failures.count) 条失败（\(failures[0])）"
         let remaining = max(0, page.totalRows - rides.count)
         if remaining > 0 {
             syncMessage = "新同步 \(imported) 条\(failureText) · 已保存 \(rides.count) 条，iGPSPORT 还有 \(remaining) 条历史，可再次同步"
