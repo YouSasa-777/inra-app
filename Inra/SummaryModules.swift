@@ -382,9 +382,7 @@ struct RecoveryModuleContent: View {
             let assessment = model.recovery
             let width = proxy.size.width
             let height = proxy.size.height
-            if width < 105 || height < 82 {
-                micro(assessment, width: width, height: height)
-            } else if height < 95 {
+            if height < 95 {
                 compact(assessment, width: width)
             } else if width > height * 1.45 {
                 wide(assessment, width: width, height: height)
@@ -416,41 +414,6 @@ struct RecoveryModuleContent: View {
                 .foregroundStyle(style.secondary)
                 .lineLimit(1)
         }
-    }
-
-    private func micro(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                Text("恢复")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-            }
-            Spacer(minLength: 0)
-            Text(scoreText)
-                .font(.system(size: min(38, max(24, width * 0.40)), weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(assessment.recoveryLabel)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-            if height > 120 {
-                Text("/ 100 · \(assessment.confidence.label)")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
     }
 
     private func compact(_ assessment: RecoveryAssessment, width: CGFloat) -> some View {
@@ -1034,9 +997,7 @@ struct CheckInModuleContent: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            if width < 105 {
-                micro(width: width, height: height)
-            } else if height < 95 {
+            if height < 95 {
                 compact(width: width)
             } else if width > 250 {
                 wide(width: width, height: height)
@@ -1064,27 +1025,6 @@ struct CheckInModuleContent: View {
 
     private var titleLine: String {
         model.todayCheckIn == nil ? "记录晨间感受" : "晨间感受已记录"
-    }
-
-    private func micro(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "sun.horizon.fill")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color.inraAccent)
-            Spacer(minLength: 0)
-            Text(model.todayCheckIn == nil ? "晨间打卡" : "已记录")
-                .font(.system(size: height > 120 ? 13 : 11, weight: .semibold))
-                .foregroundStyle(style.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.65)
-            if height > 120 {
-                Text(model.todayCheckIn == nil ? "15 秒" : "点按修改")
-                    .font(.system(size: 9))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
     }
 
     private func compact(width: CGFloat) -> some View {
@@ -1214,9 +1154,7 @@ struct RecentRideModuleContent: View {
             let width = proxy.size.width
             let height = proxy.size.height
             if let ride = model.rides.first {
-                if width < 105 {
-                    micro(ride, width: width, height: height)
-                } else if height < 95 {
+                if height < 95 {
                     compact(ride, width: width)
                 } else if width > 250 && height >= 100 {
                     wide(ride, width: width, height: height)
@@ -1278,34 +1216,6 @@ struct RecentRideModuleContent: View {
             }
         }
         .frame(width: width, alignment: .leading)
-    }
-
-    private func micro(_ ride: RideSummary, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: "bicycle")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.inraAccent)
-                Text("骑行")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Text(InraFormat.distance(ride.distanceM))
-                .font(.system(size: height > 120 ? 19 : 15, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-            if height > 120 {
-                Text(InraFormat.compactDuration(ride.durationSec))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
     }
 
     private func header(_ ride: RideSummary) -> some View {
@@ -1450,9 +1360,7 @@ struct AppleWorkoutModuleContent: View {
             let width = proxy.size.width
             let height = proxy.size.height
             if let workout = model.health.latestWorkout {
-                if width < 105 {
-                    micro(workout, width: width, height: height)
-                } else if height < 95 {
+                if height < 95 {
                     compact(workout, width: width)
                 } else if width > 250 && height >= 100 {
                     wide(workout, width: width, height: height)
@@ -1460,68 +1368,22 @@ struct AppleWorkoutModuleContent: View {
                     regular(workout, width: width, height: height)
                 }
             } else {
-                if width < 105 {
-                    microEmpty(width: width, height: height)
-                } else {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Apple 健身")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(style.primary)
-                        Spacer(minLength: 0)
-                        Text("还没有 Apple 健身训练")
-                            .font(.system(size: width < 160 ? 13 : 16, weight: .semibold))
-                            .foregroundStyle(style.primary)
-                        Text("Apple Watch 或其他 App 写入的训练会显示在这里")
-                            .font(.system(size: 10))
-                            .foregroundStyle(style.secondary)
-                            .lineLimit(3)
-                    }
-                    .frame(width: width, height: height, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Apple 健身")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(style.primary)
+                    Spacer(minLength: 0)
+                    Text("还没有 Apple 健身训练")
+                        .font(.system(size: width < 160 ? 13 : 16, weight: .semibold))
+                        .foregroundStyle(style.primary)
+                    Text("Apple Watch 或其他 App 写入的训练会显示在这里")
+                        .font(.system(size: 10))
+                        .foregroundStyle(style.secondary)
+                        .lineLimit(3)
                 }
+                .frame(width: width, height: height, alignment: .topLeading)
             }
         }
-    }
-
-    private func micro(_ workout: HealthWorkoutSummary, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "figure.run")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.inraAccentSecondary)
-            Spacer(minLength: 0)
-            Text(InraFormat.compactDuration(workout.durationSec))
-                .font(.system(size: height > 120 ? 17 : 14, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            if height > 120 {
-                Text("时长")
-                    .font(.system(size: 9))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func microEmpty(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "figure.run")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.inraAccentSecondary)
-            Spacer(minLength: 0)
-            Text("Apple 健身")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(style.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-            if height > 120 {
-                Text("暂无训练")
-                    .font(.system(size: 9))
-                    .foregroundStyle(style.secondary)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
     }
 
     private func compact(_ workout: HealthWorkoutSummary, width: CGFloat) -> some View {
