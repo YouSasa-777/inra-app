@@ -169,7 +169,8 @@ struct SummaryGridInteractionView: UIViewRepresentable {
                 onResizeBegan(kind)
             case .changed:
                 guard let resizeKind else { return }
-                onResizeChanged(resizeKind, gesture.translation(in: view))
+                let translation = gesture.translation(in: view)
+                onResizeChanged(resizeKind, CGSize(width: translation.x, height: translation.y))
             case .ended, .cancelled, .failed:
                 guard resizeKind != nil else { return }
                 resizeKind = nil
