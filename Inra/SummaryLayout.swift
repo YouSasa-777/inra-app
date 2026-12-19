@@ -188,6 +188,23 @@ struct DashboardGridLayout: Layout {
     }
 
     private func compute(width: CGFloat) -> (frames: [CGRect], height: CGFloat) {
+        DashboardGridFrameCalculator.compute(
+            width: width,
+            sizes: sizes,
+            columns: columns,
+            gap: gap
+        )
+    }
+}
+
+/// Shared pure geometry used both by the layout and by the drag interaction.
+enum DashboardGridFrameCalculator {
+    static func compute(
+        width: CGFloat,
+        sizes: [GridSize],
+        columns: Int,
+        gap: CGFloat
+    ) -> (frames: [CGRect], height: CGFloat) {
         guard width > 0, columns > 0 else { return ([], 0) }
         let unit = (width - gap * CGFloat(columns - 1)) / CGFloat(columns)
         guard unit > 0 else { return ([], 0) }

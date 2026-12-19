@@ -10,10 +10,16 @@ enum SummaryTileStyle {
     var accent: Color { self == .hero ? .white : Color.inraAccent }
 }
 
+private struct SummaryDragState {
+    let kind: SummaryModuleKind
+    let grabOffset: CGSize
+    var pointerLocation: CGPoint
+}
+
 struct SummaryView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var isEditing = false
-    @State private var editingModule: SummaryModuleKind?
+    @State private var dragState: SummaryDragState?
     @State private var showModulesSheet = false
     @State private var showCheckInSheet = false
     @State private var showResetConfirm = false
@@ -28,6 +34,15 @@ struct SummaryView: View {
 
     private var unit: CGFloat {
         max(0, (gridWidth - gap * CGFloat(columns - 1)) / CGFloat(columns))
+    }
+
+    private var gridFrames: [CGRect] {
+        DashboardGridFrameCalculator.compute(
+            width: gridWidth,
+            sizes: visibleModules.map(\.size),
+            columns: columns,
+            gap: gap
+        ).frames
     }
 
     var body: some View {
@@ -50,14 +65,22 @@ struct SummaryView: View {
                             gap: gap
                         ) {
                             ForEach(visibleModules) { config in
+                                let isBeingDragged = dragState?.kind == config.kind
                                 SummaryModuleTile(
                                     config: config,
                                     isEditing: isEditing,
+                                    isBeingDragged: isBeingDragged,
                                     unit: unit,
                                     gap: gap,
                                     onCheckIn: { showCheckInSheet = true },
-                                    onEdit: { editingModule = config.kind }
+                                    onBeginEditing: { beginEditing() },
+                                    onMoveChanged: { value in
+                                        handleMoveChanged(value, kind: config.kind)
+                                    },
+                                    onMoveEnded: { finishDragging() }
                                 )
+                                .offset(isBeingDragged ? dragOffset(for: config.kind) : .zero)
+                                .zIndex(isBeingDragged ? 10 : 0)
                             }
                         }
                         .coordinateSpace(name: "summaryDashboard")
@@ -69,7 +92,14 @@ struct SummaryView: View {
                         .onPreferenceChange(SummaryGridWidthKey.self) { width in
                             gridWidth = width
                         }
-                        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: visibleModules.map(\.size))
+                        .animation(
+                            .spring(response: 0.30, dampingFraction: 0.86),
+                            value: visibleModules.map(\.size)
+                        )
+                        .animation(
+                            .spring(response: 0.28, dampingFraction: 0.86),
+                            value: visibleModules.map(\.kind)
+                        )
                     }
 
                     if isEditing {
@@ -99,14 +129,13 @@ struct SummaryView: View {
                         .tint(Color.inraAccent)
                         .disabled(model.isSyncing)
                         .accessibilityLabel("刷新健康数据并同步骑行")
-                    }
-                    Button(isEditing ? "完成" : "编辑") {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.88)) {
-                            isEditing.toggle()
+                    } else {
+                        Button("完成") {
+                            finishEditing()
                         }
+                        .font(.system(size: 15, weight: .semibold))
+                        .tint(Color.inraAccent)
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .tint(Color.inraAccent)
                 }
             }
             .refreshable {
@@ -114,10 +143,6 @@ struct SummaryView: View {
             }
             .sheet(isPresented: $showCheckInSheet) {
                 MorningCheckInSheet(prefill: model.todayCheckIn)
-                    .environmentObject(model)
-            }
-            .sheet(item: $editingModule) { kind in
-                SummaryModuleEditSheet(kind: kind)
                     .environmentObject(model)
             }
             .sheet(isPresented: $showModulesSheet) {
@@ -150,7 +175,7 @@ struct SummaryView: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color.inraAccent)
                 .padding(.top, 2)
-            Text("编辑模式：按住模块本身拖动可以换位；拖动右下角的把手调整大小并自动吸附；点右上角 ··· 也可以精调尺寸、换序或隐藏。")
+            Text("编辑模式：直接按住模块拖动换位，下面的模块会实时让位；拖动右下角的两个小箭头调整大小。完成后点右上角「完成」。")
                 .font(.caption)
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -164,7 +189,7 @@ struct SummaryView: View {
                 Text("摘要还没有模块")
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(Color.inraText)
-                Text("点右上角「编辑」，再添加想看的模块。")
+                Text("先添加想看的模块。长按任意模块可以进入布局编辑。")
                     .font(.footnote)
                     .foregroundStyle(Color.inraSecondaryText)
                 Button("添加模块") { showModulesSheet = true }
@@ -195,6 +220,9 @@ struct SummaryView: View {
 
     private var statusFooter: some View {
         VStack(alignment: .leading, spacing: 5) {
+            Text("长按任意模块进入编辑 · 拖动换位 · 拖动右下角调整大小")
+                .font(.caption2)
+                .foregroundStyle(Color.inraTertiaryText)
             Text(model.healthStatus)
                 .font(.caption2)
                 .foregroundStyle(Color.inraTertiaryText)
@@ -211,6 +239,90 @@ struct SummaryView: View {
         }
         .padding(.horizontal, 4)
     }
+
+    // MARK: - Editing and live drag/reflow
+
+    private func beginEditing() {
+        guard !isEditing else { return }
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            isEditing = true
+        }
+    }
+
+    private func finishEditing() {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
+            dragState = nil
+            isEditing = false
+        }
+    }
+
+    private func finishDragging() {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            dragState = nil
+        }
+    }
+
+    private func dragOffset(for kind: SummaryModuleKind) -> CGSize {
+        guard let state = dragState, state.kind == kind,
+              let index = visibleModules.firstIndex(where: { $0.kind == kind }),
+              index < gridFrames.count else { return .zero }
+        let frame = gridFrames[index]
+        return CGSize(
+            width: state.pointerLocation.x - state.grabOffset.width - frame.minX,
+            height: state.pointerLocation.y - state.grabOffset.height - frame.minY
+        )
+    }
+
+    private func handleMoveChanged(_ value: DragGesture.Value, kind: SummaryModuleKind) {
+        let currentVisible = model.summaryLayout.filter(\.visible)
+        let frames = DashboardGridFrameCalculator.compute(
+            width: gridWidth,
+            sizes: currentVisible.map(\.size),
+            columns: columns,
+            gap: gap
+        ).frames
+        guard let index = currentVisible.firstIndex(where: { $0.kind == kind }),
+              index < frames.count else { return }
+
+        if dragState == nil {
+            let frame = frames[index]
+            dragState = SummaryDragState(
+                kind: kind,
+                grabOffset: CGSize(
+                    width: value.startLocation.x - frame.minX,
+                    height: value.startLocation.y - frame.minY
+                ),
+                pointerLocation: value.location
+            )
+        } else if dragState?.kind == kind {
+            dragState?.pointerLocation = value.location
+        } else {
+            return
+        }
+
+        // Physical insertion: count where the pointer sits in reading order
+        // among the other modules. The dragged module is inserted there and
+        // all other modules immediately close the gap.
+        let pointer = value.location
+        var insertIndex = 0
+        for (otherIndex, config) in currentVisible.enumerated()
+        where config.kind != kind && otherIndex < frames.count {
+            let frame = frames[otherIndex]
+            let centerY = frame.midY
+            let isBeforePointer = centerY < pointer.y - 1
+                || (abs(centerY - pointer.y) <= 1 && frame.midX < pointer.x)
+            if isBeforePointer { insertIndex += 1 }
+        }
+
+        var desiredOrder = currentVisible.map(\.kind).filter { $0 != kind }
+        let boundedIndex = min(max(insertIndex, 0), desiredOrder.count)
+        desiredOrder.insert(kind, at: boundedIndex)
+        if desiredOrder != currentVisible.map(\.kind) {
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                model.reorderVisibleSummaryModules(desiredOrder)
+            }
+        }
+    }
 }
 
 private struct SummaryGridWidthKey: PreferenceKey {
@@ -224,37 +336,30 @@ struct SummaryModuleTile: View {
     @EnvironmentObject private var model: InraAppModel
     let config: SummaryModuleConfig
     let isEditing: Bool
+    let isBeingDragged: Bool
     let unit: CGFloat
     let gap: CGFloat
     let onCheckIn: () -> Void
-    let onEdit: () -> Void
+    let onBeginEditing: () -> Void
+    let onMoveChanged: (DragGesture.Value) -> Void
+    let onMoveEnded: () -> Void
 
     @State private var dragStartSize: GridSize?
-    @State private var isDropTarget = false
 
     private var style: SummaryTileStyle {
         config.kind == .recovery ? .hero : .standard
     }
 
     var body: some View {
-        Group {
-            if isEditing {
-                tileSurface
-                    .draggable(config.kind.rawValue)
-                    .dropDestination(for: String.self) { items, _ in
-                        guard let raw = items.first,
-                              let source = SummaryModuleKind(rawValue: raw),
-                              source != config.kind else { return false }
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                            model.moveSummaryModule(source, onto: config.kind)
-                        }
-                        return true
-                    } isTargeted: { targeted in
-                        isDropTarget = targeted
+        if isEditing {
+            tileSurface
+        } else {
+            tileSurface
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                        onBeginEditing()
                     }
-            } else {
-                tileSurface
-            }
+                )
         }
     }
 
@@ -276,34 +381,39 @@ struct SummaryModuleTile: View {
                     .allowsHitTesting(!isEditing)
 
                 if isEditing {
+                    // Transparent move layer. It sits below the resize corner,
+                    // which owns its own drag gesture.
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(Color.clear)
+                        .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                        .gesture(
+                            DragGesture(minimumDistance: 0, coordinateSpace: .named("summaryDashboard"))
+                                .onChanged(onMoveChanged)
+                                .onEnded { _ in onMoveEnded() }
+                        )
+
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .strokeBorder(
                             Color.inraAccent.opacity(0.78),
                             style: StrokeStyle(lineWidth: 1.3, dash: [5, 4])
                         )
+                        .allowsHitTesting(false)
 
-                    VStack {
-                        HStack {
-                            Spacer(minLength: 0)
-                            menuButton
-                        }
-                        Spacer(minLength: 0)
-                        HStack {
-                            Spacer(minLength: 0)
-                            resizeHandle
-                        }
-                    }
-                    .padding(6)
-
-                    if isDropTarget {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(Color.inraAccent, lineWidth: 2.4)
-                            .shadow(color: Color.inraAccent.opacity(0.45), radius: 9)
-                    }
+                    resizeHandle
+                        .frame(width: 38, height: 38)
+                        .position(x: width, y: height)
                 }
             }
             .frame(width: width, height: height)
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .scaleEffect(isBeingDragged ? 1.03 : 1)
+            .shadow(
+                color: Color.black.opacity(isBeingDragged ? 0.24 : 0),
+                radius: isBeingDragged ? 22 : 0,
+                x: 0,
+                y: isBeingDragged ? 12 : 0
+            )
+            .animation(.spring(response: 0.24, dampingFraction: 0.86), value: isBeingDragged)
         }
     }
 
@@ -344,48 +454,43 @@ struct SummaryModuleTile: View {
         }
     }
 
-    private var menuButton: some View {
-        Button(action: onEdit) {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(style.primary)
-                .frame(width: 30, height: 30)
-                .background(.ultraThinMaterial, in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(config.kind.title)模块设置")
-    }
-
+    /// OriginOS-style resize corner: one small arrow inside the card, one
+    /// outside; the hit target is centered on the bottom-right corner.
     private var resizeHandle: some View {
-        Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(style.primary)
-            .frame(width: 30, height: 30)
-            .background(.ultraThinMaterial, in: Circle())
-            .contentShape(Circle())
-            .accessibilityLabel("拖动调整\(config.kind.title)大小")
-            .accessibilityHint("在当前尺寸和可用尺寸之间吸附，例如 1×2、2×1、2×2、2×4")
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 3, coordinateSpace: .named("summaryDashboard"))
-                    .onChanged { value in
-                        guard unit > 0 else { return }
-                        if dragStartSize == nil { dragStartSize = config.size }
-                        guard let start = dragStartSize else { return }
-                        let rawWidth = Double(start.width) + Double(value.translation.width / (unit + gap))
-                        let rawHeight = Double(start.height) + Double(value.translation.height / (unit + gap))
-                        guard let snapped = config.kind.allowedSizes.min(by: { lhs, rhs in
-                            distance(lhs, rawWidth, rawHeight) < distance(rhs, rawWidth, rawHeight)
-                        }) else { return }
-                        let current = model.summaryLayout.first(where: { $0.kind == config.kind })?.size
-                        if current != snapped {
-                            model.setSummaryModuleSize(config.kind, size: snapped)
-                        }
+        ZStack {
+            Image(systemName: "arrow.up.left")
+                .font(.system(size: 9, weight: .black))
+                .foregroundStyle(style.primary.opacity(0.72))
+                .offset(x: -6, y: -6)
+            Image(systemName: "arrow.down.right")
+                .font(.system(size: 9, weight: .black))
+                .foregroundStyle(Color.inraAccent)
+                .offset(x: 6, y: 6)
+        }
+        .contentShape(Rectangle())
+        .accessibilityLabel("拖动右下角调整\(config.kind.title)大小")
+        .accessibilityHint("向左上缩小，向右下放大，自动吸附到常用尺寸")
+        .accessibilityAddTraits(.isButton)
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .named("summaryDashboard"))
+                .onChanged { value in
+                    guard unit > 0 else { return }
+                    if dragStartSize == nil { dragStartSize = config.size }
+                    guard let start = dragStartSize else { return }
+                    let rawWidth = Double(start.width) + Double(value.translation.width / (unit + gap))
+                    let rawHeight = Double(start.height) + Double(value.translation.height / (unit + gap))
+                    guard let snapped = config.kind.allowedSizes.min(by: { lhs, rhs in
+                        distance(lhs, rawWidth, rawHeight) < distance(rhs, rawWidth, rawHeight)
+                    }) else { return }
+                    let current = model.summaryLayout.first(where: { $0.kind == config.kind })?.size
+                    if current != snapped {
+                        model.setSummaryModuleSize(config.kind, size: snapped)
                     }
-                    .onEnded { _ in
-                        dragStartSize = nil
-                    }
-            )
+                }
+                .onEnded { _ in
+                    dragStartSize = nil
+                }
+        )
     }
 
     private func distance(_ size: GridSize, _ width: Double, _ height: Double) -> Double {
@@ -432,139 +537,7 @@ struct SummaryTileBackground: View {
     }
 }
 
-// MARK: - Edit sheets
-
-struct SummaryModuleEditSheet: View {
-    @EnvironmentObject private var model: InraAppModel
-    @Environment(\.dismiss) private var dismiss
-    let kind: SummaryModuleKind
-
-    private var index: Int? {
-        model.summaryLayout.firstIndex(where: { $0.kind == kind })
-    }
-
-    private var currentSize: GridSize {
-        model.summaryLayout.first(where: { $0.kind == kind })?.size ?? kind.defaultSize
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("尺寸")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                        Text("选中后立即吸附；也可以回到摘要直接拖动右下角把手。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
-                    }
-
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 82), spacing: 10)],
-                        spacing: 10
-                    ) {
-                        ForEach(kind.allowedSizes, id: \.self) { size in
-                            Button {
-                                model.setSummaryModuleSize(kind, size: size)
-                            } label: {
-                                ModuleSizeGlyph(size: size, selected: currentSize == size)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(kind.title)尺寸 \(size.width) 乘 \(size.height)")
-                        }
-                    }
-
-                    InraCard {
-                        VStack(spacing: 12) {
-                            HStack {
-                                Text("排列顺序")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(Color.inraText)
-                                Spacer(minLength: 8)
-                                Button {
-                                    model.moveSummaryModule(kind, by: -1)
-                                } label: {
-                                    Label("上移", systemImage: "arrow.up")
-                                }
-                                .disabled((index ?? 0) <= 0)
-                                Button {
-                                    model.moveSummaryModule(kind, by: 1)
-                                } label: {
-                                    Label("下移", systemImage: "arrow.down")
-                                }
-                                .disabled((index ?? 0) >= model.summaryLayout.count - 1)
-                            }
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.inraAccent)
-                        }
-                    }
-
-                    Button(role: .destructive) {
-                        model.setSummaryModuleVisible(kind, visible: false)
-                        dismiss()
-                    } label: {
-                        Label("隐藏这个模块", systemImage: "eye.slash")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.red)
-                    .padding(.top, 2)
-                }
-                .padding(20)
-            }
-            .background(InraAmbientBackground())
-            .navigationTitle(kind.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-    }
-}
-
-struct ModuleSizeGlyph: View {
-    let size: GridSize
-    let selected: Bool
-
-    var body: some View {
-        VStack(spacing: 7) {
-            VStack(spacing: 2) {
-                ForEach(0..<4, id: \.self) { row in
-                    HStack(spacing: 2) {
-                        ForEach(0..<4, id: \.self) { column in
-                            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                .fill(
-                                    row < size.height && column < size.width
-                                        ? Color.inraAccent
-                                        : Color.inraSeparator.opacity(0.65)
-                                )
-                                .frame(width: 7, height: 7)
-                        }
-                    }
-                }
-            }
-            Text(size.label)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(selected ? Color.inraAccent : Color.inraSecondaryText)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 11)
-        .background(
-            selected ? Color.inraAccent.opacity(0.10) : Color.inraField,
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(selected ? Color.inraAccent : Color.clear, lineWidth: 1.4)
-        }
-    }
-}
+// MARK: - Module visibility sheet
 
 struct SummaryModulesSheet: View {
     @EnvironmentObject private var model: InraAppModel
@@ -598,7 +571,7 @@ struct SummaryModulesSheet: View {
                 } header: {
                     Text("选择摘要页显示的模块")
                 } footer: {
-                    Text("模块的尺寸和顺序会保存到本机；隐藏的模块可以随时重新打开。")
+                    Text("长按任意模块进入编辑：直接拖动换位、拖动右下角调整大小。模块的尺寸、顺序和显示状态会保存到本机。")
                 }
 
                 Section {

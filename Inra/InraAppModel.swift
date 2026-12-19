@@ -354,6 +354,24 @@ final class InraAppModel: ObservableObject {
         SummaryLayoutStore.save(updated)
     }
 
+    /// Live drag reorder across the visible modules. Hidden modules keep their
+    /// slots in the overall layout.
+    func reorderVisibleSummaryModules(_ orderedKinds: [SummaryModuleKind]) {
+        let visibleKinds = summaryLayout.filter(\.visible).map(\.kind)
+        guard orderedKinds.count == visibleKinds.count,
+              Set(orderedKinds) == Set(visibleKinds),
+              orderedKinds != visibleKinds else { return }
+        let configs = Dictionary(uniqueKeysWithValues: summaryLayout.map { ($0.kind, $0) })
+        var iterator = orderedKinds.makeIterator()
+        var updated = summaryLayout
+        for index in updated.indices where updated[index].visible {
+            guard let next = iterator.next(), let config = configs[next] else { return }
+            updated[index] = config
+        }
+        summaryLayout = updated
+        SummaryLayoutStore.save(updated)
+    }
+
     func setSummaryModuleVisible(_ kind: SummaryModuleKind, visible: Bool) {
         guard let index = summaryLayout.firstIndex(where: { $0.kind == kind }) else { return }
         var updated = summaryLayout
