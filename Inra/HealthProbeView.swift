@@ -15,6 +15,7 @@ struct HealthProbeView: View {
                 Section("M0 · HealthKit 真机探针") {
                     LabeledContent("HealthKit 可用", value: model.healthDataAvailable ? "是" : "否")
                     LabeledContent("Bundle ID", value: Bundle.main.bundleIdentifier ?? "未知")
+                    LabeledContent("本地启动次数", value: "\(model.launchCount)")
                     Text(model.statusMessage)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -33,6 +34,36 @@ struct HealthProbeView: View {
 
                     if model.isBusy {
                         ProgressView()
+                    }
+                }
+
+                Section("M0 · HealthKit 写入探针") {
+                    Text("会写入一条「Inra M0 写入测试」的 60 秒室内骑行和测试样本，用来确认真机上哪些字段允许写入。测试后可以在 Apple 健康里手动删除这条测试骑行。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+
+                    Button("请求写入授权并保存测试骑行") {
+                        Task { await model.runWriteProbe() }
+                    }
+                    .disabled(model.isBusy || !model.healthDataAvailable)
+                }
+
+                if !model.writeRows.isEmpty {
+                    Section("写入测试结果") {
+                        ForEach(model.writeRows) { row in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(row.title)
+                                    Spacer(minLength: 12)
+                                    Text(row.value)
+                                        .foregroundStyle(.secondary)
+                                        .multilineTextAlignment(.trailing)
+                                }
+                                Text(row.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
                     }
                 }
 
@@ -70,7 +101,9 @@ struct HealthProbeRow: Identifiable {
 @MainActor
 final class HealthProbeModel: ObservableObject {
     @Published private(set) var rows: [HealthProbeRow] = []
+    @Published private(set) var writeRows: [HealthProbeRow] = []
     @Published private(set) var isBusy = false
+    @Published private(set) var launchCount: Int
     @Published var statusMessage = "先点“请求 HealthKit 读取授权”。如果系统没有弹出 HealthKit 权限页，说明本次签名的 HealthKit 能力没有生效。"
 
     private let store = HKHealthStore()
@@ -83,6 +116,11 @@ final class HealthProbeModel: ObservableObject {
         formatter.dateFormat = "MM-dd HH:mm"
         dateFormatter = formatter
         kinds = Self.makeKinds()
+
+        let defaults = UserDefaults.standard
+        let nextLaunchCount = defaults.integer(forKey: "m0_launch_count") + 1
+        defaults.set(nextLaunchCount, forKey: "m0_launch_count")
+        launchCount = nextLaunchCount
     }
 
     var healthDataAvailable: Bool {
@@ -158,6 +196,150 @@ final class HealthProbeModel: ObservableObject {
 
         rows = collected
         statusMessage = "读取完成（近 90 天）。有数值的条目表示 HealthKit 读取成功；无样本可能是没有数据，也可能是该类型的读取权限被拒绝。"
+    }
+
+    func runWriteProbe() async {
+        guard healthDataAvailable else {
+            statusMessage = "此设备不支持 HealthKit。"
+            return
+        }
+
+        isBusy = true
+        defer { isBusy = false }
+        writeRows = []
+
+        let plans = Self.makeWritePlans()
+        var shareTypes: Set<HKSampleType> = [HKObjectType.workoutType()]
+        for plan in plans {
+            shareTypes.insert(plan.type)
+        }
+
+        do {
+            _ = try await store.requestAuthorization(toShare: shareTypes, read: readTypes)
+        } catch {
+            statusMessage = "写入授权请求失败：\(Self.describe(error))"
+            return
+        }
+
+        let start = Calendar.current.date(byAdding: .minute, value: -15, to: Date()) ?? Date().addingTimeInterval(-900)
+        let end = start.addingTimeInterval(60)
+
+        for plan in plans {
+            let samples = plan.makeSamples(start: start)
+            do {
+                try await saveObjects(samples.map { $0 as HKObject })
+                writeRows.append(
+                    HealthProbeRow(
+                        id: "write.\(plan.id)",
+                        title: plan.title,
+                        value: "写入成功",
+                        detail: "\(samples.count) 条样本"
+                    )
+                )
+            } catch {
+                writeRows.append(
+                    HealthProbeRow(
+                        id: "write.\(plan.id)",
+                        title: plan.title,
+                        value: "写入失败",
+                        detail: Self.describe(error)
+                    )
+                )
+            }
+        }
+
+        let energy = HKQuantity(unit: .kilocalorie(), doubleValue: 6)
+        let distance = HKQuantity(unit: .meter(), doubleValue: 300)
+        let metadata: [String: Any] = [
+            "HKMetadataKeyIndoorWorkout": true,
+            "HKMetadataKeyWorkoutBrandName": "Inra M0 Write Probe",
+        ]
+        let workout = HKWorkout(
+            activityType: .cycling,
+            start: start,
+            end: end,
+            workoutEvents: nil,
+            totalEnergyBurned: energy,
+            totalDistance: distance,
+            metadata: metadata
+        )
+        do {
+            try await saveObjects([workout as HKObject])
+            writeRows.append(
+                HealthProbeRow(
+                    id: "write.workout",
+                    title: "骑行 workout",
+                    value: "写入成功",
+                    detail: "60 秒 · 300 m · 6 kcal · 约 15 分钟前"
+                )
+            )
+            statusMessage = "写入探针结束。HealthKit 允许的字段应显示“写入成功”；失败的项会显示系统错误。"
+        } catch {
+            writeRows.append(
+                HealthProbeRow(
+                    id: "write.workout",
+                    title: "骑行 workout",
+                    value: "写入失败",
+                    detail: Self.describe(error)
+                )
+            )
+            statusMessage = "写入探针结束，有字段写入失败；请把结果告诉助手。"
+        }
+    }
+
+    private func saveObjects(_ objects: [HKObject]) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            store.save(objects) { _, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        let nsError = error as NSError
+        return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
+    }
+
+    private static func makeWritePlans() -> [WritePlan] {
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
+        var plans: [WritePlan] = []
+
+        func add(
+            _ identifier: HKQuantityTypeIdentifier,
+            _ title: String,
+            _ unit: HKUnit,
+            _ values: [Double]
+        ) {
+            guard let type = HKObjectType.quantityType(forIdentifier: identifier) else { return }
+            plans.append(
+                WritePlan(
+                    id: identifier.rawValue,
+                    title: title,
+                    type: type,
+                    unit: unit,
+                    sampleInterval: 5,
+                    values: values
+                )
+            )
+        }
+
+        add(.heartRate, "心率", perMinute, [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111])
+        add(.activeEnergyBurned, "活动能量", .kilocalorie(), Array(repeating: 0.5, count: 12))
+        add(.distanceCycling, "骑行距离", .meter(), Array(repeating: 25, count: 12))
+        add(.cyclingPower, "骑行功率", .watt(), [120, 125, 130, 135, 140, 142, 138, 134, 130, 126, 122, 118])
+        add(.cyclingCadence, "骑行踏频", perMinute, [82, 84, 86, 88, 90, 91, 90, 88, 86, 84, 83, 82])
+        add(
+            .cyclingSpeed,
+            "骑行速度",
+            HKUnit.meter().unitDivided(by: .second()),
+            [4.6, 4.8, 5.0, 5.2, 5.4, 5.5, 5.4, 5.2, 5.0, 4.8, 4.7, 4.6]
+        )
+
+        return plans
     }
 
     private func latestSample(for kind: ProbeKind, since startDate: Date) async throws -> HKSample? {
@@ -305,6 +487,28 @@ private struct ProbeKind {
             sampleType: type,
             valueKind: .quantity(unit: unit, unitLabel: unitLabel)
         )
+    }
+}
+
+private struct WritePlan {
+    let id: String
+    let title: String
+    let type: HKQuantityType
+    let unit: HKUnit
+    let sampleInterval: TimeInterval
+    let values: [Double]
+
+    func makeSamples(start: Date) -> [HKQuantitySample] {
+        values.enumerated().map { index, value in
+            let sampleStart = start.addingTimeInterval(Double(index) * sampleInterval)
+            let sampleEnd = sampleStart.addingTimeInterval(sampleInterval)
+            return HKQuantitySample(
+                type: type,
+                quantity: HKQuantity(unit: unit, doubleValue: value),
+                start: sampleStart,
+                end: sampleEnd
+            )
+        }
     }
 }
 
