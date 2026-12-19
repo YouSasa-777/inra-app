@@ -146,12 +146,12 @@ final class HealthKitWriter {
         } else {
             locations = []
         }
-        var routeBuilder: HKWorkoutRouteBuilder?
+        var routeInserted = false
         if !locations.isEmpty,
            let candidate = builder.seriesBuilder(for: HKSeriesType.workoutRoute()) as? HKWorkoutRouteBuilder {
             do {
                 try await insertRouteData(candidate, locations: locations)
-                routeBuilder = candidate
+                routeInserted = true
             } catch {
                 warnings.append("路线没有写入：\(error.localizedDescription)")
             }
@@ -161,13 +161,16 @@ final class HealthKitWriter {
         guard let workout = try await finish(builder) else { throw HealthKitWriterError.workoutNotSaved }
 
         var routeSaved = false
-        if let routeBuilder {
+        if routeInserted {
+            // A route builder obtained from `workoutBuilder.seriesBuilder(for:)`
+            // is finalized automatically with the workout builder. Calling
+            // finishRoute on it again fails with "will be finished with the
+            // workout builder"; just verify that the route object now exists.
             do {
-                let route = try await finishRoute(routeBuilder, workout: workout)
-                routeSaved = route != nil
-                if !routeSaved { warnings.append("路线没有保存成功。") }
+                routeSaved = try await hasWorkoutRoute(for: workout)
+                if !routeSaved { warnings.append("路线／地点没有保存成功。") }
             } catch {
-                warnings.append("路线保存失败：\(error.localizedDescription)")
+                warnings.append("无法核对路线／地点：\(error.localizedDescription)")
             }
         }
 
@@ -562,14 +565,23 @@ final class HealthKitWriter {
         }
     }
 
-    private func finishRoute(
-        _ builder: HKWorkoutRouteBuilder,
-        workout: HKWorkout
-    ) async throws -> HKWorkoutRoute? {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<HKWorkoutRoute?, Error>) in
-            builder.finishRoute(with: workout, metadata: nil) { route, error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: route) }
+    private func hasWorkoutRoute(for workout: HKWorkout) async throws -> Bool {
+        let predicate = HKQuery.predicateForObjects(from: workout)
+        let routes: [HKWorkoutRoute] = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[HKWorkoutRoute], Error>) in
+            let query = HKSampleQuery(
+                sampleType: HKSeriesType.workoutRoute(),
+                predicate: predicate,
+                limit: 1,
+                sortDescriptors: nil
+            ) { _, samples, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: (samples as? [HKWorkoutRoute]) ?? [])
+                }
             }
+            store.execute(query)
         }
+        return !routes.isEmpty
     }
 }
