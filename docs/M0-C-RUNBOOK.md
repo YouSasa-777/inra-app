@@ -16,7 +16,8 @@
 - **C1 云端编译：通过。** 私有仓库 `YouSasa-777/inra-app` 的 `M0 - Build unsigned IPA` 运行成功（run 50452819288，约 22 秒），产物 `Inra-M0-unsigned.ipa` 已下载到 `.downloads/m0-ipa/`。IPA 内 `Info.plist` 含 HealthKit 读写用途说明，可执行文件中可见 `com.apple.developer.healthkit` entitlement。
 - **C2 Windows 安装：Sideloadly 报告 100%。** 安装前把 iTunes 从 12.10.11.2 更新为 Apple 官网 Web 版 12.13.12.3 后，Sideloadly v0.80 识别到 iPhone 17（27.4）@USB。Sideloadly 记录：应用名 Inra，bundle ID `com.example.inra.5HL9PS2GHZ`，Team ID `5HL9PS2GHZ`，有效期记录为 7 天。自定义 entitlements 是 Sideloadly 的 Patreon 功能，未使用；实际安装后缺少 HealthKit entitlement（见 C3）。
 - **C3 HealthKit 真机验证：失败（Sideloadly 免费签名路线）。** 在 iPhone 17 上打开 Inra M0 Probe（Bundle ID `com.example.inra.5HL9PS2GHZ`）后，点授权请求返回：`Missing com.apple.developer.healthkit entitlement.`，HealthKit 可用为“是”，但所有样本读取同样失败。Sideloadly 默认重签没有把占位签名里的 HealthKit entitlement 带入最终签名；它的自定义 entitlements 是 Patreon 功能，未使用。
-- **C 路线后续：** 已下载并核对开源 Impactor（`bitxeno/PlumeImpactor` v2.7.1-patch.19 的 Windows 可执行文件，SHA-256 与 GitHub 资产摘要一致）作为下一个签名工具候选；它宣称会从二进制收集并向 Apple 申请 entitlements。是否运行和登录由用户确认。如果它也拿不到 HealthKit，则停止在 C 路线，转 A/B 备选。
+- **改用 Impactor：成功。** 使用开源 Impactor（`bitxeno/PlumeImpactor` v2.7.1-patch.19，CLI `plumesign`）重新登录并签名；Impactor 从二进制读取 HealthKit entitlement，向 Apple 申请对应能力并安装。新的 bundle ID 为 `com.yousasa777.inra`，签名包内可见 `com.apple.developer.healthkit` 与 `com.apple.developer.healthkit.background-delivery`，并嵌入 `embedded.mobileprovision`。
+- **C3 通过（Impactor 路线）。** iPhone 17（iOS 27.4 Beta）打开新安装的 Inra M0 Probe：HealthKit 权限页出现，授权后近 90 天读取成功。实际读数包括：步数 130、心率 95 次/分、静息心率 63 次/分、HRV（SDNN）45.9 ms、活动能量 7.8 kcal、体重 86.8 kg、蛋白质 92.1 g、碳水 105.3 g、脂肪 13.1 g、睡眠最近阶段为 REM、最近一次体能训练 39 分钟/约 210 kcal。骑行样本中可见踏频 134 rpm、速度 11.8 m/s，但距离 0 m、功率 0 W（数据本身如此，正式数据链需重做）。
 - 登录：GitHub CLI 的配置放在工作区 `.gh-config/`（已 gitignore），使用 `GH_CONFIG_DIR=D:\43 - Inra\.gh-config`。
 - 本地 git 已关联私有仓库 `origin`：`https://github.com/YouSasa-777/inra-app`。
 
@@ -25,16 +26,17 @@
 - `project.pbxproj` 可被 pbxproj 解析库读取，Inra 目标为 iOS 应用。
 - 所有 Swift 源文件（包括探针）通过 tree-sitter Swift 语法树解析。
 - workflow YAML 可解析；构建脚本已人工核对，同时已确认提交到 git 的脚本是 LF 行尾。
-- C1 已在真实 macOS runner / Xcode 上成功编译；实际 HealthKit 行为仍待 C3 真机确认。
+- C1 已在真实 macOS runner / Xcode 上成功编译；C3 已在真机通过。
 
-## 下一步（C3 后续）
+## 下一步（M0 收尾）
 
-1. 在用户确认后，运行已下载的 Impactor，用它登录免费 Apple ID 并签名安装同一个 `Inra-M0-unsigned.ipa`。Impactor 需要从二进制读取 HealthKit entitlement 并向 Apple 申请。不要把 Apple ID 密码或验证码发到对话里。
-2. 安装后在新 App 里再次请求 HealthKit 授权并读取样本；若弹出授权页且能读到数值，则 C3 通过，再验证重签数据保留；若仍是缺少 entitlement 或无法注册，则 C 路线失败，转 A/B 备选。
+1. 用 Impactor 对同一个 bundle ID（`com.yousasa777.inra`）再签名安装一次，确认重签后 App 容器内本地数据保留；可先用 probe 写入一个本地标记完成验证。
+2. C4：按更正后的数据流 “iGPSPORT → Inra → Apple 健康” 重新设计数据导入与 HealthKit 写回，并在真机验证 Inra 能写入哪些骑行字段（功率/踏频/速度/路线可能受 HealthKit 写入类型限制）。
+3. 用 Impactor（`plumesign`）替代 Sideloadly 作为固定的免费签名路线。GitHub Actions 继续只负责云端编译。
 
 ## 结果记录
 
 - C1：通过（run 50452819288）。
-- C2：已通过 Sideloadly 安装（见上）；但签名未包含 HealthKit entitlement。
-- C3：失败——`Missing com.apple.developer.healthkit entitlement.`（免费 Apple ID + Sideloadly v0.80 默认重签）。待尝试 Impactor。
+- C2：Sideloadly 安装后缺 HealthKit entitlement（失败）；Impactor 签名并安装成功（通过）。
+- C3：通过（Impactor，bundle ID `com.yousasa777.inra`）。重签/数据保留待验证。
 - C4：按更正后的数据流改为“iGPSPORT → Inra → Apple 健康”，待 C3 后重新设计并验证。
