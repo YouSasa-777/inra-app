@@ -41,6 +41,8 @@ struct SummaryGridInteractionView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.isOpaque = false
         view.isMultipleTouchEnabled = false
+        view.isUserInteractionEnabled = true
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 
         let longPress = UILongPressGestureRecognizer(
             target: context.coordinator,

@@ -60,6 +60,15 @@ struct SummaryView: View {
         ).frames
     }
 
+    private var gridHeight: CGFloat {
+        DashboardGridFrameCalculator.compute(
+            width: gridWidth,
+            sizes: visibleModules.map(\.size),
+            columns: columns,
+            gap: gap
+        ).height
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -74,28 +83,45 @@ struct SummaryView: View {
                     if visibleModules.isEmpty {
                         emptyDashboard
                     } else {
-                        DashboardGridLayout(
-                            sizes: visibleModules.map(\.size),
-                            columns: columns,
-                            gap: gap
-                        ) {
-                            ForEach(visibleModules) { config in
-                                let isBeingDragged = dragState?.kind == config.kind
-                                SummaryModuleTile(
-                                    config: config,
-                                    isEditing: isEditing,
-                                    isBeingDragged: isBeingDragged,
-                                    unit: unit,
-                                    gap: gap,
-                                    onCheckIn: { showCheckInSheet = true },
-                                    onBeginEditing: { beginEditing() }
-                                )
-                                .offset(isBeingDragged ? dragOffset(for: config.kind) : .zero)
-                                .zIndex(isBeingDragged ? 10 : 0)
+                        ZStack(alignment: .topLeading) {
+                            DashboardGridLayout(
+                                sizes: visibleModules.map(\.size),
+                                columns: columns,
+                                gap: gap
+                            ) {
+                                ForEach(visibleModules) { config in
+                                    let isBeingDragged = dragState?.kind == config.kind
+                                    SummaryModuleTile(
+                                        config: config,
+                                        isEditing: isEditing,
+                                        isBeingDragged: isBeingDragged,
+                                        unit: unit,
+                                        gap: gap,
+                                        onCheckIn: { showCheckInSheet = true },
+                                        onBeginEditing: { beginEditing() }
+                                    )
+                                    .offset(isBeingDragged ? dragOffset(for: config.kind) : .zero)
+                                    .zIndex(isBeingDragged ? 10 : 0)
+                                }
                             }
-                        }
-                        .coordinateSpace(name: "summaryDashboard")
-                        .overlay {
+                            .coordinateSpace(name: "summaryDashboard")
+                            .background {
+                                GeometryReader { proxy in
+                                    Color.clear.preference(key: SummaryGridWidthKey.self, value: proxy.size.width)
+                                }
+                            }
+                            .onPreferenceChange(SummaryGridWidthKey.self) { width in
+                                gridWidth = width
+                            }
+                            .animation(
+                                .spring(response: 0.30, dampingFraction: 0.86),
+                                value: visibleModules.map(\.size)
+                            )
+                            .animation(
+                                .spring(response: 0.28, dampingFraction: 0.86),
+                                value: visibleModules.map(\.kind)
+                            )
+
                             if isEditing {
                                 SummaryGridInteractionView(
                                     frames: gridFrames,
@@ -119,24 +145,9 @@ struct SummaryView: View {
                                         finishResizing()
                                     }
                                 )
+                                .frame(width: gridWidth, height: gridHeight)
                             }
                         }
-                        .background {
-                            GeometryReader { proxy in
-                                Color.clear.preference(key: SummaryGridWidthKey.self, value: proxy.size.width)
-                            }
-                        }
-                        .onPreferenceChange(SummaryGridWidthKey.self) { width in
-                            gridWidth = width
-                        }
-                        .animation(
-                            .spring(response: 0.30, dampingFraction: 0.86),
-                            value: visibleModules.map(\.size)
-                        )
-                        .animation(
-                            .spring(response: 0.28, dampingFraction: 0.86),
-                            value: visibleModules.map(\.kind)
-                        )
                     }
 
                     if isEditing {
@@ -153,7 +164,6 @@ struct SummaryView: View {
                 .padding(.bottom, 40)
             }
             .background(InraAmbientBackground())
-            .scrollDisabled(isEditing && (dragState != nil || resizeState != nil))
             .navigationTitle("摘要")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
