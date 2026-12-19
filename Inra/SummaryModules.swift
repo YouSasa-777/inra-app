@@ -382,7 +382,7 @@ struct RecoveryModuleContent: View {
             let assessment = model.recovery
             let width = proxy.size.width
             let height = proxy.size.height
-            if width < 105 || height < 82 {
+            if width < 105 || height < 82 || (height > width * 1.3 && width < 150) {
                 micro(assessment, width: width, height: height)
             } else if height < 95 {
                 compact(assessment, width: width)
@@ -448,6 +448,14 @@ struct RecoveryModuleContent: View {
                     .foregroundStyle(style.secondary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
+            }
+            if height > 220, width > 100 {
+                Text(assessment.guidance)
+                    .font(.system(size: 10))
+                    .foregroundStyle(style.secondary)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 5)
             }
         }
         .frame(width: width, height: height, alignment: .topLeading)
@@ -623,7 +631,7 @@ struct BodyBatteryModuleContent: View {
             let assessment = model.recovery
             let width = proxy.size.width
             let height = proxy.size.height
-            if width < 105 || height < 92 {
+            if width < 105 || height < 92 || (height > width * 1.3 && width < 150) {
                 compact(assessment, width: width, height: height)
             } else if height < 100 && width > 240 {
                 wideRow(assessment, width: width)
@@ -831,7 +839,7 @@ struct FatigueModuleContent: View {
             let assessment = model.recovery
             let width = proxy.size.width
             let height = proxy.size.height
-            if width < 105 || height < 92 {
+            if width < 105 || height < 92 || (height > width * 1.3 && width < 150) {
                 compact(assessment, width: width, height: height)
             } else if height < 100 && width > 240 {
                 wideRow(assessment, width: width)
@@ -1034,7 +1042,7 @@ struct CheckInModuleContent: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            if width < 105 {
+            if width < 105 || (height < 95 && width < 160) {
                 micro(width: width, height: height)
             } else if height < 95 {
                 compact(width: width)
