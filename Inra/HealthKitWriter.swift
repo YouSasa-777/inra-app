@@ -72,8 +72,8 @@ final class HealthKitWriter {
 
         let lastRecord = detail.records.last?.timestamp
         let fallbackEnd = start.addingTimeInterval(detail.summary.durationSec ?? 0)
-        let end = max(lastRecord ?? fallbackEnd, start.addingTimeInterval(1))
-        guard end > start else { throw HealthKitWriterError.invalidDates }
+        let endDate = max(lastRecord ?? fallbackEnd, start.addingTimeInterval(1))
+        guard endDate > start else { throw HealthKitWriterError.invalidDates }
 
         try await requestAuthorization()
 
@@ -84,7 +84,7 @@ final class HealthKitWriter {
 
         var warnings: [String] = []
         var samplesToAdd: [HKSample] = []
-        for group in makeSampleGroups(detail: detail, start: start, end: end) {
+        for group in makeSampleGroups(detail: detail, start: start, end: endDate) {
             guard !group.samples.isEmpty else { continue }
             if store.authorizationStatus(for: group.type) == .sharingDenied {
                 warnings.append("「\(group.title)」的写入权限被关闭，未写入 Apple 健康。")
@@ -111,7 +111,7 @@ final class HealthKitWriter {
             }
         }
 
-        try await end(builder, at: end)
+        try await endCollection(builder, withEnd: endDate)
         guard let workout = try await finish(builder) else { throw HealthKitWriterError.workoutNotSaved }
 
         var routeSaved = false
@@ -263,7 +263,7 @@ final class HealthKitWriter {
 
     private func begin(_ builder: HKWorkoutBuilder, at date: Date) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            builder.beginCollection(at: date) { _, error in
+            builder.beginCollection(withStart: date) { _, error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
             }
         }
@@ -271,7 +271,7 @@ final class HealthKitWriter {
 
     private func addSamples(_ builder: HKWorkoutBuilder, samples: [HKSample]) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            builder.addSamples(samples) { _, error in
+            builder.add(samples) { _, error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
             }
         }
@@ -285,9 +285,9 @@ final class HealthKitWriter {
         }
     }
 
-    private func end(_ builder: HKWorkoutBuilder, at date: Date) async throws {
+    private func endCollection(_ builder: HKWorkoutBuilder, withEnd date: Date) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            builder.endCollection(at: date) { _, error in
+            builder.endCollection(withEnd: date) { _, error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
             }
         }
