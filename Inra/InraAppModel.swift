@@ -339,6 +339,21 @@ final class InraAppModel: ObservableObject {
         SummaryLayoutStore.save(updated)
     }
 
+    /// Drag-and-drop reorder in the summary grid.
+    /// Moving down inserts after the target; moving up inserts before it.
+    func moveSummaryModule(_ source: SummaryModuleKind, onto target: SummaryModuleKind) {
+        guard source != target,
+              let sourceIndex = summaryLayout.firstIndex(where: { $0.kind == source }),
+              let targetIndex = summaryLayout.firstIndex(where: { $0.kind == target }) else { return }
+        var updated = summaryLayout
+        let moving = updated.remove(at: sourceIndex)
+        guard let targetAfterRemoval = updated.firstIndex(where: { $0.kind == target }) else { return }
+        let insertionIndex = sourceIndex < targetIndex ? targetAfterRemoval + 1 : targetAfterRemoval
+        updated.insert(moving, at: min(max(insertionIndex, 0), updated.count))
+        summaryLayout = updated
+        SummaryLayoutStore.save(updated)
+    }
+
     func setSummaryModuleVisible(_ kind: SummaryModuleKind, visible: Bool) {
         guard let index = summaryLayout.firstIndex(where: { $0.kind == kind }) else { return }
         var updated = summaryLayout

@@ -64,21 +64,8 @@ enum SummaryModuleKind: String, Codable, CaseIterable, Identifiable {
         let fourByOne = GridSize(width: 4, height: 1)
         let fourByTwo = GridSize(width: 4, height: 2)
         let fourByFour = GridSize(width: 4, height: 4)
-
-        switch self {
-        case .recovery:
-            return [twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
-        case .bodyBattery, .fatigue, .sleep, .trainingLoad:
-            return [oneByOne, oneByTwo, twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
-        case .hrv, .restingHR, .steps:
-            return [oneByOne, oneByTwo, twoByOne, twoByTwo, fourByOne, fourByTwo]
-        case .checkIn:
-            return [twoByOne, twoByTwo, fourByOne, fourByTwo]
-        case .recentRide:
-            return [twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo, fourByFour]
-        case .appleWorkout:
-            return [twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
-        }
+        let common = [oneByOne, oneByTwo, twoByOne, twoByTwo, twoByFour, fourByOne, fourByTwo]
+        return self == .recentRide ? common + [fourByFour] : common
     }
 
     var defaultSize: GridSize {

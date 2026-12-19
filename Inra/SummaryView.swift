@@ -150,7 +150,7 @@ struct SummaryView: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color.inraAccent)
                 .padding(.top, 2)
-            Text("编辑模式：拖动模块右下角的把手调整大小；点右上角 ··· 选择尺寸、调整顺序或隐藏。松手前会自动吸附到可用尺寸。")
+            Text("编辑模式：按住模块本身拖动可以换位；拖动右下角的把手调整大小并自动吸附；点右上角 ··· 也可以精调尺寸、换序或隐藏。")
                 .font(.caption)
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -230,12 +230,35 @@ struct SummaryModuleTile: View {
     let onEdit: () -> Void
 
     @State private var dragStartSize: GridSize?
+    @State private var isDropTarget = false
 
     private var style: SummaryTileStyle {
         config.kind == .recovery ? .hero : .standard
     }
 
     var body: some View {
+        Group {
+            if isEditing {
+                tileSurface
+                    .draggable(config.kind.rawValue)
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let raw = items.first,
+                              let source = SummaryModuleKind(rawValue: raw),
+                              source != config.kind else { return false }
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                            model.moveSummaryModule(source, onto: config.kind)
+                        }
+                        return true
+                    } isTargeted: { targeted in
+                        isDropTarget = targeted
+                    }
+            } else {
+                tileSurface
+            }
+        }
+    }
+
+    private var tileSurface: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
@@ -271,9 +294,16 @@ struct SummaryModuleTile: View {
                         }
                     }
                     .padding(6)
+
+                    if isDropTarget {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(Color.inraAccent, lineWidth: 2.4)
+                            .shadow(color: Color.inraAccent.opacity(0.45), radius: 9)
+                    }
                 }
             }
             .frame(width: width, height: height)
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         }
     }
 
