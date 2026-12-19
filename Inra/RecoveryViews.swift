@@ -1,0 +1,741 @@
+import Charts
+import Foundation
+import SwiftUI
+
+enum TrendRange: Int, CaseIterable, Identifiable {
+    case week = 7
+    case month = 30
+    case quarter = 90
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .week: return "7 天"
+        case .month: return "30 天"
+        case .quarter: return "90 天"
+        }
+    }
+}
+
+// MARK: - Today hero
+
+struct RecoveryHeroCard: View {
+    @EnvironmentObject private var model: InraAppModel
+    let showsDetailLink: Bool
+
+    init(showsDetailLink: Bool = true) {
+        self.showsDetailLink = showsDetailLink
+    }
+
+    var body: some View {
+        let assessment = model.recovery
+        InraHeroCard {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("内在天气")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.72))
+                    Spacer(minLength: 8)
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(confidenceColor(assessment.confidence))
+                            .frame(width: 6, height: 6)
+                        Text(assessment.confidence.label)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Color.white.opacity(0.6))
+                    }
+                }
+
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(assessment.recoveryScore.map(String.init) ?? "—")
+                        .font(.system(size: 64, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .tracking(-2)
+                        .foregroundStyle(Color.white)
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("恢复")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.55))
+                        Text(assessment.recoveryLabel)
+                            .font(.system(size: 21, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color.white)
+                    }
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("身体电量")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.5))
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(batteryValueText)
+                                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.white)
+                                .contentTransition(.numericText())
+                            Text("/ 100")
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundStyle(Color.white.opacity(0.45))
+                        }
+                        Text("实验性估算")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.38))
+                    }
+                }
+                .padding(.top, 8)
+
+                Text(assessment.guidance)
+                    .font(.caption)
+                    .foregroundStyle(Color.white.opacity(0.62))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(3)
+                    .padding(.top, 6)
+
+                Rectangle()
+                    .fill(Color.white.opacity(0.13))
+                    .frame(height: 0.7)
+                    .padding(.top, 16)
+                    .padding(.bottom, 14)
+
+                HStack(alignment: .top, spacing: 12) {
+                    heroMetric(title: "HRV 与基线", value: hrvValueText, unit: hrvUnitText)
+                    heroDivider
+                    heroMetric(title: "静息心率", value: InraFormat.bpm(assessment.restingHR), unit: "次/分")
+                    heroDivider
+                    heroMetric(title: "昨夜睡眠", value: sleepText, unit: "")
+                }
+
+                if showsDetailLink {
+                    NavigationLink {
+                        RecoveryDetailView()
+                    } label: {
+                        HStack {
+                            Text("为什么是这个分数？")
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.70))
+                        .padding(.top, 16)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var heroDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.12))
+            .frame(width: 0.6, height: 34)
+            .padding(.top, 4)
+    }
+
+    private func heroMetric(title: String, value: String, unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.50))
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value)
+                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.62)
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.46))
+                        .lineLimit(1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var batteryValueText: String {
+        if let current = model.recovery.bodyBatteryCurrent { return "\(current)" }
+        if let morning = model.recovery.bodyBatteryMorning { return "\(morning)" }
+        return "—"
+    }
+
+    private var hrvValueText: String {
+        let assessment = model.recovery
+        if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
+            return String(format: "%+.0f%%", (ratio - 1) * 100)
+        }
+        if let median = assessment.hrvRecentMedian {
+            return String(format: "%.1f", median)
+        }
+        return "—"
+    }
+
+    private var hrvUnitText: String {
+        let assessment = model.recovery
+        if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
+            return "较基线"
+        }
+        return assessment.hrvRecentMedian == nil ? "" : "ms"
+    }
+
+    private var sleepText: String {
+        guard let seconds = model.recovery.lastNightSleepSeconds, seconds > 0 else { return "—" }
+        let totalMinutes = Int((seconds / 60).rounded())
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        return hours > 0 ? "\(hours)h \(minutes)m" : "\(minutes)m"
+    }
+
+    private func confidenceColor(_ confidence: RecoveryConfidence) -> Color {
+        switch confidence {
+        case .high: return Color(red: 0.52, green: 0.9, blue: 0.72)
+        case .medium: return Color.white.opacity(0.72)
+        case .low: return Color(red: 1.0, green: 0.72, blue: 0.4)
+        case .insufficient: return Color.white.opacity(0.36)
+        }
+    }
+}
+
+// MARK: - Morning check-in
+
+struct MorningCheckInCard: View {
+    @EnvironmentObject private var model: InraAppModel
+    let open: () -> Void
+
+    var body: some View {
+        if let checkIn = model.todayCheckIn {
+            InraCard {
+                HStack(alignment: .center, spacing: 12) {
+                    iconTile
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("晨间感受已记录")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("精力 \(checkIn.energy) · 疲劳 \(checkIn.fatigue) · 酸痛 \(checkIn.soreness) · 压力 \(checkIn.stress)")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    Button("修改") { open() }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.inraAccent)
+                }
+            }
+        } else {
+            Button(action: open) {
+                InraCard {
+                    HStack(alignment: .center, spacing: 12) {
+                        iconTile
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("记录晨间感受")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Text("15 秒 · 精力、疲劳、酸痛、压力")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.inraTertiaryText)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var iconTile: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(Color.inraAccent.opacity(0.12))
+                .frame(width: 42, height: 42)
+            Image(systemName: "sun.horizon.fill")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Color.inraAccent)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct MorningCheckInSheet: View {
+    @EnvironmentObject private var model: InraAppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var energy: Int
+    @State private var fatigue: Int
+    @State private var soreness: Int
+    @State private var stress: Int
+
+    init(prefill: DailyCheckIn?) {
+        _energy = State(initialValue: prefill?.energy ?? 3)
+        _fatigue = State(initialValue: prefill?.fatigue ?? 3)
+        _soreness = State(initialValue: prefill?.soreness ?? 3)
+        _stress = State(initialValue: prefill?.stress ?? 3)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("凭第一感觉选就好，不用想太久。感受没有好坏，它只是今天的起点。")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    CheckInRatingRow(title: "精力", hint: "现在的精神有多足", lowLabel: "很低", highLabel: "充沛", selection: $energy)
+                    CheckInRatingRow(title: "疲劳", hint: "身体有多累", lowLabel: "没有", highLabel: "很重", selection: $fatigue)
+                    CheckInRatingRow(title: "酸痛", hint: "肌肉或关节有多酸痛", lowLabel: "没有", highLabel: "很重", selection: $soreness)
+                    CheckInRatingRow(title: "压力", hint: "此刻心里有多紧", lowLabel: "轻松", highLabel: "很重", selection: $stress)
+
+                    Text("可跳过；打卡只会影响恢复估算中的「晨间感受」一项，不会改动 Apple 健康里的任何数据。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraTertiaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(20)
+            }
+            .background(InraAmbientBackground())
+            .navigationTitle("晨间感受")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        model.saveCheckIn(energy: energy, fatigue: fatigue, soreness: soreness, stress: stress)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+    }
+}
+
+struct CheckInRatingRow: View {
+    let title: String
+    let hint: String
+    let lowLabel: String
+    let highLabel: String
+    @Binding var selection: Int
+
+    var body: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Spacer(minLength: 8)
+                    Text("\(selection)")
+                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.inraAccent)
+                }
+
+                HStack(spacing: 8) {
+                    ForEach(1...5, id: \.self) { value in
+                        Button {
+                            selection = value
+                        } label: {
+                            Text("\(value)")
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 42)
+                                .foregroundStyle(selection == value ? Color.white : Color.inraText)
+                                .background(
+                                    selection == value ? Color.inraAccent : Color.inraField,
+                                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(title) \(value) 分")
+                    }
+                }
+
+                HStack {
+                    Text(lowLabel)
+                    Spacer()
+                    Text(highLabel)
+                }
+                .font(.caption2)
+                .foregroundStyle(Color.inraTertiaryText)
+                Text(hint)
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+        }
+    }
+}
+
+// MARK: - Recovery detail
+
+struct RecoveryDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                RecoveryHeroCard(showsDetailLink: false)
+                factorsCard
+                loadCard
+                batteryCard
+                explanationCard
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("恢复与身体电量")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var factorsCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 14) {
+                InraSectionTitle(title: "恢复分由什么组成", caption: "权重在可用项之间归一化")
+                ForEach(Array(model.recovery.factors.enumerated()), id: \.element.id) { index, factor in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Color.inraSeparator)
+                            .frame(height: 0.6)
+                    }
+                    RecoveryFactorRow(factor: factor)
+                }
+            }
+        }
+    }
+
+    private var loadCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("训练负荷修正")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                Text("最近 24 小时已同步骑行的 TSS：\(Int(model.recovery.loadLast24hTSS.rounded())) → 扣 \(String(format: "%.1f", model.recovery.loadPenalty)) 分")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.inraText)
+                Text("每 120 TSS 约扣 8 分，最多扣 8 分。只使用已经同步到 Inra 的 iGPSPORT 骑行；M3 会用正式的 CTL / ATL / TSB 改进这里。")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var batteryCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("身体电量 v0")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Text("实验性估算")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(Color.inraTertiaryText)
+                    Spacer(minLength: 8)
+                }
+
+                if let morning = model.recovery.bodyBatteryMorning,
+                   let current = model.recovery.bodyBatteryCurrent {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("晨间起点")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                            Text("\(morning)")
+                                .font(.system(size: 32, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color.inraText)
+                        }
+                        Image(systemName: "arrow.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.inraTertiaryText)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("当前估算")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                            Text("\(current)")
+                                .font(.system(size: 32, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color.inraAccent)
+                        }
+                        Spacer(minLength: 8)
+                        Text("/ 100")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Text("清醒约 \(String(format: "%.1f", model.recovery.batteryAwakeHours ?? 0)) 小时 · 今日步数 \(Int((model.recovery.batterySteps ?? 0).rounded())) · 今日 TSS \(Int(model.recovery.batteryTodayTSS.rounded()))")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                } else {
+                    Text("需要恢复分、昨夜睡眠和起床时间才能给出身体电量估算。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+
+                Text("晨间 = 恢复分 × 0.65 + 睡眠分 × 0.35（限制在 5–95）。当前 = 晨间 − min(55, 清醒小时 × 2 + 今日步数 × 0.002 + 今日 TSS × 0.2)。只是粗略估算；白天的休息回充还没有计入，也不是 Garmin Body Battery。")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var explanationCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("怎么算的")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                Text("恢复分 = Σ（各项 0–100 × 权重）÷ 可用权重 − 训练负荷修正。HRV 40%、静息心率 20%、昨夜睡眠 25%、晨间感受 15%。HRV 和静息心率都用「最近 7 天中位数 vs 此前 60 天中位数」，每天先取中位数。")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("缺失项不会补默认值：不参与加权，但会降低置信度；可用权重不足 40% 时暂不给分。置信度：覆盖 ≥90% 且 HRV 基线 ≥42 个有效日 → 较可信；覆盖 ≥70% 且基线 ≥14 天 → 中等可信；其余为初步估算。")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !model.recovery.missingInputs.isEmpty {
+                    Text("本次缺失：\(model.recovery.missingInputs.joined(separator: "、"))")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.inraAccent)
+                }
+                Text("注意：HRV 降低、静息心率升高也可能来自酒精、压力、睡眠不足、疾病或测量时间。Inra 只描述身体信号，不做医疗诊断。如果持续不适，请咨询专业人士。")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+struct RecoveryFactorRow: View {
+    let factor: RecoveryFactor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(factor.name)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                Text("权重 \(Int((factor.weight * 100).rounded()))%")
+                    .font(.caption2)
+                    .foregroundStyle(Color.inraTertiaryText)
+                Spacer(minLength: 8)
+                Text(factor.score == nil ? "未计入" : "\(Int(((factor.score ?? 0) * 100).rounded())) / 100")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(factor.score == nil ? Color.inraTertiaryText : Color.inraAccent)
+            }
+            if let score = factor.score {
+                ProgressView(value: score)
+                    .tint(Color.inraAccent)
+            }
+            Text(factor.valueText)
+                .font(.footnote)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(factor.detail)
+                .font(.caption2)
+                .foregroundStyle(Color.inraTertiaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - Trends
+
+struct RecoveryTrendsView: View {
+    @EnvironmentObject private var model: InraAppModel
+    @State private var range: TrendRange = .month
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Picker("范围", selection: $range) {
+                    ForEach(TrendRange.allCases) { range in
+                        Text(range.title).tag(range)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                lineCard(
+                    title: "HRV",
+                    caption: "每日中位数 · ms",
+                    points: filtered(model.trendData.hrv),
+                    color: Color.inraAccent,
+                    baseline: model.recovery.hrvBaselineMedian,
+                    baselineLabel: "60 天基线"
+                )
+
+                lineCard(
+                    title: "静息心率",
+                    caption: "每日中位数 · 次/分",
+                    points: filtered(model.trendData.restingHR),
+                    color: Color.inraAccentSecondary,
+                    baseline: model.recovery.restingHRBaseline,
+                    baselineLabel: "60 天基线"
+                )
+
+                sleepCard(points: filtered(model.trendData.sleepHours))
+
+                InraCard {
+                    Text("缺失的日期不补点、不连线。样本较少时，趋势可能只是噪声；请结合你当时的感受、训练和睡眠一起看。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("身体趋势")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func filtered(_ points: [TrendPoint]) -> [TrendPoint] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let start = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: today) ?? today
+        return points.filter { $0.date >= start }
+    }
+
+    private func lineCard(
+        title: String,
+        caption: String,
+        points: [TrendPoint],
+        color: Color,
+        baseline: Double?,
+        baselineLabel: String
+    ) -> some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text(caption)
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    Text("\(points.count) 天有数据")
+                        .font(.caption2)
+                        .foregroundStyle(Color.inraTertiaryText)
+                }
+
+                if points.isEmpty {
+                    Text("这段时间还没有数据。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 150)
+                } else {
+                    let segments = Array(Set(points.map(\.segment))).sorted()
+                    Chart {
+                        if let baseline {
+                            RuleMark(y: .value(baselineLabel, baseline))
+                                .foregroundStyle(Color.inraSecondaryText.opacity(0.55))
+                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        }
+                        ForEach(points) { point in
+                            LineMark(
+                                x: .value("日期", point.date),
+                                y: .value(title, point.value)
+                            )
+                            .foregroundStyle(by: .value("片段", point.segment))
+                            .interpolationMethod(.linear)
+                            .lineStyle(StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
+
+                            PointMark(
+                                x: .value("日期", point.date),
+                                y: .value(title, point.value)
+                            )
+                            .foregroundStyle(by: .value("片段", point.segment))
+                            .symbolSize(13)
+                        }
+                    }
+                    .chartLegend(.hidden)
+                    .chartForegroundStyleScale(domain: segments, range: segments.map { _ in color })
+                    .chartYAxis {
+                        AxisMarks(position: .leading) {
+                            AxisGridLine()
+                                .foregroundStyle(Color.inraSeparator.opacity(0.55))
+                            AxisValueLabel()
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                    }
+                    .chartXAxis {
+                        AxisMarks(values: .automatic(desiredCount: 4)) {
+                            AxisGridLine()
+                                .foregroundStyle(Color.inraSeparator.opacity(0.35))
+                            AxisValueLabel()
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                    }
+                    .frame(height: 180)
+                }
+            }
+        }
+    }
+
+    private func sleepCard(points: [TrendPoint]) -> some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("昨夜睡眠")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("睡眠时长 · 小时")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    Text("\(points.count) 晚有数据")
+                        .font(.caption2)
+                        .foregroundStyle(Color.inraTertiaryText)
+                }
+
+                if points.isEmpty {
+                    Text("这段时间还没有睡眠数据。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 150)
+                } else {
+                    Chart(points) { point in
+                        BarMark(
+                            x: .value("日期", point.date),
+                            y: .value("睡眠", point.value)
+                        )
+                        .foregroundStyle(Color.inraAccentSecondary.opacity(0.78))
+                        .cornerRadius(3)
+                    }
+                    .chartYAxis {
+                        AxisMarks(position: .leading) {
+                            AxisGridLine()
+                                .foregroundStyle(Color.inraSeparator.opacity(0.55))
+                            AxisValueLabel()
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                    }
+                    .chartXAxis {
+                        AxisMarks(values: .automatic(desiredCount: 4)) {
+                            AxisGridLine()
+                                .foregroundStyle(Color.inraSeparator.opacity(0.35))
+                            AxisValueLabel()
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                    }
+                    .frame(height: 170)
+                }
+            }
+        }
+    }
+}

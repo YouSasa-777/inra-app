@@ -10,6 +10,8 @@ struct BodyView: View {
                     InraEyebrow(text: "来自 APPLE 健康")
                         .padding(.horizontal, 2)
 
+                    baselineCard
+
                     LazyVGrid(
                         columns: [
                             GridItem(.flexible(), spacing: 12, alignment: .top),
@@ -112,6 +114,108 @@ struct BodyView: View {
             && model.health.restingHeartRate == nil
             && model.health.sleepSeconds == nil
             && model.health.latestWorkout == nil
+    }
+
+    private var baselineCard: some View {
+        let assessment = model.recovery
+        return InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    InraSectionTitle(title: "HRV 基线")
+                    Spacer(minLength: 8)
+                    Text(assessment.hrvPosition.label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Color.inraField, in: Capsule())
+                }
+
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("近 7 天")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(assessment.hrvRecentMedian.map { String(format: "%.1f", $0) } ?? "—")
+                                .font(.system(size: 33, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text("ms")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                    }
+                    Spacer(minLength: 12)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("60 天基线")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(assessment.hrvBaselineMedian.map { String(format: "%.1f", $0) } ?? "—")
+                                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text("ms")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                    }
+                }
+
+                if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
+                    Text("\(String(format: "%+.0f", (ratio - 1) * 100))% · 近期水平相对此前 60 天基线")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.inraAccent)
+                } else {
+                    Text("正在积累基线：需要至少 14 个基线有效日和近 7 天至少 2 个有效日。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+
+                Text("近 7 天 \(assessment.hrvRecentDays) 个有效日 · 基线 \(assessment.hrvBaselineDays) 个有效日（每日中位数）")
+                    .font(.caption2)
+                    .foregroundStyle(Color.inraTertiaryText)
+
+                if let delta = assessment.restingHRDelta {
+                    Text("静息心率较基线 \(String(format: "%+.1f", delta)) bpm")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+
+                Rectangle()
+                    .fill(Color.inraSeparator)
+                    .frame(height: 0.6)
+
+                NavigationLink {
+                    RecoveryDetailView()
+                } label: {
+                    HStack {
+                        Text("了解恢复分怎么算")
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.inraAccent)
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink {
+                    RecoveryTrendsView()
+                } label: {
+                    HStack {
+                        Text("查看身体趋势 · 7 / 30 / 90 天")
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.inraAccent)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private var sleepValue: String {

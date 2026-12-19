@@ -29,6 +29,8 @@
 		A20000000000000000000020 /* RideExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* RideExporter.swift */; };
 		A20000000000000000000021 /* RawRideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* RawRideView.swift */; };
 		A20000000000000000000022 /* HealthKitSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* HealthKitSyncService.swift */; };
+		A20000000000000000000023 /* RecoveryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* RecoveryEngine.swift */; };
+		A20000000000000000000024 /* RecoveryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* RecoveryViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -56,6 +58,8 @@
 		A10000000000000000000022 /* RideExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideExporter.swift; sourceTree = "<group>"; };
 		A10000000000000000000023 /* RawRideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RawRideView.swift; sourceTree = "<group>"; };
 		A10000000000000000000024 /* HealthKitSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitSyncService.swift; sourceTree = "<group>"; };
+		A10000000000000000000025 /* RecoveryEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryEngine.swift; sourceTree = "<group>"; };
+		A10000000000000000000026 /* RecoveryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -101,6 +105,8 @@
 				A10000000000000000000022 /* RideExporter.swift */,
 				A10000000000000000000023 /* RawRideView.swift */,
 				A10000000000000000000024 /* HealthKitSyncService.swift */,
+				A10000000000000000000025 /* RecoveryEngine.swift */,
+				A10000000000000000000026 /* RecoveryViews.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -205,6 +211,8 @@
 				A20000000000000000000020 /* RideExporter.swift in Sources */,
 				A20000000000000000000021 /* RawRideView.swift in Sources */,
 				A20000000000000000000022 /* HealthKitSyncService.swift in Sources */,
+				A20000000000000000000023 /* RecoveryEngine.swift in Sources */,
+				A20000000000000000000024 /* RecoveryViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -201,9 +201,38 @@ struct HealthHistorySummary: Equatable {
     let warning: String?
 }
 
+struct DailyCheckIn: Codable, Equatable, Hashable, Identifiable {
+    let dateKey: String
+    let energy: Int
+    let fatigue: Int
+    let soreness: Int
+    let stress: Int
+    let updatedAt: Date
+
+    var id: String { dateKey }
+
+    /// Energy is positive; fatigue, soreness and stress are inverted.
+    var subjectiveScore: Double {
+        let energyPart = Double(energy) / 5.0
+        let fatiguePart = Double(6 - fatigue) / 5.0
+        let sorenessPart = Double(6 - soreness) / 5.0
+        let stressPart = Double(6 - stress) / 5.0
+        return (energyPart + fatiguePart + sorenessPart + stressPart) / 4.0
+    }
+}
+
 // MARK: - Formatting helpers
 
 enum InraFormat {
+    static func dayKey(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
     static func duration(_ seconds: Double?) -> String {
         guard let seconds, seconds.isFinite, seconds >= 0 else { return "—" }
         let total = Int(seconds.rounded())

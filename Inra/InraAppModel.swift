@@ -53,6 +53,9 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var health = HealthSnapshot.empty
     @Published private(set) var healthStatus = "尚未读取 Apple 健康"
     @Published private(set) var healthHistoryStatus = "尚未同步健康历史"
+    @Published private(set) var recovery = RecoveryAssessment.empty
+    @Published private(set) var trendData = RecoveryTrendData.empty
+    @Published private(set) var todayCheckIn: DailyCheckIn?
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
     @Published private(set) var isSyncing = false
     @Published private(set) var syncMessage = "尚未同步 iGPSPORT"
@@ -146,6 +149,7 @@ final class InraAppModel: ObservableObject {
             healthStatus = "读取失败：\(error.localizedDescription)"
         }
         await syncHealthHistory()
+        rebuildRecoveryState()
     }
 
     private func syncHealthHistory() async {
@@ -160,6 +164,58 @@ final class InraAppModel: ObservableObject {
             healthHistoryStatus = text
         } catch {
             healthHistoryStatus = "健康历史同步失败：\(error.localizedDescription)"
+        }
+    }
+
+    func saveCheckIn(energy: Int, fatigue: Int, soreness: Int, stress: Int) {
+        guard let db else { return }
+        let checkIn = DailyCheckIn(
+            dateKey: InraFormat.dayKey(Date()),
+            energy: min(max(energy, 1), 5),
+            fatigue: min(max(fatigue, 1), 5),
+            soreness: min(max(soreness, 1), 5),
+            stress: min(max(stress, 1), 5),
+            updatedAt: Date()
+        )
+        do {
+            try db.saveCheckIn(checkIn)
+            todayCheckIn = checkIn
+            rebuildRecoveryState()
+        } catch {
+            storeError = error.localizedDescription
+        }
+    }
+
+    private func rebuildRecoveryState(now: Date = Date()) {
+        guard let db else { return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -95, to: today)
+            ?? today.addingTimeInterval(-95 * 86_400)
+
+        do {
+            let checkIn = try db.fetchCheckIn(dateKey: InraFormat.dayKey(now))
+            todayCheckIn = checkIn
+            let hrv = try db.fetchHealthSamples(kind: "hrv_sdnn", from: start, to: now)
+            let rhr = try db.fetchHealthSamples(kind: "resting_heart_rate", from: start, to: now)
+            let sleep = try db.fetchHealthSamples(kind: "sleep_analysis", from: start, to: now)
+            recovery = RecoveryEngine.assess(
+                hrvSamples: hrv,
+                rhrSamples: rhr,
+                sleepSamples: sleep,
+                rides: rides,
+                checkIn: checkIn,
+                stepsToday: health.stepsToday,
+                now: now
+            )
+            trendData = RecoveryEngine.trends(
+                hrvSamples: hrv,
+                rhrSamples: rhr,
+                sleepSamples: sleep,
+                now: now
+            )
+        } catch {
+            storeError = error.localizedDescription
         }
     }
 
@@ -300,6 +356,7 @@ final class InraAppModel: ObservableObject {
         }
 
         rides = (try? db.fetchRideSummaries()) ?? rides
+        rebuildRecoveryState()
         let imported = batch.count - failures.count
         let failureText = failures.isEmpty ? "" : " · \(failures.count) 条失败（\(failures[0])）"
         let remaining = max(0, page.totalRows - rides.count)

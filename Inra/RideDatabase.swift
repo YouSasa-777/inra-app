@@ -130,7 +130,15 @@ final class RideDatabase {
         );
         CREATE INDEX IF NOT EXISTS health_samples_kind_start_idx
             ON health_samples(kind, start_at);
-        PRAGMA user_version = 2;
+        CREATE TABLE IF NOT EXISTS daily_checkins (
+            date_key TEXT PRIMARY KEY,
+            energy INTEGER NOT NULL,
+            fatigue INTEGER NOT NULL,
+            soreness INTEGER NOT NULL,
+            stress INTEGER NOT NULL,
+            updated_at REAL NOT NULL
+        );
+        PRAGMA user_version = 3;
         """)
     }
 
@@ -367,6 +375,92 @@ final class RideDatabase {
             }
         }
         return result
+    }
+
+    func fetchHealthSamples(kind: String, from: Date, to: Date? = nil) throws -> [StoredHealthSample] {
+        var sql = """
+            SELECT kind, uuid, start_at, end_at, value, unit, source_name, source_bundle_id
+            FROM health_samples
+            WHERE kind = ? AND end_at >= ?
+            """
+        if to != nil { sql += " AND start_at <= ?" }
+        sql += " ORDER BY start_at ASC"
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, kind)
+        bindDate(statement, 2, from)
+        if let to { bindDate(statement, 3, to) }
+
+        var result: [StoredHealthSample] = []
+        while true {
+            let step = sqlite3_step(statement)
+            if step == SQLITE_ROW {
+                guard let kind = Self.text(statement, 0),
+                      let uuid = Self.text(statement, 1),
+                      let startAt = Self.date(statement, 2),
+                      let endAt = Self.date(statement, 3),
+                      let value = Self.double(statement, 4) else { continue }
+                result.append(
+                    StoredHealthSample(
+                        kind: kind,
+                        uuid: uuid,
+                        startAt: startAt,
+                        endAt: endAt,
+                        value: value,
+                        unit: Self.text(statement, 5),
+                        sourceName: Self.text(statement, 6),
+                        sourceBundleID: Self.text(statement, 7)
+                    )
+                )
+            } else if step == SQLITE_DONE {
+                break
+            } else {
+                throw queryError()
+            }
+        }
+        return result
+    }
+
+    func saveCheckIn(_ checkIn: DailyCheckIn) throws {
+        let sql = """
+            INSERT INTO daily_checkins (date_key, energy, fatigue, soreness, stress, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(date_key) DO UPDATE SET
+                energy = excluded.energy,
+                fatigue = excluded.fatigue,
+                soreness = excluded.soreness,
+                stress = excluded.stress,
+                updated_at = excluded.updated_at
+            """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, checkIn.dateKey)
+        sqlite3_bind_int(statement, 2, Int32(checkIn.energy))
+        sqlite3_bind_int(statement, 3, Int32(checkIn.fatigue))
+        sqlite3_bind_int(statement, 4, Int32(checkIn.soreness))
+        sqlite3_bind_int(statement, 5, Int32(checkIn.stress))
+        bindDate(statement, 6, checkIn.updatedAt)
+        guard sqlite3_step(statement) == SQLITE_DONE else { throw queryError() }
+    }
+
+    func fetchCheckIn(dateKey: String) throws -> DailyCheckIn? {
+        let sql = """
+            SELECT date_key, energy, fatigue, soreness, stress, updated_at
+            FROM daily_checkins WHERE date_key = ? LIMIT 1
+            """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, dateKey)
+        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+        guard let key = Self.text(statement, 0) else { return nil }
+        return DailyCheckIn(
+            dateKey: key,
+            energy: Int(sqlite3_column_int(statement, 1)),
+            fatigue: Int(sqlite3_column_int(statement, 2)),
+            soreness: Int(sqlite3_column_int(statement, 3)),
+            stress: Int(sqlite3_column_int(statement, 4)),
+            updatedAt: Self.date(statement, 5) ?? Date()
+        )
     }
 
     // MARK: C API helpers

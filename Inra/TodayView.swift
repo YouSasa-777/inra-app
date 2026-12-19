@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TodayView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var showCheckInSheet = false
 
     var body: some View {
         NavigationStack {
@@ -10,7 +11,11 @@ struct TodayView: View {
                     InraEyebrow(text: dateLine)
                         .padding(.horizontal, 2)
 
-                    innerWeatherCard
+                    RecoveryHeroCard()
+
+                    MorningCheckInCard {
+                        showCheckInSheet = true
+                    }
 
                     Text(model.healthStatus)
                         .font(.caption2)
@@ -62,6 +67,10 @@ struct TodayView: View {
             }
             .refreshable {
                 await model.refreshAll()
+            }
+            .sheet(isPresented: $showCheckInSheet) {
+                MorningCheckInSheet(prefill: model.todayCheckIn)
+                    .environmentObject(model)
             }
         }
     }
