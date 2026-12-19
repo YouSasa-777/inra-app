@@ -1,0 +1,38 @@
+name: M0 - Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Inra/**"
+      - "Inra.xcodeproj/**"
+      - "scripts/ci/build-ios-unsigned.sh"
+      - ".github/workflows/m0-unsigned-ipa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build unsigned iOS app and IPA
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/build-ios-unsigned.sh
+          ./scripts/ci/build-ios-unsigned.sh
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inra-M0-unsigned
+          path: |
+            dist/Inra-M0-unsigned.ipa
+            dist/Inra-M0-unsigned.ipa.sha256
+          if-no-files-found: error
