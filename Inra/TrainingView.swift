@@ -5,14 +5,51 @@ struct TrainingView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if model.rides.isEmpty {
-                    emptyState
-                } else {
-                    rideList
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if !model.hasIGPSPORTCredentials {
+                        IGPSPORTLoginCard()
+                    }
+
+                    if model.rides.isEmpty {
+                        emptyState
+                    } else {
+                        HStack(alignment: .firstTextBaseline) {
+                            InraEyebrow(text: "iGPSPORT · \(model.rides.count) 条骑行")
+                            Spacer(minLength: 8)
+                            Text("下拉同步更多")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraTertiaryText)
+                        }
+                        .padding(.horizontal, 2)
+
+                        ForEach(Array(model.rides.enumerated()), id: \.element.id) { index, ride in
+                            NavigationLink {
+                                RideDetailView(ride: ride)
+                            } label: {
+                                RideSummaryCard(ride: ride)
+                            }
+                            .buttonStyle(.plain)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        }
+                    }
+
+                    if model.hasIGPSPORTCredentials || !model.rides.isEmpty {
+                        syncLine
+                    }
+
+                    if let error = model.storeError {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(Color.red)
+                            .padding(.horizontal, 4)
+                    }
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 4)
+                .padding(.bottom, 40)
             }
-            .background(Color.inraBackground)
+            .background(InraAmbientBackground())
             .navigationTitle("训练")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -23,131 +60,133 @@ struct TrainingView: View {
                             ProgressView()
                         } else {
                             Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 15, weight: .semibold))
                         }
                     }
+                    .tint(Color.inraAccent)
                     .disabled(model.isSyncing || !model.hasIGPSPORTCredentials)
                     .accessibilityLabel("同步 iGPSPORT")
                 }
             }
-        }
-    }
-
-    private var rideList: some View {
-        List {
-            Section {
-                ForEach(model.rides) { ride in
-                    NavigationLink {
-                        RideDetailView(ride: ride)
-                    } label: {
-                        RideRowView(ride: ride)
-                    }
-                }
-            } header: {
-                Text("iGPSPORT 骑行 · \(model.rides.count) 条")
-            } footer: {
-                Text(model.syncMessage)
-                    .font(.caption)
-                    .foregroundStyle(Color.inraSecondaryText)
+            .refreshable {
+                await model.syncNow()
             }
-        }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .refreshable {
-            await model.syncNow()
         }
     }
 
     private var emptyState: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                Image(systemName: "figure.outdoor.cycle")
-                    .font(.system(size: 46, weight: .medium))
-                    .foregroundStyle(Color.inraAccent)
-                    .padding(.top, 28)
-                    .accessibilityHidden(true)
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.inraAccent.opacity(0.16), Color.inraAccentSecondary.opacity(0.16)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 52, height: 52)
+                    Image(systemName: "figure.outdoor.cycle")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(Color.inraAccent)
+                }
+                .accessibilityHidden(true)
+
                 Text("还没有骑行记录")
-                    .font(.title3.weight(.semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("连接 iGPSPORT 后，Inra 会自动下载新的骑行，把每一秒的功率、心率、踏频和速度留在本机。")
                     .font(.subheadline)
                     .foregroundStyle(Color.inraSecondaryText)
-                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-
-                if !model.hasIGPSPORTCredentials {
-                    IGPSPORTLoginCard()
-                } else {
-                    InraCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(model.syncMessage)
-                                .font(.footnote)
-                                .foregroundStyle(Color.inraSecondaryText)
-                            if let error = model.storeError {
-                                Text(error)
-                                    .font(.caption)
-                                    .foregroundStyle(Color.red)
-                            }
-                        }
-                    }
-                }
             }
-            .padding(20)
-            .padding(.bottom, 24)
         }
+    }
+
+    private var syncLine: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: model.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.inraAccent)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+            Text(model.syncMessage)
+                .font(.caption)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 4)
     }
 }
 
-struct RideRowView: View {
+/// One ride card, shared by Today and Training.
+struct RideSummaryCard: View {
     let ride: RideSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(ride.displayTitle)
-                    .font(.headline)
-                    .foregroundStyle(Color.inraText)
-                Spacer(minLength: 8)
-                Text(ride.isIndoor ? "室内" : "户外")
-                    .font(.caption2.weight(.medium))
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center) {
+                    Text(InraFormat.shortDate(ride.startAt))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.inraAccent)
+                            .frame(width: 5, height: 5)
+                        Text(ride.isIndoor ? "室内" : "户外")
+                    }
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.inraSecondaryText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
-            }
-
-            Text(InraFormat.shortDate(ride.startAt))
-                .font(.caption)
-                .foregroundStyle(Color.inraSecondaryText)
-
-            HStack(spacing: 14) {
-                RideStatView(icon: "clock", text: InraFormat.compactDuration(ride.durationSec))
-                RideStatView(icon: "location", text: InraFormat.distance(ride.distanceM))
-                if let power = ride.avgPower {
-                    RideStatView(icon: "bolt.fill", text: InraFormat.watts(power))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.inraField, in: Capsule())
                 }
-                if let hr = ride.avgHR {
-                    RideStatView(icon: "heart.fill", text: InraFormat.bpm(hr))
+
+                HStack(alignment: .firstTextBaseline) {
+                    Text(ride.displayTitle)
+                        .font(.system(size: 21, weight: .semibold))
+                        .tracking(-0.2)
+                        .foregroundStyle(Color.inraText)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.inraTertiaryText)
+                        .accessibilityHidden(true)
                 }
+
+                HStack(alignment: .top, spacing: 8) {
+                    RideStatBlock(value: InraFormat.compactDuration(ride.durationSec), label: "时间")
+                    RideStatBlock(value: InraFormat.distance(ride.distanceM), label: "距离")
+                    RideStatBlock(value: InraFormat.watts(ride.avgPower), label: "平均功率")
+                    RideStatBlock(value: InraFormat.bpm(ride.avgHR), label: "平均心率")
+                }
+                .padding(.top, 2)
             }
-            .font(.caption.weight(.medium))
-            .foregroundStyle(Color.inraSecondaryText)
         }
-        .padding(.vertical, 4)
     }
 }
 
-struct RideStatView: View {
-    let icon: String
-    let text: String
+struct RideStatBlock: View {
+    let value: String
+    let label: String
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.caption2)
-                .accessibilityHidden(true)
-            Text(text)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value)
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.inraText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.68)
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Color.inraSecondaryText)
                 .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -159,17 +198,18 @@ struct RideDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
+            VStack(alignment: .leading, spacing: 18) {
+                heroCard
                 metricsCard
                 parsedCard
                 sourceCard
                 writebackCard
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 36)
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
         }
-        .background(Color.inraBackground)
+        .background(InraAmbientBackground())
         .navigationTitle(ride.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: ride.id) {
@@ -180,23 +220,56 @@ struct RideDetailView: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(ride.displayTitle)
-                .font(.title2.weight(.bold))
-                .foregroundStyle(Color.inraText)
-            Text(InraFormat.dayAndTime(ride.startAt))
-                .font(.subheadline)
-                .foregroundStyle(Color.inraSecondaryText)
-            HStack(spacing: 8) {
-                badge("iGPSPORT")
-                badge(ride.isIndoor ? "室内骑行" : "户外骑行")
-                if let temp = ride.avgTemperatureC {
-                    badge("\(Int(temp.rounded()))°C")
+    private var heroCard: some View {
+        InraHeroCard {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(InraFormat.dayAndTime(ride.startAt))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                    Spacer(minLength: 8)
+                    Text("iGPSPORT")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .tracking(0.6)
+                        .foregroundStyle(Color.white.opacity(0.58))
                 }
+
+                Text(ride.displayTitle)
+                    .font(.system(size: 29, weight: .bold))
+                    .tracking(-0.6)
+                    .foregroundStyle(.white)
+                    .padding(.top, 10)
+
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(distanceNumber)
+                        .font(.system(size: 50, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .tracking(-1.5)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("km")
+                        .font(.system(size: 17, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.5))
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("计时")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.45))
+                        Text(InraFormat.compactDuration(ride.durationSec))
+                            .font(.system(size: 18, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                }
+                .padding(.top, 8)
             }
         }
-        .padding(.top, 8)
+    }
+
+    private var distanceNumber: String {
+        guard let meters = ride.distanceM, meters.isFinite else { return "—" }
+        return String(format: "%.1f", meters / 1000.0)
     }
 
     private var metricsCard: some View {
@@ -232,20 +305,17 @@ struct RideDetailView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("逐段数据")
-                    .font(.headline)
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 if let detail {
                     Text("\(detail.records.count) 个 record · \(detail.laps.count) 个 lap")
-                        .font(.subheadline.weight(.medium))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Color.inraText)
                     if let first = detail.records.first, let last = detail.records.last {
                         Text("\(InraFormat.shortDate(first.timestamp)) – \(InraFormat.shortDate(last.timestamp))")
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                     }
-                    Text("原始浏览器、导出和 Apple 健康写回正在 M1 中接入。")
-                        .font(.caption)
-                        .foregroundStyle(Color.inraTertiaryText)
                 } else if let loadError {
                     Text(loadError)
                         .font(.caption)
@@ -261,7 +331,7 @@ struct RideDetailView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("来源")
-                    .font(.headline)
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Label("iGPSPORT 国内站 · 原始 FIT 已保存在本机", systemImage: "antenna.radiowaves.left.and.right")
                     .font(.footnote)
@@ -282,7 +352,7 @@ struct RideDetailView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Apple 健康")
-                    .font(.headline)
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text(writebackText)
                     .font(.footnote)
@@ -302,15 +372,6 @@ struct RideDetailView: View {
             return "尚未写回 Apple 健康。写回会包含这次骑行在 HealthKit 中可写的全部字段。"
         }
     }
-
-    private func badge(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(Color.inraSecondaryText)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
-    }
 }
 
 struct RideMetricView: View {
@@ -324,6 +385,7 @@ struct RideMetricView: View {
                 .foregroundStyle(Color.inraSecondaryText)
             Text(value)
                 .font(.system(size: 19, weight: .semibold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

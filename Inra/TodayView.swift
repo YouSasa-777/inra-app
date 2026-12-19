@@ -6,16 +6,21 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    Text(Date().formatted(.dateTime.weekday(.wide).month().day()))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.inraSecondaryText)
+                VStack(alignment: .leading, spacing: 18) {
+                    InraEyebrow(text: dateLine)
+                        .padding(.horizontal, 2)
+
+                    innerWeatherCard
+
+                    Text(model.healthStatus)
+                        .font(.caption2)
+                        .foregroundStyle(Color.inraTertiaryText)
+                        .padding(.horizontal, 4)
+                        .padding(.top, -8)
 
                     if !model.hasIGPSPORTCredentials {
                         IGPSPORTLoginCard()
                     }
-
-                    healthCard
 
                     if let ride = model.rides.first {
                         latestRideSection(ride)
@@ -28,11 +33,19 @@ struct TodayView: View {
                     if model.hasIGPSPORTCredentials || !model.rides.isEmpty {
                         syncFooter
                     }
+
+                    if let error = model.storeError {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(Color.red)
+                            .padding(.horizontal, 4)
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 36)
+                .padding(.horizontal, 18)
+                .padding(.top, 4)
+                .padding(.bottom, 40)
             }
-            .background(Color.inraBackground)
+            .background(InraAmbientBackground())
             .navigationTitle("今日")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -40,93 +53,194 @@ struct TodayView: View {
                         Task { await model.refreshAll() }
                     } label: {
                         Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 15, weight: .semibold))
                     }
+                    .tint(Color.inraAccent)
                     .disabled(model.isSyncing)
                     .accessibilityLabel("刷新健康数据并同步骑行")
                 }
             }
-        }
-    }
-
-    private var healthCard: some View {
-        InraCard {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .top) {
-                    InraSectionTitle(title: "身体", caption: model.healthStatus)
-                    Spacer(minLength: 8)
-                    Image(systemName: "heart.fill")
-                        .font(.title3)
-                        .foregroundStyle(Color.inraAccent)
-                        .accessibilityHidden(true)
-                }
-
-                HStack(alignment: .top, spacing: 16) {
-                    InraMetricCell(
-                        title: "HRV",
-                        value: InraFormat.decimal(model.health.hrv?.value),
-                        unit: model.health.hrv?.unit ?? "ms",
-                        footnote: model.health.hrv?.date.map { "最近 \(InraFormat.shortDate($0))" } ?? "近 7 天暂无样本"
-                    )
-                    Divider().frame(height: 56)
-                    InraMetricCell(
-                        title: "静息心率",
-                        value: InraFormat.bpm(model.health.restingHeartRate?.value),
-                        unit: "次/分",
-                        footnote: model.health.restingHeartRate?.date.map { "最近 \(InraFormat.shortDate($0))" } ?? "近 7 天暂无样本"
-                    )
-                }
-
-                Divider()
-
-                HStack(alignment: .top, spacing: 16) {
-                    InraMetricCell(
-                        title: "昨夜睡眠",
-                        value: sleepText(model.health.sleepSeconds),
-                        unit: "",
-                        footnote: model.health.sleepSeconds == nil ? "暂无数据或未授权" : "来自 Apple Watch 的睡眠阶段"
-                    )
-                    Divider().frame(height: 56)
-                    InraMetricCell(
-                        title: "今日步数",
-                        value: model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—",
-                        unit: "步",
-                        footnote: model.health.stepsToday == nil ? "暂无数据或未授权" : "Apple 健康"
-                    )
-                }
-
-                if model.health.hrv == nil && model.health.restingHeartRate == nil && model.health.latestWorkout == nil {
-                    Button("授权并读取 Apple 健康") {
-                        Task { await model.refreshHealth(requestAuth: true) }
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(Color.inraAccent)
-                }
-
-                Text("这里是 Apple 健康的原始读数。Inra 不会把它们当成评判，而会慢慢学会它们和你的感受、训练之间的关系。")
-                    .font(.caption)
-                    .foregroundStyle(Color.inraSecondaryText)
+            .refreshable {
+                await model.refreshAll()
             }
         }
     }
 
+    private var dateLine: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 · EEEE"
+        return formatter.string(from: Date())
+    }
+
+    // MARK: - Inner weather
+
+    private var innerWeatherCard: some View {
+        InraHeroCard {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("内在天气")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.72))
+                    Spacer(minLength: 8)
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.42))
+                        .accessibilityHidden(true)
+                }
+
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(hrvValue)
+                        .font(.system(size: 64, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .tracking(-2)
+                        .foregroundStyle(Color.white)
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("ms")
+                        .font(.system(size: 17, weight: .medium, design: .rounded))
+                        .foregroundStyle(Color.white.opacity(0.52))
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("HRV")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundStyle(Color.white.opacity(0.45))
+                        Text("最近一次")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.36))
+                    }
+                }
+                .padding(.top, 8)
+
+                Text(hrvCaption)
+                    .font(.caption)
+                    .foregroundStyle(Color.white.opacity(0.48))
+                    .padding(.top, 2)
+
+                Rectangle()
+                    .fill(Color.white.opacity(0.13))
+                    .frame(height: 0.7)
+                    .padding(.top, 16)
+                    .padding(.bottom, 14)
+
+                HStack(alignment: .top, spacing: 12) {
+                    heroMetric(title: "静息心率", value: rhrValue, unit: "次/分")
+                    heroDivider
+                    heroMetric(title: "昨夜睡眠", value: sleepText, unit: "")
+                    heroDivider
+                    heroMetric(title: "今日步数", value: stepsValue, unit: "步")
+                }
+
+                if hasNoHealthData {
+                    Button {
+                        Task { await model.refreshHealth(requestAuth: true) }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "heart.fill")
+                            Text("连接 Apple 健康")
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Color.white.opacity(0.13), in: Capsule())
+                    }
+                    .padding(.top, 16)
+                }
+            }
+        }
+    }
+
+    private var heroDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.12))
+            .frame(width: 0.6, height: 34)
+            .padding(.top, 4)
+    }
+
+    private func heroMetric(title: String, value: String, unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.50))
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value)
+                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.68)
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.46))
+                        .lineLimit(1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var hrvValue: String {
+        InraFormat.decimal(model.health.hrv?.value)
+    }
+
+    private var hrvCaption: String {
+        if let date = model.health.hrv?.date {
+            return "最近 HRV · \(InraFormat.shortDate(date))"
+        }
+        return "近 7 天暂无 HRV 样本"
+    }
+
+    private var rhrValue: String {
+        InraFormat.bpm(model.health.restingHeartRate?.value)
+    }
+
+    private var stepsValue: String {
+        model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—"
+    }
+
+    private var hasNoHealthData: Bool {
+        model.health.hrv == nil
+            && model.health.restingHeartRate == nil
+            && model.health.sleepSeconds == nil
+            && model.health.latestWorkout == nil
+    }
+
+    private func sleepValue(_ seconds: Double?) -> String {
+        guard let seconds, seconds.isFinite, seconds > 0 else { return "—" }
+        let totalMinutes = Int((seconds / 60).rounded())
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        return hours > 0 ? "\(hours)h \(minutes)m" : "\(minutes)m"
+    }
+
+    private var sleepText: String {
+        sleepValue(model.health.sleepSeconds)
+    }
+
+    // MARK: - Recent activity
+
     private func latestRideSection(_ ride: RideSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                InraSectionTitle(title: "最近骑行", caption: "iGPSPORT 自动同步")
+                InraSectionTitle(title: "最近骑行")
                 Spacer(minLength: 8)
                 Button("全部训练") {
                     model.selectedTab = .training
                 }
-                .font(.subheadline.weight(.medium))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.inraAccent)
             }
 
             NavigationLink {
                 RideDetailView(ride: ride)
             } label: {
-                InraCard {
-                    RideRowView(ride: ride)
-                }
+                RideSummaryCard(ride: ride)
             }
             .buttonStyle(.plain)
         }
@@ -137,15 +251,19 @@ struct TodayView: View {
             InraSectionTitle(title: "Apple 健身", caption: "最近一次体能训练")
             InraCard {
                 HStack(alignment: .center, spacing: 14) {
-                    Image(systemName: workoutIcon(workout.title))
-                        .font(.title2)
-                        .foregroundStyle(Color.inraAccentSecondary)
-                        .frame(width: 38, height: 38)
-                        .background(Color.inraAccentSecondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityHidden(true)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.inraAccentSecondary.opacity(0.13))
+                            .frame(width: 44, height: 44)
+                        Image(systemName: workoutIcon(workout.title))
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(Color.inraAccentSecondary)
+                    }
+                    .accessibilityHidden(true)
+
                     VStack(alignment: .leading, spacing: 3) {
                         Text(workout.title)
-                            .font(.headline)
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("\(InraFormat.shortDate(workout.start)) · \(InraFormat.duration(workout.durationSec))")
                             .font(.caption)
@@ -155,10 +273,10 @@ struct TodayView: View {
                     if let calories = workout.calories {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(InraFormat.decimal(calories))
-                                .font(.headline)
+                                .font(.system(size: 17, weight: .semibold, design: .rounded))
                                 .foregroundStyle(Color.inraText)
                             Text("kcal")
-                                .font(.caption)
+                                .font(.caption2)
                                 .foregroundStyle(Color.inraSecondaryText)
                         }
                     }
@@ -168,25 +286,19 @@ struct TodayView: View {
     }
 
     private var syncFooter: some View {
-        InraCard {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: model.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle")
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .accessibilityHidden(true)
-                Text(model.syncMessage)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .lineLimit(3)
-            }
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: model.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.inraAccent)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+            Text(model.syncMessage)
+                .font(.caption)
+                .foregroundStyle(Color.inraSecondaryText)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private func sleepText(_ seconds: Double?) -> String {
-        guard let seconds, seconds.isFinite, seconds > 0 else { return "—" }
-        let totalMinutes = Int((seconds / 60).rounded())
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
-        return hours > 0 ? "\(hours)h \(minutes)m" : "\(minutes)m"
+        .padding(.horizontal, 4)
     }
 
     private func workoutIcon(_ title: String) -> String {
@@ -210,22 +322,63 @@ struct IGPSPORTLoginCard: View {
     var body: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 14) {
-                InraSectionTitle(
-                    title: "连接 iGPSPORT",
-                    caption: "登录一次，之后的骑行会自动同步到 Inra。"
-                )
+                HStack(alignment: .top, spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.inraAccent, Color.inraAccentSecondary],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 44, height: 44)
+                        Image(systemName: "antenna.radiowaves.left.and.right")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .accessibilityHidden(true)
 
-                TextField("账号（手机号或邮箱）", text: $username)
-                    .textContentType(.username)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(12)
-                    .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("连接 iGPSPORT")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("登录一次，之后的骑行会自动同步到 Inra。")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Spacer(minLength: 0)
+                }
 
-                SecureField("密码", text: $password)
-                    .textContentType(.password)
-                    .padding(12)
-                    .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .frame(width: 18)
+                        TextField("手机号或邮箱", text: $username)
+                            .textContentType(.username)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.system(size: 16))
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 48)
+                    .background(Color.inraField, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                    HStack(spacing: 10) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .frame(width: 18)
+                        SecureField("密码", text: $password)
+                            .textContentType(.password)
+                            .font(.system(size: 16))
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 48)
+                    .background(Color.inraField, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
 
                 if let error = model.signInError {
                     Text(error)
@@ -242,20 +395,21 @@ struct IGPSPORTLoginCard: View {
                     HStack(spacing: 8) {
                         if model.isSyncing { ProgressView().tint(.white) }
                         Text(model.isSyncing ? "正在连接…" : "连接并同步")
-                            .fontWeight(.semibold)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.inraAccent)
+                .buttonStyle(InraGradientButtonStyle())
                 .disabled(
                     model.isSyncing
                         || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || password.isEmpty
                 )
+                .opacity(
+                    model.isSyncing
+                        || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || password.isEmpty ? 0.55 : 1
+                )
 
-                Text("账号和密码只保存在这台设备的 Keychain 里。Inra 没有自己的服务器。")
+                Label("账号和密码只保存在这台设备的 Keychain 里。Inra 没有自己的服务器。", systemImage: "lock.shield")
                     .font(.caption2)
                     .foregroundStyle(Color.inraTertiaryText)
                     .fixedSize(horizontal: false, vertical: true)
