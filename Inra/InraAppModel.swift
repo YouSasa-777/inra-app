@@ -1,0 +1,224 @@
+import Combine
+import CryptoKit
+import Foundation
+
+enum InraTab: Hashable {
+    case today
+    case training
+    case settings
+}
+
+@MainActor
+final class InraAppModel: ObservableObject {
+    @Published var selectedTab: InraTab = .today
+    @Published private(set) var rides: [RideSummary] = []
+    @Published private(set) var health = HealthSnapshot.empty
+    @Published private(set) var healthStatus = "尚未读取 Apple 健康"
+    @Published private(set) var isSyncing = false
+    @Published private(set) var syncMessage = "尚未同步 iGPSPORT"
+    @Published private(set) var signInError: String?
+    @Published private(set) var hasIGPSPORTCredentials = false
+    @Published private(set) var accountLabel = ""
+    @Published private(set) var storeError: String?
+
+    private let db: RideDatabase?
+    private let healthService = HealthSummaryService()
+    private var bootstrapped = false
+
+    private static let newRidesPerSync = 10
+
+    init() {
+        var opened: RideDatabase?
+        var failure: String?
+        do {
+            opened = try RideDatabase()
+        } catch {
+            failure = error.localizedDescription
+        }
+        self.db = opened
+        self.storeError = failure
+        if let saved = IGPSPORTCredentialsStore.load() {
+            self.hasIGPSPORTCredentials = true
+            self.accountLabel = saved.username
+        }
+    }
+
+    // MARK: Lifecycle
+
+    func bootstrap() async {
+        guard !bootstrapped else { return }
+        bootstrapped = true
+
+        if let db {
+            do {
+                rides = try db.fetchRideSummaries()
+            } catch {
+                storeError = error.localizedDescription
+            }
+        }
+        await refreshHealth(requestAuth: true)
+        if hasIGPSPORTCredentials {
+            await syncNow()
+        }
+    }
+
+    func refreshAll() async {
+        await refreshHealth(requestAuth: true)
+        if hasIGPSPORTCredentials {
+            await syncNow()
+        }
+    }
+
+    // MARK: Health
+
+    func refreshHealth(requestAuth: Bool) async {
+        if requestAuth {
+            healthStatus = "正在请求 Apple 健康授权…"
+            do {
+                try await healthService.requestAuthorization()
+            } catch {
+                healthStatus = "HealthKit 授权失败：\(error.localizedDescription)"
+                return
+            }
+        }
+        healthStatus = "正在读取 Apple 健康…"
+        do {
+            health = try await healthService.readSnapshot()
+            healthStatus = "已更新 \(Date().formatted(date: .omitted, time: .shortened))"
+        } catch {
+            healthStatus = "读取失败：\(error.localizedDescription)"
+        }
+    }
+
+    // MARK: iGPSPORT
+
+    func signInIGPSPORT(username: String, password: String) async {
+        guard !isSyncing else { return }
+        let account = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !account.isEmpty, !password.isEmpty else {
+            signInError = "请输入 iGPSPORT 账号和密码"
+            return
+        }
+
+        isSyncing = true
+        signInError = nil
+        syncMessage = "正在登录 iGPSPORT…"
+        defer { isSyncing = false }
+
+        let client = IGPSPORTClient(username: account, password: password)
+        do {
+            try await client.login()
+            try IGPSPORTCredentialsStore.save(IGPSPORTCredentials(username: account, password: password))
+            hasIGPSPORTCredentials = true
+            accountLabel = account
+            try await importNewActivities(using: client)
+        } catch {
+            let message = Self.describe(error)
+            signInError = message
+            syncMessage = "登录失败：\(message)"
+        }
+    }
+
+    func syncNow() async {
+        guard !isSyncing else { return }
+        guard let credentials = IGPSPORTCredentialsStore.load() else {
+            hasIGPSPORTCredentials = false
+            syncMessage = "还没有连接 iGPSPORT"
+            return
+        }
+
+        isSyncing = true
+        signInError = nil
+        syncMessage = "正在登录 iGPSPORT…"
+        defer { isSyncing = false }
+
+        let client = IGPSPORTClient(username: credentials.username, password: credentials.password)
+        do {
+            try await client.login()
+            try await importNewActivities(using: client)
+        } catch {
+            syncMessage = "同步失败：\(Self.describe(error))"
+        }
+    }
+
+    func signOutIGPSPORT() {
+        IGPSPORTCredentialsStore.clear()
+        hasIGPSPORTCredentials = false
+        accountLabel = ""
+        signInError = nil
+        syncMessage = "已退出 iGPSPORT；本地已同步的骑行仍保留"
+    }
+
+    private func importNewActivities(using client: IGPSPORTClient) async throws {
+        guard let db else {
+            throw RideDatabaseError.open(storeError ?? "数据仓库不可用")
+        }
+
+        let page = try await client.fetchActivities(pageNo: 1, pageSize: 100)
+        let existing = Set(rides.map(\.sourceRideId))
+        let pending = page.rows.filter { !existing.contains($0.rideId) }
+        guard !pending.isEmpty else {
+            syncMessage = "已是最新 · iGPSPORT 共 \(page.totalRows) 条活动"
+            return
+        }
+
+        let batch = Array(pending.prefix(Self.newRidesPerSync))
+        var failures: [String] = []
+        for (index, activity) in batch.enumerated() {
+            syncMessage = "正在同步 \(index + 1)/\(batch.count) · \(activity.title)"
+            do {
+                let detail = try await client.fetchActivityDetail(rideId: activity.rideId)
+                guard let fitURL = detail.fitURL else { throw IGPSPORTError.missingFit }
+                let fitData = try await client.downloadFit(from: fitURL)
+                let parsed = try FITParser.parse(fitData)
+                let filename = try db.storeRawFit(fitData, rideId: activity.rideId)
+                let hash = SHA256.hash(data: fitData).map { String(format: "%02x", $0) }.joined()
+                let title = (detail.title?.isEmpty == false ? detail.title! : activity.title)
+                _ = try db.insertParsedRide(
+                    source: "igpsport",
+                    sourceRideId: activity.rideId,
+                    title: title,
+                    parsed: parsed,
+                    rawFilename: filename,
+                    rawSHA256: hash
+                )
+            } catch {
+                failures.append("\(activity.rideId): \(Self.describe(error))")
+            }
+        }
+
+        rides = (try? db.fetchRideSummaries()) ?? rides
+        let imported = batch.count - failures.count
+        let failureText = failures.isEmpty ? "" : " · \(failures.count) 条失败"
+        let remaining = max(0, page.totalRows - rides.count)
+        if remaining > 0 {
+            syncMessage = "新同步 \(imported) 条\(failureText) · 已保存 \(rides.count) 条，iGPSPORT 还有 \(remaining) 条历史，可再次同步"
+        } else {
+            syncMessage = "同步完成\(failureText) · 共 \(rides.count) 条骑行"
+        }
+    }
+
+    // MARK: Local detail
+
+    func rideDetail(id: Int64) -> RideDetail? {
+        guard let db else { return nil }
+        do {
+            return try db.fetchRideDetail(id: id)
+        } catch {
+            storeError = error.localizedDescription
+            return nil
+        }
+    }
+
+    func rawFileURL(for ride: RideSummary) -> URL? {
+        guard let db, let filename = ride.rawRelativePath else { return nil }
+        return try? db.rawFileURL(forFilename: filename)
+    }
+
+    private static func describe(_ error: Error) -> String {
+        if let localized = error as? LocalizedError, let message = localized.errorDescription {
+            return message
+        }
+        return error.localizedDescription
+    }
+}

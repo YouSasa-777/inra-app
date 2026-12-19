@@ -12,6 +12,17 @@
 		A20000000000000000000003 /* DeepSeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* DeepSeekService.swift */; };
 		A20000000000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* Assets.xcassets */; };
 		A20000000000000000000005 /* HealthProbeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* HealthProbeView.swift */; };
+		A20000000000000000000006 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000008 /* Models.swift */; };
+		A20000000000000000000007 /* FITParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000009 /* FITParser.swift */; };
+		A20000000000000000000008 /* IGPSPORTClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* IGPSPORTClient.swift */; };
+		A20000000000000000000009 /* RideDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* RideDatabase.swift */; };
+		A20000000000000000000010 /* HealthSummaryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* HealthSummaryService.swift */; };
+		A20000000000000000000011 /* InraAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* InraAppModel.swift */; };
+		A20000000000000000000012 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000014 /* DesignSystem.swift */; };
+		A20000000000000000000013 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000015 /* RootView.swift */; };
+		A20000000000000000000014 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* TodayView.swift */; };
+		A20000000000000000000015 /* TrainingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000017 /* TrainingView.swift */; };
+		A20000000000000000000016 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000018 /* SettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +33,17 @@
 		A10000000000000000000005 /* Inra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Inra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000006 /* HealthProbeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthProbeView.swift; sourceTree = "<group>"; };
 		A10000000000000000000007 /* Inra.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Inra.entitlements; sourceTree = "<group>"; };
+		A10000000000000000000008 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		A10000000000000000000009 /* FITParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FITParser.swift; sourceTree = "<group>"; };
+		A10000000000000000000010 /* IGPSPORTClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IGPSPORTClient.swift; sourceTree = "<group>"; };
+		A10000000000000000000011 /* RideDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideDatabase.swift; sourceTree = "<group>"; };
+		A10000000000000000000012 /* HealthSummaryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSummaryService.swift; sourceTree = "<group>"; };
+		A10000000000000000000013 /* InraAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InraAppModel.swift; sourceTree = "<group>"; };
+		A10000000000000000000014 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		A10000000000000000000015 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A10000000000000000000016 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		A10000000000000000000017 /* TrainingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingView.swift; sourceTree = "<group>"; };
+		A10000000000000000000018 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +72,17 @@
 				A10000000000000000000002 /* ContentView.swift */,
 				A10000000000000000000003 /* DeepSeekService.swift */,
 				A10000000000000000000006 /* HealthProbeView.swift */,
+				A10000000000000000000008 /* Models.swift */,
+				A10000000000000000000009 /* FITParser.swift */,
+				A10000000000000000000010 /* IGPSPORTClient.swift */,
+				A10000000000000000000011 /* RideDatabase.swift */,
+				A10000000000000000000012 /* HealthSummaryService.swift */,
+				A10000000000000000000013 /* InraAppModel.swift */,
+				A10000000000000000000014 /* DesignSystem.swift */,
+				A10000000000000000000015 /* RootView.swift */,
+				A10000000000000000000016 /* TodayView.swift */,
+				A10000000000000000000017 /* TrainingView.swift */,
+				A10000000000000000000018 /* SettingsView.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -137,6 +170,17 @@
 				A20000000000000000000002 /* ContentView.swift in Sources */,
 				A20000000000000000000003 /* DeepSeekService.swift in Sources */,
 				A20000000000000000000005 /* HealthProbeView.swift in Sources */,
+				A20000000000000000000006 /* Models.swift in Sources */,
+				A20000000000000000000007 /* FITParser.swift in Sources */,
+				A20000000000000000000008 /* IGPSPORTClient.swift in Sources */,
+				A20000000000000000000009 /* RideDatabase.swift in Sources */,
+				A20000000000000000000010 /* HealthSummaryService.swift in Sources */,
+				A20000000000000000000011 /* InraAppModel.swift in Sources */,
+				A20000000000000000000012 /* DesignSystem.swift in Sources */,
+				A20000000000000000000013 /* RootView.swift in Sources */,
+				A20000000000000000000014 /* TodayView.swift in Sources */,
+				A20000000000000000000015 /* TrainingView.swift in Sources */,
+				A20000000000000000000016 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

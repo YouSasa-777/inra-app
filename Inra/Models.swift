@@ -1,0 +1,215 @@
+import Foundation
+
+// MARK: - Rides
+
+struct RideSummary: Identifiable, Hashable, Codable {
+    let id: Int64
+    let source: String
+    let sourceRideId: String
+    let title: String
+    let startAt: Date?
+    let durationSec: Double?
+    let movingSec: Double?
+    let distanceM: Double?
+    let calories: Double?
+    let avgHR: Double?
+    let maxHR: Double?
+    let avgPower: Double?
+    let maxPower: Double?
+    let normalizedPower: Double?
+    let avgCadence: Double?
+    let maxCadence: Double?
+    let avgSpeedMPS: Double?
+    let maxSpeedMPS: Double?
+    let ascentM: Double?
+    let descentM: Double?
+    let avgTemperatureC: Double?
+    let tss: Double?
+    let intensityFactor: Double?
+    let subSport: Int?
+    let rawRelativePath: String?
+    let rawSHA256: String?
+    let importedAt: Date
+    let hkWorkoutUUID: String?
+    let writebackStatus: String
+    let writebackError: String?
+
+    var isIndoor: Bool {
+        subSport == 6 || subSport == 5
+    }
+
+    var displayTitle: String {
+        title.isEmpty ? "骑行" : title
+    }
+}
+
+struct RideRecordPoint: Codable, Hashable {
+    var timestamp: Date
+    var distanceMeters: Double?
+    var speedMPS: Double?
+    var heartRate: Double?
+    var cadence: Double?
+    var power: Double?
+    var altitudeMeters: Double?
+    var temperatureC: Double?
+    var latitude: Double?
+    var longitude: Double?
+
+    var latitudeDegrees: Double? { latitude }
+    var longitudeDegrees: Double? { longitude }
+}
+
+struct RideLapSummary: Codable, Hashable {
+    var startAt: Date?
+    var endAt: Date?
+    var durationSec: Double?
+    var distanceM: Double?
+    var avgHR: Double?
+    var maxHR: Double?
+    var avgPower: Double?
+    var maxPower: Double?
+    var normalizedPower: Double?
+    var avgCadence: Double?
+    var maxCadence: Double?
+    var avgSpeedMPS: Double?
+    var maxSpeedMPS: Double?
+    var ascentM: Double?
+    var descentM: Double?
+    var avgAltitudeM: Double?
+    var avgTemperatureC: Double?
+}
+
+struct RideSessionSummary: Codable, Hashable {
+    var startAt: Date?
+    var endAt: Date?
+    var elapsedSec: Double?
+    var timerSec: Double?
+    var movingSec: Double?
+    var distanceM: Double?
+    var calories: Double?
+    var avgHR: Double?
+    var maxHR: Double?
+    var avgPower: Double?
+    var maxPower: Double?
+    var normalizedPower: Double?
+    var avgCadence: Double?
+    var maxCadence: Double?
+    var avgSpeedMPS: Double?
+    var maxSpeedMPS: Double?
+    var ascentM: Double?
+    var descentM: Double?
+    var avgAltitudeM: Double?
+    var minAltitudeM: Double?
+    var maxAltitudeM: Double?
+    var avgTemperatureC: Double?
+    var maxTemperatureC: Double?
+    var tss: Double?
+    var intensityFactor: Double?
+    var sport: Int?
+    var subSport: Int?
+}
+
+struct ParsedFit {
+    var records: [RideRecordPoint] = []
+    var laps: [RideLapSummary] = []
+    var session: RideSessionSummary?
+    var manufacturerID: Int?
+    var productID: Int?
+    var softwareVersion: String?
+    var fileCreatedAt: Date?
+}
+
+struct RideDetail {
+    let summary: RideSummary
+    let records: [RideRecordPoint]
+    let laps: [RideLapSummary]
+}
+
+// MARK: - Health
+
+struct HealthMetric: Equatable, Hashable {
+    let value: Double
+    let unit: String
+    let date: Date?
+}
+
+struct HealthWorkoutSummary: Equatable, Hashable, Identifiable {
+    let id: UUID
+    let title: String
+    let start: Date
+    let durationSec: Double
+    let calories: Double?
+}
+
+struct HealthSnapshot: Equatable {
+    var hrv: HealthMetric?
+    var restingHeartRate: HealthMetric?
+    var sleepSeconds: Double?
+    var stepsToday: Double?
+    var latestWorkout: HealthWorkoutSummary?
+
+    static let empty = HealthSnapshot()
+}
+
+// MARK: - Formatting helpers
+
+enum InraFormat {
+    static func duration(_ seconds: Double?) -> String {
+        guard let seconds, seconds.isFinite, seconds >= 0 else { return "—" }
+        let total = Int(seconds.rounded())
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        if hours > 0 {
+            return "\(hours) 小时 \(minutes) 分"
+        }
+        if minutes > 0 {
+            return "\(minutes) 分钟"
+        }
+        return "\(total) 秒"
+    }
+
+    static func compactDuration(_ seconds: Double?) -> String {
+        guard let seconds, seconds.isFinite, seconds >= 0 else { return "—" }
+        let total = Int(seconds.rounded())
+        if total >= 3600 {
+            return String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+        }
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    static func distance(_ meters: Double?) -> String {
+        guard let meters, meters.isFinite else { return "—" }
+        return String(format: "%.1f km", meters / 1000.0)
+    }
+
+    static func watts(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        return String(format: "%.0f W", value)
+    }
+
+    static func bpm(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        return String(format: "%.0f", value)
+    }
+
+    static func decimal(_ value: Double?, digits: Int = 1) -> String {
+        guard let value, value.isFinite else { return "—" }
+        return String(format: "%.\(digits)f", value)
+    }
+
+    static func shortDate(_ date: Date?) -> String {
+        guard let date else { return "时间未知" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 HH:mm"
+        return formatter.string(from: date)
+    }
+
+    static func dayAndTime(_ date: Date?) -> String {
+        guard let date else { return "时间未知" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日 EEE HH:mm"
+        return formatter.string(from: date)
+    }
+}
