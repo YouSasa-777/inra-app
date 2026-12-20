@@ -922,10 +922,7 @@ struct SummaryBodyBatteryDayChart: View {
                         )
                         area.fill(
                             LinearGradient(
-                                colors: [
-                                    Color.inraSecondaryText.opacity(0.13),
-                                    Color.inraSecondaryText.opacity(0.012)
-                                ],
+                                colors: [tint.opacity(0.17), tint.opacity(0.015)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -938,8 +935,8 @@ struct SummaryBodyBatteryDayChart: View {
                             daySpan: daySpan
                         )
                         .stroke(
-                            Color.inraSecondaryText.opacity(0.86),
-                            style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
+                            tint.opacity(0.92),
+                            style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
                         )
                     }
 
@@ -952,9 +949,9 @@ struct SummaryBodyBatteryDayChart: View {
                             daySpan: daySpan
                         )
                         .stroke(
-                            Color.inraSecondaryText.opacity(0.46),
+                            tint.opacity(0.55),
                             style: StrokeStyle(
-                                lineWidth: 1.6,
+                                lineWidth: 1.8,
                                 lineCap: .round,
                                 lineJoin: .round,
                                 dash: [5, 4]
@@ -1135,7 +1132,7 @@ struct SummarySparkline: View {
                         path.addLine(to: CGPoint(x: width, y: y))
                     }
                     .stroke(
-                        Color.inraTertiaryText.opacity(0.42),
+                        tint.opacity(0.32),
                         style: StrokeStyle(lineWidth: 0.7, dash: [3, 3])
                     )
                 }
@@ -1157,12 +1154,12 @@ struct SummarySparkline: View {
                             }
                         }
                         .stroke(
-                            Color.inraSecondaryText.opacity(0.78),
+                            tint.opacity(0.9),
                             style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
                         )
                     } else if let point = group.first {
                         Circle()
-                            .fill(Color.inraSecondaryText.opacity(0.78))
+                            .fill(tint.opacity(0.9))
                             .frame(width: 4, height: 4)
                             .position(
                                 x: width / 2,

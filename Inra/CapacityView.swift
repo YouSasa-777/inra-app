@@ -262,7 +262,7 @@ struct CapacityView: View {
                                         TrainingLoadSeries(
                                             id: "form",
                                             values: points.map(\.tsb),
-                                            color: Color.inraSecondaryText.opacity(0.95),
+                                            color: analytics.status.tint.opacity(0.95),
                                             fillOpacity: 0
                                         )
                                     ],

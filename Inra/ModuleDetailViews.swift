@@ -212,7 +212,9 @@ struct BodyBatteryDetailView: View {
                             SummaryBodyBatteryDayChart(
                                 observed: assessment.bodyBatteryTimeline,
                                 forecast: assessment.bodyBatteryForecast,
-                                tint: Color.inraAccent
+                                tint: InraColorMode.current == .functional
+                                    ? InraModulePalette.bodyBattery(assessment.bodyBatteryCurrent ?? assessment.bodyBatteryMorning)
+                                    : Color.inraAccent
                             )
                             .frame(height: 170)
                             Text("实线是按目前数据回推的今日轨迹，虚线是按当前平均耗电速度外推到午夜的推测。夜间回升段也是模型形状，不是连续测量的电量。")
@@ -1379,7 +1381,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return [TrainingLoadSeries(id: "atl", values: points.map(\.atl), color: TrainingLoadPalette.fatigue, fillOpacity: 0.14)]
         default:
-            return [TrainingLoadSeries(id: "tsb", values: points.map(\.tsb), color: Color.inraSecondaryText.opacity(0.95), fillOpacity: 0)]
+            return [TrainingLoadSeries(id: "tsb", values: points.map(\.tsb), color: analytics.status.tint.opacity(0.95), fillOpacity: 0)]
         }
     }
 
