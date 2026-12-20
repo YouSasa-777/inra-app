@@ -154,7 +154,7 @@ struct SummaryModuleTile: View {
     let onBeginEditing: () -> Void
 
     private var style: SummaryTileStyle {
-        config.kind == .recovery ? .hero : .standard
+        .standard
     }
 
     var body: some View {
