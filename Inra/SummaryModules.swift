@@ -27,6 +27,7 @@ struct SummaryModuleBody: View {
     private func makeSnapshot() -> SummaryModuleSnapshot {
         let assessment = model.recovery
         let trend = model.trendData
+        let load = TrainingLoadAnalytics.compute(rides: model.rides, now: Date())
 
         switch kind {
         case .recovery:
@@ -193,24 +194,26 @@ struct SummaryModuleBody: View {
             )
 
         case .fatigue:
-            let score = assessment.fatigueScore
-            let facts = [
-                SummaryFact(title: "晨间疲劳", value: model.todayCheckIn.map { "\($0.fatigue) / 5" } ?? "未打卡"),
-                SummaryFact(title: "近 24h 负荷", value: "\(Int(assessment.loadLast24hTSS.rounded())) TSS"),
-                SummaryFact(title: "HRV 下降", value: assessment.fatigueHRVDropComponent.map { "\(Int(($0 * 100).rounded()))%" } ?? "—"),
-                SummaryFact(title: "估算方式", value: "实验性 v0")
-            ]
+            let ready = load.hasEnoughHistory
+            let points = Array(load.points.suffix(42)).map {
+                TrendPoint(date: $0.date, value: $0.atl, segment: 0)
+            }
+            let atl = load.latest?.atl
             return SummaryModuleSnapshot(
                 title: "疲劳",
                 shortTitle: "疲劳",
                 icon: kind.icon,
-                tint: Color(red: 0.95, green: 0.56, blue: 0.26),
-                value: score.map(String.init) ?? "—",
-                unit: score == nil ? "" : "/100",
-                badge: score == nil ? "待观察" : assessment.fatigueLabel,
+                tint: TrainingLoadPalette.fatigue,
+                value: ready ? atl.map { String(format: "%.0f", $0) } ?? "—" : "—",
+                unit: "",
+                badge: nil,
                 context: "",
-                gauge: score.map { Double($0) / 100.0 },
-                facts: facts
+                gauge: ready ? atl.map { min(max($0 / 100.0, 0), 1) } : nil,
+                points: points,
+                chartTitle: "疲劳趋势",
+                chartMeta: "近 42 天",
+                chartStart: summaryShortDate(points.first?.date),
+                chartEnd: summaryShortDate(points.last?.date)
             )
 
         case .steps:
@@ -235,33 +238,47 @@ struct SummaryModuleBody: View {
             )
 
         case .trainingLoad:
-            let allPoints = summaryLoadPoints(rides: model.rides, now: assessment.computedAt)
-            let points = allPoints.contains(where: { $0.value > 0 }) ? allPoints : []
-            let cutoff = assessment.computedAt.addingTimeInterval(-7 * 86_400)
-            let rideCount = model.rides.filter { ride in
-                guard let start = ride.startAt else { return false }
-                return start >= cutoff && start <= assessment.computedAt
-            }.count
-            let facts = [
-                SummaryFact(title: "近 7 天", value: "\(Int(assessment.load7dTSS.rounded())) TSS"),
-                SummaryFact(title: "最近 24h", value: "\(Int(assessment.loadLast24hTSS.rounded())) TSS"),
-                SummaryFact(title: "近 7 天骑行", value: "\(rideCount) 次"),
-                SummaryFact(title: "今日训练", value: "\(Int(assessment.todayLoadTSS.rounded())) TSS")
-            ]
+            let ready = load.hasEnoughHistory
+            let points = Array(load.points.suffix(42)).map {
+                TrendPoint(date: $0.date, value: $0.ctl, segment: 0)
+            }
+            let ctl = load.latest?.ctl
             return SummaryModuleSnapshot(
-                title: "训练负荷",
-                shortTitle: "负荷",
+                title: "体能",
+                shortTitle: "体能",
                 icon: kind.icon,
-                tint: Color.inraAccentSecondary,
-                value: "\(Int(assessment.load7dTSS.rounded()))",
-                unit: "TSS",
-                badge: "近 7 天",
+                tint: TrainingLoadPalette.fitness,
+                value: ready ? ctl.map { String(format: "%.0f", $0) } ?? "—" : "—",
+                unit: "",
+                badge: nil,
                 context: "",
-                gauge: min(max(assessment.load7dTSS / 400.0, 0), 1),
+                gauge: ready ? ctl.map { min(max($0 / 100.0, 0), 1) } : nil,
                 points: points,
-                facts: facts,
-                chartTitle: "每日训练负荷",
-                chartMeta: "近 7 天",
+                chartTitle: "体能趋势",
+                chartMeta: "近 42 天",
+                chartStart: summaryShortDate(points.first?.date),
+                chartEnd: summaryShortDate(points.last?.date)
+            )
+
+        case .form:
+            let ready = load.hasEnoughHistory
+            let points = Array(load.points.suffix(42)).map {
+                TrendPoint(date: $0.date, value: $0.tsb, segment: 0)
+            }
+            let tsb = load.latest?.tsb
+            return SummaryModuleSnapshot(
+                title: "状态",
+                shortTitle: "状态",
+                icon: kind.icon,
+                tint: load.status.tint,
+                value: ready ? tsb.map { String(format: "%.0f", $0) } ?? "—" : "—",
+                unit: "",
+                badge: nil,
+                context: "",
+                gauge: ready ? tsb.map { min(max(0.5 + $0 / 100.0, 0), 1) } : nil,
+                points: points,
+                chartTitle: "状态趋势",
+                chartMeta: "近 42 天",
                 chartStart: summaryShortDate(points.first?.date),
                 chartEnd: summaryShortDate(points.last?.date)
             )

@@ -20,6 +20,7 @@ enum SummaryModuleKind: String, Codable, CaseIterable, Identifiable {
     case recentRide
     case appleWorkout
     case trainingLoad
+    case form
 
     var id: String { rawValue }
 
@@ -35,7 +36,8 @@ enum SummaryModuleKind: String, Codable, CaseIterable, Identifiable {
         case .checkIn: return "晨间感受"
         case .recentRide: return "最近骑行"
         case .appleWorkout: return "Apple 健身"
-        case .trainingLoad: return "训练负荷"
+        case .trainingLoad: return "体能"
+        case .form: return "状态"
         }
     }
 
@@ -51,7 +53,8 @@ enum SummaryModuleKind: String, Codable, CaseIterable, Identifiable {
         case .checkIn: return "sun.horizon.fill"
         case .recentRide: return "bicycle"
         case .appleWorkout: return "figure.run"
-        case .trainingLoad: return "chart.bar.fill"
+        case .trainingLoad: return "chart.line.uptrend.xyaxis"
+        case .form: return "arrow.up.arrow.down"
         }
     }
 
@@ -70,7 +73,7 @@ enum SummaryModuleKind: String, Codable, CaseIterable, Identifiable {
 
     var defaultSize: GridSize {
         switch self {
-        case .recovery, .bodyBattery, .fatigue, .hrv, .restingHR, .sleep, .steps, .trainingLoad:
+        case .recovery, .bodyBattery, .fatigue, .hrv, .restingHR, .sleep, .steps, .trainingLoad, .form:
             return GridSize(width: 2, height: 2)
         case .checkIn:
             return GridSize(width: 4, height: 1)
@@ -101,6 +104,7 @@ enum SummaryLayoutStore {
             SummaryModuleConfig(kind: .restingHR, size: .init(width: 2, height: 2), visible: true),
             SummaryModuleConfig(kind: .steps, size: .init(width: 2, height: 2), visible: false),
             SummaryModuleConfig(kind: .trainingLoad, size: .init(width: 2, height: 2), visible: false),
+            SummaryModuleConfig(kind: .form, size: .init(width: 2, height: 2), visible: true),
             SummaryModuleConfig(kind: .checkIn, size: .init(width: 4, height: 1), visible: true),
             SummaryModuleConfig(kind: .recentRide, size: .init(width: 4, height: 2), visible: true),
             SummaryModuleConfig(kind: .appleWorkout, size: .init(width: 4, height: 2), visible: false),

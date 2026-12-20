@@ -79,10 +79,10 @@ struct InraCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(Color.inraCard)
+                    .fill(Color.inraModuleCard)
                     .overlay(
                         RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .strokeBorder(Color.inraSeparator.opacity(colorScheme == .dark ? 0.8 : 0.55), lineWidth: 0.6)
+                            .strokeBorder(Color.inraModuleStroke.opacity(colorScheme == .dark ? 0.75 : 0.6), lineWidth: 0.6)
                     )
                     .shadow(
                         color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.055),

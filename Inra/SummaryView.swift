@@ -253,16 +253,9 @@ struct SummaryModuleTile: View {
                 body
             }
             .buttonStyle(.plain)
-        case .fatigue:
+        case .fatigue, .trainingLoad, .form:
             NavigationLink {
-                FatigueDetailView()
-            } label: {
-                body
-            }
-            .buttonStyle(.plain)
-        case .trainingLoad:
-            NavigationLink {
-                TrainingLoadDetailView()
+                TrainingLoadModelDetailView(focus: config.kind)
             } label: {
                 body
             }

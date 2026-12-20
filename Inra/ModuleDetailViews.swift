@@ -1227,3 +1227,175 @@ struct BestNormalizedPowerDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+// MARK: - CTL / ATL / Form detail
+
+struct TrainingLoadModelDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+    let focus: SummaryModuleKind
+
+    private var analytics: TrainingLoadAnalytics {
+        TrainingLoadAnalytics.compute(rides: model.rides, now: Date())
+    }
+
+    private var title: String {
+        switch focus {
+        case .trainingLoad: return "体能"
+        case .fatigue: return "疲劳"
+        default: return "状态"
+        }
+    }
+
+    private var shortName: String {
+        switch focus {
+        case .trainingLoad: return "CTL"
+        case .fatigue: return "ATL"
+        default: return "TSB"
+        }
+    }
+
+    private var explanation: String {
+        switch focus {
+        case .trainingLoad:
+            return "体能（CTL）是每日训练负荷的 42 天指数加权平均，反映长期训练基础。它变化慢，适合看趋势，不适合判断今天恢复得怎样。"
+        case .fatigue:
+            return "疲劳（ATL）是每日训练负荷的 7 天指数加权平均，反映近期训练压力。它变化快，疲劳高时不应只看长期体能。"
+        default:
+            return "状态（TSB）= 体能 − 疲劳。负值表示近期训练压力高于长期基础，正值说明近期负荷低于基础。它描述训练负荷平衡，不是身体恢复评分。"
+        }
+    }
+
+    private var value: String {
+        guard analytics.hasEnoughHistory, let latest = analytics.latest else { return "—" }
+        switch focus {
+        case .trainingLoad: return String(format: "%.0f", latest.ctl)
+        case .fatigue: return String(format: "%.0f", latest.atl)
+        default: return String(format: "%.0f", latest.tsb)
+        }
+    }
+
+    private var detail: String {
+        switch focus {
+        case .trainingLoad:
+            return "42 天 · 长期训练积累"
+        case .fatigue:
+            return "7 天 · 近期训练压力"
+        default:
+            return "体能 − 疲劳 · 绝对 TSB"
+        }
+    }
+
+    var body: some View {
+        let analytics = self.analytics
+        let latest = analytics.latest
+        let points = Array(analytics.points.suffix(42))
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(title)
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Spacer(minLength: 8)
+                            Text(analytics.status.title)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(analytics.status.tint)
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Text(value)
+                                .font(.system(size: 56, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text(shortName)
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Text(detail)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 11) {
+                        ModuleDetailRow(title: "体能 CTL", value: latest.map { String(format: "%.1f", $0.ctl) } ?? "—")
+                        ModuleDetailRow(title: "疲劳 ATL", value: latest.map { String(format: "%.1f", $0.atl) } ?? "—")
+                        ModuleDetailRow(title: "状态 TSB", value: latest.map { String(format: "%.1f", $0.tsb) } ?? "—")
+                        ModuleDetailRow(title: "坡度", value: latest.map { String(format: "%.2f", $0.rampRate) } ?? "—")
+                    }
+                }
+
+                if analytics.hasEnoughHistory, points.count >= 2 {
+                    InraCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            InraSectionTitle(title: "近 42 天趋势", caption: shortName)
+                            TrainingLoadChart(
+                                points: points,
+                                series: chartSeries(points),
+                                yDomain: chartDomain(points),
+                                labelDigits: focus == .trainingLoad ? 0 : 0,
+                                showsZeroLine: true,
+                                height: 128
+                            )
+                        }
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        InraSectionTitle(title: "怎么理解", caption: "训练负荷模型")
+                        Text(explanation)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(analytics.status.detail)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(analytics.status.tint)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("只使用已同步骑行中的 TSS；至少需要 14 天、3 次带 TSS 的骑行。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraTertiaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func chartSeries(_ points: [TrainingLoadPoint]) -> [TrainingLoadSeries] {
+        switch focus {
+        case .trainingLoad:
+            return [TrainingLoadSeries(id: "ctl", values: points.map(\.ctl), color: TrainingLoadPalette.fitness, fillOpacity: 0.12)]
+        case .fatigue:
+            return [TrainingLoadSeries(id: "atl", values: points.map(\.atl), color: TrainingLoadPalette.fatigue, fillOpacity: 0.14)]
+        default:
+            return [TrainingLoadSeries(id: "tsb", values: points.map(\.tsb), color: Color.inraSecondaryText.opacity(0.95), fillOpacity: 0)]
+        }
+    }
+
+    private func chartDomain(_ points: [TrainingLoadPoint]) -> ClosedRange<Double> {
+        let values: [Double]
+        switch focus {
+        case .trainingLoad: values = points.map(\.ctl)
+        case .fatigue: values = points.map(\.atl)
+        default: values = points.map(\.tsb)
+        }
+        let grid: Double = focus == .form ? 10 : (focus == .trainingLoad ? 5 : 10)
+        let minimum = values.min() ?? 0
+        let maximum = values.max() ?? 1
+        var low = floor(minimum / grid) * grid
+        var high = ceil(maximum / grid) * grid
+        low = min(low, 0)
+        high = max(high, 0)
+        if high <= low { high = low + grid }
+        return low...high
+    }
+}
