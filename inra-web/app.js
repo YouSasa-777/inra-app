@@ -358,7 +358,7 @@ function renderModule(entry, index) {
   if (size.width === 1 && size.height === 2) {
     return "<button " + base + ">" +
       '<span class="m12-head">' + icon(module.icon) + escapeHTML(module.short) + "</span>" +
-      '<span class="m12-value" style="font-size:' + valueFont(module.value, 29) + 'px"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
+      '<span class="m12-value" style="font-size:' + valueFont(module.value, 36) + 'px"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
       '<span class="m12-bar" aria-hidden="true"><i style="width:' + Math.round(module.barFraction * 100) + '%"></i></span></button>';
   }
   if (size.width === 2 && size.height === 2) {

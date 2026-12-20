@@ -105,7 +105,7 @@ svg { display: block; }
 .module:hover { border-color: rgba(255, 126, 156, .27); }
 .module:active { transform: scale(.985); }
 .module.size-1x1 { align-items: flex-start; justify-content: space-between; padding: 10px 11px 9px; border-radius: 22px; }
-.module.size-1x2 { justify-content: space-between; padding: 13px 11px 14px; border-radius: 22px; }
+.module.size-1x2 { justify-content: space-between; padding: 13px 10px 14px; border-radius: 22px; }
 .module.size-2x2 { padding: 14px 14px 12px; }
 .module.size-2x4 { padding: 16px 16px 14px; border-radius: 26px; }
 .module.size-1x1 { grid-column: span 1; grid-row: span 1; }
