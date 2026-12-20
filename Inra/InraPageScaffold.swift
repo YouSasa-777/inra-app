@@ -21,6 +21,7 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
     let content: Content
 
     @State private var scrollDistance: CGFloat = 0
+    @State private var initialContentOffset: CGFloat?
 
     init(
         title: String,
@@ -77,7 +78,10 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
                     }
                     .coordinateSpace(name: "inraPageScroll")
                     .onPreferenceChange(InraPageScrollOffsetKey.self) { value in
-                        let updated = max(0, -value)
+                        if initialContentOffset == nil {
+                            initialContentOffset = value
+                        }
+                        let updated = max(0, (initialContentOffset ?? value) - value)
                         if abs(updated - scrollDistance) > 0.05 {
                             scrollDistance = updated
                         }
