@@ -957,6 +957,54 @@ struct SummaryBodyBatteryDayChart: View {
                             .frame(width: 6, height: 6)
                             .position(point)
                     }
+
+                    if let first = observed.first {
+                        let point = chartPoint(
+                            first,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        Text("\(Int(first.value.rounded()))")
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .frame(width: 26, alignment: .leading)
+                            .position(x: point.x + 13, y: max(10, point.y - 11))
+                    }
+
+                    if let peak = observed.max(by: { $0.value < $1.value }) {
+                        let point = chartPoint(
+                            peak,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        Text("\(Int(peak.value.rounded()))")
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                            .frame(width: 26, alignment: .center)
+                            .position(x: min(max(13, point.x), width - 13), y: max(10, point.y - 12))
+                    }
+
+                    if let last = forecast.last {
+                        let point = chartPoint(
+                            last,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        Text("\(Int(last.value.rounded()))")
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .frame(width: 26, alignment: .trailing)
+                            .position(x: point.x - 13, y: max(10, point.y - 11))
+                    }
                 }
             }
             HStack {
