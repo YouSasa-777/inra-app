@@ -256,7 +256,7 @@ struct SummaryModuleBody: View {
                 value: "\(Int(assessment.load7dTSS.rounded()))",
                 unit: "TSS",
                 badge: "近 7 天",
-                context: "近 7 天 · 最近 24h \(Int(assessment.loadLast24hTSS.rounded())) TSS · 今日 \(Int(assessment.todayLoadTSS.rounded())) TSS",
+                context: "",
                 gauge: min(max(assessment.load7dTSS / 400.0, 0), 1),
                 points: points,
                 facts: facts,
@@ -269,12 +269,6 @@ struct SummaryModuleBody: View {
         case .checkIn:
             let checkIn = model.todayCheckIn
             let score = checkIn.map { Int(($0.subjectiveScore * 100).rounded()) }
-            let context: String
-            if let checkIn {
-                context = "精力 \(checkIn.energy) · 疲劳 \(checkIn.fatigue) · 酸痛 \(checkIn.soreness) · 压力 \(checkIn.stress)"
-            } else {
-                context = "15 秒 · 记录今天的起点"
-            }
             var facts: [SummaryFact] = []
             if let checkIn {
                 facts = [
@@ -292,7 +286,7 @@ struct SummaryModuleBody: View {
                 value: score.map(String.init) ?? "—",
                 unit: score == nil ? "" : "/100",
                 badge: checkIn == nil ? "未打卡" : "已记录",
-                context: context,
+                context: "",
                 gauge: checkIn?.subjectiveScore,
                 facts: facts
             )
@@ -459,16 +453,6 @@ private struct SummarySizedModuleContent: View {
 
     // MARK: shared pieces
 
-    private func scaledValueSize(_ base: CGFloat) -> CGFloat {
-        switch snapshot.value.count {
-        case ...2: return base
-        case 3: return base * 0.80
-        case 4: return base * 0.68
-        case 5: return base * 0.55
-        default: return base * 0.48
-        }
-    }
-
     private func header(fullTitle: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Image(systemName: snapshot.icon)
@@ -486,7 +470,7 @@ private struct SummarySizedModuleContent: View {
     private func valueLine(base: CGFloat, alignment: HorizontalAlignment = .leading) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(snapshot.value)
-                .font(.system(size: scaledValueSize(base), weight: .semibold, design: .rounded))
+                .font(.system(size: base, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
@@ -557,7 +541,7 @@ private struct SummarySizedModuleContent: View {
                 .minimumScaleFactor(0.72)
             Spacer(minLength: 2)
             Text(snapshot.value)
-                .font(.system(size: scaledValueSize(38), weight: .semibold, design: .rounded))
+                .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
@@ -580,7 +564,7 @@ private struct SummarySizedModuleContent: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 2)
-            valueLine(base: 36)
+            valueLine(base: 26)
             Spacer(minLength: 2)
             SummaryArcGauge(progress: snapshot.gauge, tint: snapshot.tint)
                 .frame(height: 46)
@@ -694,7 +678,7 @@ private struct SummarySizedModuleContent: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
                 header(fullTitle: true)
-                valueLine(base: 54)
+                valueLine(base: 44)
                     .padding(.top, 6)
             }
             .frame(width: 108, alignment: .topLeading)
@@ -713,7 +697,7 @@ private struct SummarySizedModuleContent: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
                 header(fullTitle: true)
-                valueLine(base: 46)
+                valueLine(base: 44)
                     .padding(.top, 6)
                 if !snapshot.context.isEmpty {
                     contextText(lineLimit: 3)
