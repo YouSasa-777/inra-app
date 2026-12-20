@@ -691,20 +691,21 @@ private struct SummarySizedModuleContent: View {
 
     private var wide: some View {
         HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 0) {
                 header(fullTitle: true)
-                Spacer(minLength: 2)
                 valueLine(base: 44)
+                    .padding(.top, 8)
                 if !snapshot.context.isEmpty {
-                    contextText(lineLimit: 2)
-                }
-                if snapshot.points.count < 2, let gauge = snapshot.gauge {
-                    ProgressView(value: min(max(gauge, 0), 1))
-                        .tint(snapshot.tint)
+                    contextText(lineLimit: 3)
                         .padding(.top, 3)
                 }
+                Spacer(minLength: 6)
+                if let gauge = snapshot.gauge {
+                    ProgressView(value: min(max(gauge, 0), 1))
+                        .tint(snapshot.tint)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             VStack(alignment: .leading, spacing: 0) {
                 if snapshot.points.count >= 2 {
