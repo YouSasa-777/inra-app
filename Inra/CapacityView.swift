@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Training load model
 
@@ -14,13 +15,13 @@ struct TrainingLoadPoint: Identifiable, Equatable {
 }
 
 enum TrainingLoadPalette {
-    static let fitness = Color.inraDynamic(light: 0x1768D8, dark: 0x5AA7FF)
-    static let fatigue = Color.inraDynamic(light: 0x8739C8, dark: 0xC074FF)
-    static let ramp = Color.inraDynamic(light: 0x16884B, dark: 0x46D782)
-    static let highLoad = Color.inraDynamic(light: 0xC62F31, dark: 0xFF5B5F)
-    static let strained = Color.inraDynamic(light: 0xB36A0C, dark: 0xFFB340)
-    static let balanced = Color.inraDynamic(light: 0x197B4C, dark: 0x46D782)
-    static let fresh = Color.inraDynamic(light: 0x1768D8, dark: 0x5AA7FF)
+    static let fitness = Color(uiColor: .systemBlue)
+    static let fatigue = Color(uiColor: .systemPurple)
+    static let ramp = Color(uiColor: .systemGreen)
+    static let highLoad = Color(uiColor: .systemRed)
+    static let strained = Color(uiColor: .systemOrange)
+    static let balanced = Color(uiColor: .systemGreen)
+    static let fresh = Color(uiColor: .systemBlue)
 }
 
 enum TrainingLoadStatus {

@@ -187,14 +187,15 @@ enum InraColorMode: String, CaseIterable, Identifiable {
 }
 
 enum InraModulePalette {
-    static let red = Color.inraDynamic(light: 0xD94A42, dark: 0xFF6961)
-    static let orange = Color.inraDynamic(light: 0xC87512, dark: 0xFFB340)
-    static let yellow = Color.inraDynamic(light: 0x9E7B00, dark: 0xFFD60A)
-    static let green = Color.inraDynamic(light: 0x1B8A4B, dark: 0x3DDC84)
-    static let teal = Color.inraDynamic(light: 0x087F8C, dark: 0x63D9E6)
-    static let blue = Color.inraDynamic(light: 0x1768D8, dark: 0x5AA7FF)
-    static let purple = Color.inraDynamic(light: 0x8944C5, dark: 0xC88CFF)
-    static let pink = Color.inraDynamic(light: 0xC84580, dark: 0xFF7DB0)
+    // Apple system semantic colors, including their native light/dark variants.
+    static let red = Color(uiColor: .systemRed)
+    static let orange = Color(uiColor: .systemOrange)
+    static let yellow = Color(uiColor: .systemYellow)
+    static let green = Color(uiColor: .systemGreen)
+    static let teal = Color(uiColor: .systemTeal)
+    static let blue = Color(uiColor: .systemBlue)
+    static let purple = Color(uiColor: .systemPurple)
+    static let pink = Color(uiColor: .systemPink)
 
     static func recovery(_ score: Int?) -> Color {
         guard let score else { return Color.inraSecondaryText }
