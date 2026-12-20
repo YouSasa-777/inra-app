@@ -6,6 +6,7 @@
 
 - [产品与开发路线图 v0.8（2026-12-20 调研后的重排）](docs/ROADMAP.md)
 - [2026-12 竞品调研：Apple 健康 / 健身 / Garmin Connect / Intervals.icu / Riduck](docs/COMPETITIVE-RESEARCH-2026-12.md)
+- [UI Skill 调研与 Inra 设计方向](docs/DESIGN-STUDY-2026-12.md)
 - [已归档路线图 v0.7](docs/archive/ROADMAP-v0.7.md)
 - [M0 路线 C 验证记录](docs/M0-C-RUNBOOK.md)
 - [M1 验收记录](docs/M1-RESULT.md)
