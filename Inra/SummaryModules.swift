@@ -444,7 +444,7 @@ private struct SummarySizedModuleContent: View {
             case (1, 2):
                 verticalInstrument
             case (2, 1):
-                horizontalInstrument(fullTitle: false, showsContext: false)
+                horizontalInstrument(fullTitle: true, showsContext: false)
             case (4, 1):
                 horizontalInstrument(fullTitle: true, showsContext: true)
             case (2, 2):
@@ -671,7 +671,7 @@ private struct SummarySizedModuleContent: View {
 
     private var tall: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header()
+            header(fullTitle: true)
             valueLine(base: 42)
                 .padding(.top, 10)
             if !snapshot.context.isEmpty {
