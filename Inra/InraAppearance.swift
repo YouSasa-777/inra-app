@@ -21,8 +21,8 @@ enum InraThemeColor: String, CaseIterable, Identifiable {
         case .indigo: return "靛蓝"
         case .teal: return "松石"
         case .amber: return "琥珀"
-        case .ink: return "水墨风"
-        case .illustration: return "插画风"
+        case .ink: return "水墨"
+        case .illustration: return "插画"
         }
     }
 
@@ -115,11 +115,6 @@ enum InraThemeColor: String, CaseIterable, Identifiable {
         case .illustration: hexes = [0xFFF2DA, 0xF27D68, 0xF0BE4D, 0x55B9AE, 0x9D83DA]
         }
         return hexes.map { Color(uiColor: UIColor(hex: $0)) }
-    }
-
-    var previewCode: String {
-        let index = (InraThemeColor.allCases.firstIndex(of: self) ?? 0) + 1
-        return String(format: "SIGNAL %02d", index)
     }
 
     var previewNote: String {
