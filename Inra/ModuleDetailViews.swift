@@ -486,7 +486,7 @@ private enum HealthMetricDetailKind {
 
     var chartCaption: String {
         switch self {
-        case .hrv: return "每日中位数 · ms"
+        case .hrv: return "7 天滚动中位数 · ms"
         case .restingHeartRate: return "每日中位数 · 次/分"
         case .sleep: return "睡眠时长 · 小时"
         }
@@ -495,7 +495,7 @@ private enum HealthMetricDetailKind {
     var explanation: String {
         switch self {
         case .hrv:
-            return "HRV 不是越高越好，它需要和你自己的 60 天基线比较。这里用每天的中位数减少偶发读数的影响；缺失的日期不补点、不连线。"
+            return "HRV 不是越高越好，它需要和你自己的 60 天基线比较。先把每天的中位数作为一天的值，再画 7 天滚动中位数——这样单日的波动不会把近期趋势画成锯齿。缺失的日期不补点、不连线。"
         case .restingHeartRate:
             return "静息心率相对自己的基线更有意义。这里展示每日中位数与 60 天基线；缺失的日期不补点、不连线。"
         case .sleep:
@@ -531,7 +531,7 @@ private struct HealthMetricDetailScreen: View {
 
     private var allPoints: [TrendPoint] {
         switch kind {
-        case .hrv: return model.trendData.hrv
+        case .hrv: return model.trendData.hrvRollingMedian
         case .restingHeartRate: return model.trendData.restingHR
         case .sleep: return model.trendData.sleepHours
         }

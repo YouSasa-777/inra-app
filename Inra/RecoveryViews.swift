@@ -654,8 +654,8 @@ struct RecoveryTrendsView: View {
 
                 lineCard(
                     title: "HRV",
-                    caption: "每日中位数 · ms",
-                    points: filtered(model.trendData.hrv),
+                    caption: "7 天滚动中位数 · ms",
+                    points: filtered(model.trendData.hrvRollingMedian),
                     color: Color.inraAccent,
                     baseline: model.recovery.hrvBaselineMedian,
                     baselineLabel: "60 天基线"

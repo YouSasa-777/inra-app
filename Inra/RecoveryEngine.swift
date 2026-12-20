@@ -59,6 +59,36 @@ struct RecoveryTrendData: Equatable {
     static let empty = RecoveryTrendData()
 }
 
+extension RecoveryTrendData {
+
+    /// Garmin-like HRV trend: a rolling seven-calendar-day median of the
+    /// daily medians. It uses the same statistic as `hrvRecentMedian`, so the
+    /// last chart point and the large HRV value always agree.
+    var hrvRollingMedian: [TrendPoint] {
+        let calendar = Calendar.current
+        let grouped = Dictionary(grouping: hrv, by: \.segment)
+        var result: [TrendPoint] = []
+
+        for segment in grouped.keys.sorted() {
+            guard let points = grouped[segment]?.sorted(by: { $0.date < $1.date }) else { continue }
+            for point in points {
+                guard let windowStart = calendar.date(byAdding: .day, value: -6, to: point.date) else { continue }
+                let window = points
+                    .filter { $0.date >= windowStart && $0.date <= point.date }
+                    .map(\.value)
+                    .sorted()
+                guard window.count >= 2 else { continue }
+                let middle = window.count / 2
+                let value = window.count % 2 == 1
+                    ? window[middle]
+                    : (window[middle - 1] + window[middle]) / 2
+                result.append(TrendPoint(date: point.date, value: value, segment: segment))
+            }
+        }
+        return result.sorted { $0.date < $1.date }
+    }
+}
+
 /// M2's daily estimate. Every number is deliberately explainable and is
 /// labelled as an estimate, never as a diagnosis or a readiness verdict.
 struct RecoveryAssessment: Equatable {

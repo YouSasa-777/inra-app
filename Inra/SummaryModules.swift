@@ -56,7 +56,7 @@ struct SummaryModuleBody: View {
             )
 
         case .hrv:
-            let points = Array(trend.hrv.suffix(30))
+            let points = Array(trend.hrvRollingMedian.suffix(30))
             let baseline = assessment.hrvBaselineMedian
             let status: String? = assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
             let caption: String
@@ -87,7 +87,7 @@ struct SummaryModuleBody: View {
                 baseline: baseline,
                 facts: facts,
                 chartTitle: "HRV 趋势",
-                chartMeta: "近 30 天",
+                chartMeta: "7 天滚动",
                 chartStart: summaryShortDate(points.first?.date),
                 chartEnd: summaryShortDate(points.last?.date)
             )
