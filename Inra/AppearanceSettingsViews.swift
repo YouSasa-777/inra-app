@@ -43,46 +43,30 @@ struct ThemeColorSettingsView: View {
             }
 
             Section {
-                ForEach(InraThemeColor.allCases) { theme in
-                    Button {
-                        select(theme)
-                    } label: {
-                        HStack(spacing: 14) {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .fill(theme.gradient)
-                                .frame(width: 46, height: 46)
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .strokeBorder(Color.white.opacity(0.26), lineWidth: 0.7)
-                                }
-                                .shadow(color: theme.accent.opacity(0.28), radius: 8, x: 0, y: 4)
-                                .accessibilityHidden(true)
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(theme.name)
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(Color.inraText)
-                                Text(theme.subtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(Color.inraSecondaryText)
-                            }
-                            Spacer(minLength: 8)
-                            if model.themeColor == theme {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .foregroundStyle(theme.accent)
-                                    .accessibilityLabel("当前选择")
-                            }
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 10),
+                        GridItem(.flexible(), spacing: 10)
+                    ],
+                    spacing: 10
+                ) {
+                    ForEach(InraThemeColor.allCases) { theme in
+                        Button {
+                            select(theme)
+                        } label: {
+                            ThemeWatercolorCard(theme: theme, isSelected: model.themeColor == theme)
                         }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(theme.name)，\(theme.subtitle)\(model.themeColor == theme ? "，当前选择" : "")")
                     }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.inraCard)
                 }
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             } header: {
                 Text("主题颜色")
             } footer: {
-                Text("主题色会跟随这一项变化；浅色与深色模式会自动调整明暗。")
+                Text("色块是水墨晕染预览；选中后图标、圆环、曲线和强调文字会使用对应主题色。浅色与深色模式会自动调整明暗。")
             }
         }
         .listStyle(.insetGrouped)
@@ -123,6 +107,153 @@ struct ThemeColorSettingsView: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Watercolor theme cards
+
+private struct ThemeWatercolorBlob {
+    let color: Color
+    let x: CGFloat
+    let y: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+    let blur: CGFloat
+    let opacity: Double
+}
+
+private struct ThemeWatercolorArt: View {
+    let theme: InraThemeColor
+
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width
+            let h = proxy.size.height
+            let colors = theme.previewSwatches
+            let index = InraThemeColor.allCases.firstIndex(of: theme) ?? 0
+            let mirrored = index % 2 == 1
+            let blobs = [
+                ThemeWatercolorBlob(color: colors[1], x: 0.76, y: 0.26, width: 0.94, height: 1.12, blur: 24, opacity: 0.88),
+                ThemeWatercolorBlob(color: colors[2], x: 0.48, y: 0.80, width: 1.04, height: 0.82, blur: 25, opacity: 0.82),
+                ThemeWatercolorBlob(color: colors[3], x: 0.94, y: 0.74, width: 0.64, height: 0.98, blur: 22, opacity: 0.80),
+                ThemeWatercolorBlob(color: colors[4], x: 0.23, y: 0.16, width: 0.58, height: 0.80, blur: 27, opacity: 0.54)
+            ]
+
+            ZStack {
+                LinearGradient(
+                    colors: [colors[0], colors[0].opacity(0.88), colors[3].opacity(0.55)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+
+                ForEach(Array(blobs.enumerated()), id: \.offset) { _, blob in
+                    Ellipse()
+                        .fill(
+                            RadialGradient(
+                                colors: [
+                                    blob.color.opacity(blob.opacity),
+                                    blob.color.opacity(blob.opacity * 0.62),
+                                    blob.color.opacity(0)
+                                ],
+                                center: .center,
+                                startRadius: 0,
+                                endRadius: max(w * blob.width, h * blob.height) * 0.56
+                            )
+                        )
+                        .frame(width: w * blob.width, height: h * blob.height)
+                        .position(x: w * (mirrored ? 1 - blob.x : blob.x), y: h * blob.y)
+                        .blur(radius: blob.blur)
+                }
+
+                RadialGradient(
+                    colors: [Color.white.opacity(0.56), Color.white.opacity(0.18), Color.white.opacity(0)],
+                    center: UnitPoint(x: 0.18, y: 0.28),
+                    startRadius: 0,
+                    endRadius: max(w, h) * 0.72
+                )
+            }
+        }
+    }
+}
+
+private struct ThemeWatercolorCard: View {
+    let theme: InraThemeColor
+    let isSelected: Bool
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ThemeWatercolorArt(theme: theme)
+
+            LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(0.72), location: 0),
+                    .init(color: Color.white.opacity(0.34), location: 0.46),
+                    .init(color: Color.white.opacity(0.02), location: 1)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: 4) {
+                    Text(theme.previewCode)
+                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(Color.black.opacity(0.48))
+                    Spacer(minLength: 4)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .frame(width: 19, height: 19)
+                            .background(Color.black.opacity(0.5), in: Circle())
+                            .accessibilityLabel("当前选择")
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                Text(theme.name)
+                    .font(.system(size: 21, weight: .semibold))
+                    .foregroundStyle(Color.black.opacity(0.82))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                Text(theme.previewNote)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.56))
+                    .padding(.top, 2)
+            }
+            .padding(13)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 126)
+        .clipShape(shape)
+        .overlay {
+            shape
+                .strokeBorder(
+                    Color.white.opacity(isSelected ? 0.98 : 0.48),
+                    lineWidth: isSelected ? 2.2 : 0.8
+                )
+        }
+        .overlay {
+            if isSelected {
+                shape
+                    .strokeBorder(theme.accent.opacity(0.7), lineWidth: 1.1)
+                    .padding(2.8)
+            }
+        }
+        .shadow(
+            color: isSelected ? theme.accent.opacity(0.38) : Color.black.opacity(0.16),
+            radius: isSelected ? 10 : 5,
+            x: 0,
+            y: 3
+        )
+        .contentShape(shape)
     }
 }
 
