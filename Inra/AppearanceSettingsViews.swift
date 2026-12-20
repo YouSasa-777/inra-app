@@ -137,11 +137,11 @@ private struct ThemeWatercolorArt: View {
                 let index = InraThemeColor.allCases.firstIndex(of: theme) ?? 0
                 let mirrored = index % 2 == 1
                 let blobs = [
-                    ThemeWatercolorBlob(color: colors[1], x: 0.77, y: 0.18, width: 0.64, height: 0.86, blur: 18, opacity: 0.96),
-                    ThemeWatercolorBlob(color: colors[2], x: 0.62, y: 0.56, width: 0.56, height: 0.78, blur: 19, opacity: 0.88),
-                    ThemeWatercolorBlob(color: colors[3], x: 0.86, y: 0.90, width: 0.50, height: 0.64, blur: 17, opacity: 0.90),
-                    ThemeWatercolorBlob(color: colors[4], x: 0.34, y: 0.82, width: 0.42, height: 0.50, blur: 20, opacity: 0.58),
-                    ThemeWatercolorBlob(color: colors[1], x: 0.44, y: 0.22, width: 0.38, height: 0.44, blur: 22, opacity: 0.36)
+                    ThemeWatercolorBlob(color: colors[1], x: 0.68, y: 0.22, width: 0.82, height: 0.30, blur: 15, opacity: 0.94),
+                    ThemeWatercolorBlob(color: colors[2], x: 0.50, y: 0.48, width: 0.62, height: 0.24, blur: 14, opacity: 0.88),
+                    ThemeWatercolorBlob(color: colors[3], x: 0.76, y: 0.80, width: 0.72, height: 0.28, blur: 15, opacity: 0.90),
+                    ThemeWatercolorBlob(color: colors[4], x: 0.30, y: 0.38, width: 0.45, height: 0.22, blur: 16, opacity: 0.62),
+                    ThemeWatercolorBlob(color: colors[1], x: 0.74, y: 0.56, width: 0.75, height: 0.55, blur: 25, opacity: 0.30)
                 ]
 
                 ZStack {
@@ -156,8 +156,8 @@ private struct ThemeWatercolorArt: View {
                         let angle = time * (0.55 + Double(offset) * 0.055 + Double(index % 2) * 0.07) + phase
                         let baseX = w * (mirrored ? 1 - blob.x : blob.x)
                         let baseY = h * blob.y
-                        let driftX = CGFloat(sin(angle)) * w * (0.082 + CGFloat(offset % 3) * 0.022)
-                        let driftY = CGFloat(cos(angle * 0.86 + 0.9)) * h * (0.072 + CGFloat((offset + 1) % 3) * 0.018)
+                        let driftX = CGFloat(sin(angle)) * w * (0.10 + CGFloat(offset % 3) * 0.024)
+                        let driftY = CGFloat(cos(angle * 0.86 + 0.9)) * h * (0.075 + CGFloat((offset + 1) % 3) * 0.022)
                         let scale = 1 + CGFloat(sin(angle * 0.73 + 0.6)) * 0.17
                         let opacity = blob.opacity * (0.84 + 0.16 * sin(angle * 0.74 + 0.8))
 
