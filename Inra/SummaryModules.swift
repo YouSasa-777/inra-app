@@ -555,10 +555,6 @@ private struct SummarySizedModuleContent: View {
         if snapshot.points.count >= 2 {
             chartBlock(height: 100)
                 .padding(.top, paddingTop)
-        } else if let gauge = snapshot.gauge {
-            ProgressView(value: min(max(gauge, 0), 1))
-                .tint(snapshot.tint)
-                .padding(.top, paddingTop)
         }
     }
 
@@ -658,10 +654,6 @@ private struct SummarySizedModuleContent: View {
                 )
                 .frame(height: 35)
                 .padding(.top, 2)
-            } else if let gauge = snapshot.gauge {
-                ProgressView(value: min(max(gauge, 0), 1))
-                    .tint(snapshot.tint)
-                    .padding(.top, 2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -699,13 +691,8 @@ private struct SummarySizedModuleContent: View {
                     contextText(lineLimit: 3)
                         .padding(.top, 3)
                 }
-                Spacer(minLength: 6)
-                if let gauge = snapshot.gauge {
-                    ProgressView(value: min(max(gauge, 0), 1))
-                        .tint(snapshot.tint)
-                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
 
             VStack(alignment: .leading, spacing: 0) {
                 if snapshot.points.count >= 2 {
