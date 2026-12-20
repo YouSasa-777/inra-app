@@ -1,4 +1,3 @@
-import Charts
 import Foundation
 import SwiftUI
 
@@ -729,49 +728,14 @@ struct RecoveryTrendsView: View {
                         .foregroundStyle(Color.inraSecondaryText)
                         .frame(maxWidth: .infinity, minHeight: 150)
                 } else {
-                    let segments = Array(Set(points.map(\.segment))).sorted()
-                    Chart {
-                        if let baseline {
-                            RuleMark(y: .value(baselineLabel, baseline))
-                                .foregroundStyle(Color.inraSecondaryText.opacity(0.55))
-                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        }
-                        ForEach(points) { point in
-                            LineMark(
-                                x: .value("日期", point.date),
-                                y: .value(title, point.value)
-                            )
-                            .foregroundStyle(by: .value("片段", point.segment))
-                            .interpolationMethod(.linear)
-                            .lineStyle(StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
-
-                            PointMark(
-                                x: .value("日期", point.date),
-                                y: .value(title, point.value)
-                            )
-                            .foregroundStyle(by: .value("片段", point.segment))
-                            .symbolSize(13)
-                        }
-                    }
-                    .chartLegend(.hidden)
-                    .chartForegroundStyleScale(domain: segments, range: segments.map { _ in color })
-                    .chartYAxis {
-                        AxisMarks(position: .leading) {
-                            AxisGridLine()
-                                .foregroundStyle(Color.inraSeparator.opacity(0.55))
-                            AxisValueLabel()
-                                .foregroundStyle(Color.inraSecondaryText)
-                        }
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: .automatic(desiredCount: 4)) {
-                            AxisGridLine()
-                                .foregroundStyle(Color.inraSeparator.opacity(0.35))
-                            AxisValueLabel()
-                                .foregroundStyle(Color.inraSecondaryText)
-                        }
-                    }
+                    TrendLineChart(
+                        points: points,
+                        baseline: baseline,
+                        color: color,
+                        range: range
+                    )
                     .frame(height: 180)
+                    .accessibilityLabel("\(title)趋势，\(points.count) 天有数据")
                 }
             }
         }
@@ -801,33 +765,198 @@ struct RecoveryTrendsView: View {
                         .foregroundStyle(Color.inraSecondaryText)
                         .frame(maxWidth: .infinity, minHeight: 150)
                 } else {
-                    Chart(points) { point in
-                        BarMark(
-                            x: .value("日期", point.date),
-                            y: .value("睡眠", point.value)
-                        )
-                        .foregroundStyle(Color.inraAccentSecondary.opacity(0.78))
-                        .cornerRadius(3)
-                    }
-                    .chartYAxis {
-                        AxisMarks(position: .leading) {
-                            AxisGridLine()
-                                .foregroundStyle(Color.inraSeparator.opacity(0.55))
-                            AxisValueLabel()
-                                .foregroundStyle(Color.inraSecondaryText)
-                        }
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: .automatic(desiredCount: 4)) {
-                            AxisGridLine()
-                                .foregroundStyle(Color.inraSeparator.opacity(0.35))
-                            AxisValueLabel()
-                                .foregroundStyle(Color.inraSecondaryText)
-                        }
-                    }
-                    .frame(height: 170)
+                    TrendSleepChart(points: points, range: range)
+                        .frame(height: 170)
+                        .accessibilityLabel("昨夜睡眠趋势，\(points.count) 晚有数据")
                 }
             }
+        }
+    }
+}
+
+/// Lightweight line chart drawn directly with Canvas. Replacing Swift Charts
+/// here avoids a runtime assertion in Charts on iOS 27 while still drawing
+/// each contiguous data segment separately, so gaps never get connected.
+struct TrendLineChart: View {
+    let points: [TrendPoint]
+    let baseline: Double?
+    let color: Color
+    let range: TrendRange
+
+    var body: some View {
+        Canvas { context, size in
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: Date())
+            let domainStart = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: today) ?? today
+            let domainEnd = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+            let plot = CGRect(x: 34, y: 8, width: max(20, size.width - 42), height: max(20, size.height - 32))
+            let allValues = points.map(\.value) + (baseline.map { [$0] } ?? [])
+            guard let minimum = allValues.min(), let maximum = allValues.max() else { return }
+            let rawSpan = max(maximum - minimum, 0.1)
+            let low = minimum - rawSpan * 0.12
+            let high = maximum + rawSpan * 0.12
+            let domain = domainEnd.timeIntervalSince(domainStart)
+
+            func x(_ date: Date) -> CGFloat {
+                let fraction = date.timeIntervalSince(domainStart) / max(domain, 1)
+                return plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
+            }
+            func y(_ value: Double) -> CGFloat {
+                plot.maxY - plot.height * CGFloat((value - low) / (high - low))
+            }
+
+            for index in 0...2 {
+                let value = low + (high - low) * Double(index) / 2
+                let yy = y(value)
+                var grid = Path()
+                grid.move(to: CGPoint(x: plot.minX, y: yy))
+                grid.addLine(to: CGPoint(x: plot.maxX, y: yy))
+                context.stroke(
+                    grid,
+                    with: .color(Color.inraSeparator.opacity(0.55)),
+                    style: StrokeStyle(lineWidth: 0.6)
+                )
+                context.draw(
+                    Text(String(format: "%.0f", value))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundColor(Color.inraTertiaryText),
+                    at: CGPoint(x: plot.minX - 5, y: yy),
+                    anchor: .trailing
+                )
+            }
+
+            if let baseline {
+                var line = Path()
+                let yy = y(baseline)
+                line.move(to: CGPoint(x: plot.minX, y: yy))
+                line.addLine(to: CGPoint(x: plot.maxX, y: yy))
+                context.stroke(
+                    line,
+                    with: .color(color.opacity(0.38)),
+                    style: StrokeStyle(lineWidth: 1, dash: [4, 4])
+                )
+            }
+
+            let groups = Dictionary(grouping: points, by: \.segment)
+                .values
+                .map { $0.sorted { $0.date < $1.date } }
+            for group in groups {
+                if group.count >= 2 {
+                    var line = Path()
+                    for (index, point) in group.enumerated() {
+                        let position = CGPoint(x: x(point.date), y: y(point.value))
+                        if index == 0 {
+                            line.move(to: position)
+                        } else {
+                            line.addLine(to: position)
+                        }
+                    }
+                    context.stroke(
+                        line,
+                        with: .color(color),
+                        style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
+                    )
+                }
+                for point in group {
+                    let position = CGPoint(x: x(point.date), y: y(point.value))
+                    let dot = Path(ellipseIn: CGRect(
+                        x: position.x - 2.6,
+                        y: position.y - 2.6,
+                        width: 5.2,
+                        height: 5.2
+                    ))
+                    context.fill(dot, with: .color(color))
+                }
+            }
+
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = "M/d"
+            context.draw(
+                Text(formatter.string(from: domainStart))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundColor(Color.inraTertiaryText),
+                at: CGPoint(x: plot.minX, y: size.height - 8),
+                anchor: .leading
+            )
+            context.draw(
+                Text(formatter.string(from: today))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundColor(Color.inraTertiaryText),
+                at: CGPoint(x: plot.maxX, y: size.height - 8),
+                anchor: .trailing
+            )
+        }
+    }
+}
+
+struct TrendSleepChart: View {
+    let points: [TrendPoint]
+    let range: TrendRange
+
+    var body: some View {
+        Canvas { context, size in
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: Date())
+            let domainStart = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: today) ?? today
+            let domainEnd = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+            let plot = CGRect(x: 32, y: 8, width: max(20, size.width - 40), height: max(20, size.height - 30))
+            let maxValue = max((points.map(\.value).max() ?? 0) * 1.16, 8)
+            let domain = domainEnd.timeIntervalSince(domainStart)
+            let barWidth = max(2.2, min(13, plot.width / CGFloat(max(range.rawValue, 1)) * 0.62))
+            let color = Color.inraAccentSecondary
+
+            for index in 0...2 {
+                let value = maxValue * Double(index) / 2
+                let yy = plot.maxY - plot.height * CGFloat(value / maxValue)
+                var grid = Path()
+                grid.move(to: CGPoint(x: plot.minX, y: yy))
+                grid.addLine(to: CGPoint(x: plot.maxX, y: yy))
+                context.stroke(
+                    grid,
+                    with: .color(Color.inraSeparator.opacity(0.55)),
+                    style: StrokeStyle(lineWidth: 0.6)
+                )
+                context.draw(
+                    Text(String(format: "%.0f", value))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundColor(Color.inraTertiaryText),
+                    at: CGPoint(x: plot.minX - 5, y: yy),
+                    anchor: .trailing
+                )
+            }
+
+            for point in points {
+                let fraction = point.date.timeIntervalSince(domainStart) / max(domain, 1)
+                let centerX = plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
+                let height = plot.height * CGFloat(min(point.value, maxValue) / maxValue)
+                let rect = CGRect(
+                    x: centerX - barWidth / 2,
+                    y: plot.maxY - height,
+                    width: barWidth,
+                    height: max(height, 1)
+                )
+                let bar = Path(roundedRect: rect, cornerRadius: min(2.5, barWidth / 2))
+                context.fill(bar, with: .color(color.opacity(0.78)))
+            }
+
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = "M/d"
+            context.draw(
+                Text(formatter.string(from: domainStart))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundColor(Color.inraTertiaryText),
+                at: CGPoint(x: plot.minX, y: size.height - 8),
+                anchor: .leading
+            )
+            context.draw(
+                Text(formatter.string(from: today))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundColor(Color.inraTertiaryText),
+                at: CGPoint(x: plot.maxX, y: size.height - 8),
+                anchor: .trailing
+            )
         }
     }
 }
