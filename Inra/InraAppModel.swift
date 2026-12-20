@@ -52,6 +52,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var rides: [RideSummary] = []
     @Published private(set) var health = HealthSnapshot.empty
     @Published private(set) var healthStatus = "尚未读取 Apple 健康"
+    @Published private(set) var healthUpdatedAt: Date?
     @Published private(set) var healthHistoryStatus = "尚未同步健康历史"
     @Published private(set) var recovery = RecoveryAssessment.empty
     @Published private(set) var trendData = RecoveryTrendData.empty
@@ -145,7 +146,9 @@ final class InraAppModel: ObservableObject {
         healthStatus = "正在读取 Apple 健康…"
         do {
             health = try await healthService.readSnapshot()
-            healthStatus = "已更新 \(Date().formatted(date: .omitted, time: .shortened))"
+            let updatedAt = Date()
+            healthUpdatedAt = updatedAt
+            healthStatus = "已更新 \(updatedAt.formatted(date: .omitted, time: .shortened))"
         } catch {
             healthStatus = "读取失败：\(error.localizedDescription)"
         }

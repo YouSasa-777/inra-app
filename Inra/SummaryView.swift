@@ -33,7 +33,7 @@ struct SummaryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    InraEyebrow(text: dateLine)
+                    InraEyebrow(text: dateLineWithUpdateTime)
                         .padding(.horizontal, 2)
 
                     if visibleModules.isEmpty {
@@ -116,6 +116,11 @@ struct SummaryView: View {
         return formatter.string(from: Date())
     }
 
+    private var dateLineWithUpdateTime: String {
+        guard let updatedAt = model.healthUpdatedAt else { return dateLine }
+        return "\(dateLine) · 更新于 \(updatedAt.formatted(date: .omitted, time: .shortened))"
+    }
+
     private func beginLayoutEditing() {
         guard !showLayoutEditor else { return }
         InraHaptics.impact(.medium)
@@ -143,9 +148,11 @@ struct SummaryView: View {
                 .font(.caption2)
                 .foregroundStyle(Color.inraTertiaryText)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(model.healthStatus)
-                .font(.caption2)
-                .foregroundStyle(Color.inraTertiaryText)
+            if !model.healthStatus.hasPrefix("已更新") {
+                Text(model.healthStatus)
+                    .font(.caption2)
+                    .foregroundStyle(Color.inraTertiaryText)
+            }
             Text(model.healthHistoryStatus)
                 .font(.caption2)
                 .foregroundStyle(Color.inraTertiaryText)
