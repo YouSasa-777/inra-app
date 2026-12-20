@@ -166,14 +166,13 @@ struct SummaryModuleBody: View {
             let current = assessment.bodyBatteryCurrent
             let value = current.map(String.init) ?? morning.map(String.init) ?? "—"
             let context: String
-            if let morning, let current {
-                context = "晨间 \(morning) → 当前 \(current) · 估算值"
-            } else if morning == nil && current == nil {
+            if morning == nil && current == nil {
                 context = "需要恢复分、昨夜睡眠与起床时间"
             } else {
-                context = "估算值"
+                context = ""
             }
             let points = assessment.bodyBatteryTimeline
+            let forecast = assessment.bodyBatteryForecast
             let facts = [
                 SummaryFact(title: "晨间起点", value: assessment.bodyBatteryMorning.map(String.init) ?? "—"),
                 SummaryFact(title: "清醒", value: assessment.batteryAwakeHours.map { String(format: "%.1f 小时", $0) } ?? "—"),
@@ -191,11 +190,12 @@ struct SummaryModuleBody: View {
                 context: context,
                 gauge: current.map { Double($0) / 100.0 } ?? morning.map { Double($0) / 100.0 },
                 points: points,
+                forecastPoints: forecast,
                 facts: facts,
-                chartTitle: "今天的走向",
-                chartMeta: "现在 \(summaryTime(assessment.computedAt))",
-                chartStart: "00:00",
-                chartEnd: "现在"
+                chartTitle: "",
+                chartMeta: "",
+                chartStart: "",
+                chartEnd: ""
             )
 
         case .fatigue:
@@ -390,6 +390,7 @@ private struct SummaryModuleSnapshot {
     var context: String = ""
     var gauge: Double? = nil
     var points: [TrendPoint] = []
+    var forecastPoints: [TrendPoint] = []
     var baseline: Double? = nil
     var facts: [SummaryFact] = []
     var chartTitle: String = ""
@@ -670,7 +671,17 @@ private struct SummarySizedModuleContent: View {
                 contextText(lineLimit: 2)
                     .padding(.top, 4)
             }
-            evidenceOrGauge(paddingTop: 10)
+            if snapshot.forecastPoints.count >= 2 {
+                SummaryBodyBatteryDayChart(
+                    observed: snapshot.points,
+                    forecast: snapshot.forecastPoints,
+                    tint: snapshot.tint
+                )
+                .frame(height: 140)
+                .padding(.top, 10)
+            } else {
+                evidenceOrGauge(paddingTop: 10)
+            }
             Spacer(minLength: 8)
             if !snapshot.facts.isEmpty {
                 SummaryFactGrid(facts: snapshot.facts)
@@ -681,7 +692,35 @@ private struct SummarySizedModuleContent: View {
 
     // MARK: 4 × 2
 
+    @ViewBuilder
     private var wide: some View {
+        if snapshot.forecastPoints.count >= 2 {
+            bodyBatteryWide
+        } else {
+            regularWide
+        }
+    }
+
+    private var bodyBatteryWide: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                header(fullTitle: true)
+                valueLine(base: 54)
+                    .padding(.top, 6)
+            }
+            .frame(width: 108, alignment: .topLeading)
+
+            SummaryBodyBatteryDayChart(
+                observed: snapshot.points,
+                forecast: snapshot.forecastPoints,
+                tint: snapshot.tint
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var regularWide: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 header(fullTitle: true)
@@ -793,6 +832,172 @@ private struct SummaryArcGauge: View {
             .frame(width: width, height: height, alignment: .top)
         }
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Body Battery full-day chart
+
+/// 00:00 → 24:00 chart. Solid: model-backed history up to now. Dashed: a
+/// projection from now to midnight using the current average drain rate.
+struct SummaryBodyBatteryDayChart: View {
+    let observed: [TrendPoint]
+    let forecast: [TrendPoint]
+    let tint: Color
+
+    var body: some View {
+        let calendar = Calendar.current
+        let dayStart = observed.first?.date ?? calendar.startOfDay(for: Date())
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)
+            ?? dayStart.addingTimeInterval(86_400)
+        let daySpan = max(dayEnd.timeIntervalSince(dayStart), 1)
+
+        VStack(spacing: 2) {
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                let height = proxy.size.height
+
+                ZStack {
+                    if observed.count >= 2 {
+                        let area = areaPath(
+                            observed,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        area.fill(
+                            LinearGradient(
+                                colors: [tint.opacity(0.15), tint.opacity(0.015)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        linePath(
+                            observed,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        .stroke(
+                            tint,
+                            style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+                        )
+                    }
+
+                    if forecast.count >= 2 {
+                        linePath(
+                            forecast,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        .stroke(
+                            tint.opacity(0.82),
+                            style: StrokeStyle(
+                                lineWidth: 1.8,
+                                lineCap: .round,
+                                lineJoin: .round,
+                                dash: [5, 4]
+                            )
+                        )
+                    }
+
+                    if let now = observed.last {
+                        let point = chartPoint(
+                            now,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        Circle()
+                            .fill(tint)
+                            .frame(width: 5, height: 5)
+                            .position(point)
+                    }
+                }
+            }
+            HStack {
+                Text("00")
+                Spacer(minLength: 2)
+                Text("12")
+                Spacer(minLength: 2)
+                Text("24")
+            }
+            .font(.system(size: 8.5))
+            .foregroundStyle(Color.inraTertiaryText)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("全天身体电量走势。实线为已有数据的估算轨迹，虚线为按当前耗电速度推测至午夜的走势。")
+    }
+
+    private func chartPoint(
+        _ point: TrendPoint,
+        width: CGFloat,
+        height: CGFloat,
+        dayStart: Date,
+        daySpan: TimeInterval
+    ) -> CGPoint {
+        let fraction = min(max(point.date.timeIntervalSince(dayStart) / daySpan, 0), 1)
+        let level = min(max(point.value / 100.0, 0), 1)
+        let topPad: CGFloat = 2
+        let bottomPad: CGFloat = 2
+        return CGPoint(
+            x: width * CGFloat(fraction),
+            y: topPad + (height - topPad - bottomPad) * CGFloat(1 - level)
+        )
+    }
+
+    private func linePath(
+        _ points: [TrendPoint],
+        width: CGFloat,
+        height: CGFloat,
+        dayStart: Date,
+        daySpan: TimeInterval
+    ) -> Path {
+        let sorted = points.sorted { $0.date < $1.date }
+        return Path { path in
+            for (index, point) in sorted.enumerated() {
+                let location = chartPoint(
+                    point,
+                    width: width,
+                    height: height,
+                    dayStart: dayStart,
+                    daySpan: daySpan
+                )
+                if index == 0 {
+                    path.move(to: location)
+                } else {
+                    path.addLine(to: location)
+                }
+            }
+        }
+    }
+
+    private func areaPath(
+        _ points: [TrendPoint],
+        width: CGFloat,
+        height: CGFloat,
+        dayStart: Date,
+        daySpan: TimeInterval
+    ) -> Path {
+        let sorted = points.sorted { $0.date < $1.date }
+        var path = linePath(
+            sorted,
+            width: width,
+            height: height,
+            dayStart: dayStart,
+            daySpan: daySpan
+        )
+        guard let first = sorted.first, let last = sorted.last else { return path }
+        let firstPoint = chartPoint(first, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
+        let lastPoint = chartPoint(last, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
+        path.addLine(to: CGPoint(x: lastPoint.x, y: height))
+        path.addLine(to: CGPoint(x: firstPoint.x, y: height))
+        path.closeSubpath()
+        return path
     }
 }
 

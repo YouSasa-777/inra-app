@@ -170,6 +170,43 @@ extension RecoveryAssessment {
         append(end, Double(current))
         return points
     }
+
+    /// Forecast tail for the experimental Body Battery v0 estimate.
+    ///
+    /// The observed/model-backed portion ends at `computedAt`. Beyond that we
+    /// extrapolate at the same average drain rate that took the battery from
+    /// its morning start to its current value, down to a floor of 5 points.
+    /// This is a projection, not measured data.
+    var bodyBatteryForecast: [TrendPoint] {
+        guard let current = bodyBatteryCurrent else { return [] }
+        let calendar = Calendar.current
+        let now = computedAt
+        let dayStart = calendar.startOfDay(for: now)
+        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart),
+              now < dayEnd else { return [] }
+
+        let awakeHours = max(batteryAwakeHours ?? 0, 0)
+        let morning = Double(bodyBatteryMorning ?? current)
+        let drained = max(0, morning - Double(current))
+        let rawRate = awakeHours >= 0.25 ? drained / awakeHours : 2.0
+        let rate = min(max(rawRate, 0.8), 8.0)
+
+        var points: [TrendPoint] = [TrendPoint(date: now, value: Double(current), segment: 0)]
+        var date = now
+        while true {
+            guard let next = calendar.date(byAdding: .minute, value: 30, to: date),
+                  next < dayEnd else { break }
+            let elapsed = next.timeIntervalSince(now) / 3600.0
+            let value = max(5.0, Double(current) - rate * elapsed)
+            points.append(TrendPoint(date: next, value: value, segment: 0))
+            date = next
+        }
+        let valueAtEnd = max(5.0, Double(current) - rate * dayEnd.timeIntervalSince(now) / 3600.0)
+        if points.last?.date != dayEnd {
+            points.append(TrendPoint(date: dayEnd, value: valueAtEnd, segment: 0))
+        }
+        return points
+    }
 }
 
 enum RecoveryEngine {
