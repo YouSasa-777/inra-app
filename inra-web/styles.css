@@ -104,7 +104,7 @@ svg { display: block; }
 }
 .module:hover { border-color: rgba(255, 126, 156, .27); }
 .module:active { transform: scale(.985); }
-.module.size-1x1 { align-items: center; justify-content: center; padding: 7px; border-radius: 22px; }
+.module.size-1x1 { align-items: flex-start; justify-content: space-between; padding: 10px 11px 9px; border-radius: 22px; }
 .module.size-1x2 { padding: 11px 10px 10px; border-radius: 22px; }
 .module.size-2x2 { padding: 14px 14px 12px; }
 .module.size-2x4 { padding: 16px 16px 14px; border-radius: 26px; }
@@ -112,7 +112,8 @@ svg { display: block; }
 .module.size-1x2 { grid-column: span 1; grid-row: span 2; }
 .module.size-2x2 { grid-column: span 2; grid-row: span 2; }
 .module.size-2x4 { grid-column: span 2; grid-row: span 4; }
-.module.size-1x1 .only-value { color: var(--text); font-weight: 590; line-height: 1; letter-spacing: -.055em; }
+.module.size-1x1 .m11-label { max-width: 100%; color: #b4a8b7; font-size: 11px; line-height: 1.1; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.module.size-1x1 .only-value { align-self: flex-start; color: var(--text); font-weight: 590; line-height: .88; letter-spacing: -.06em; }
 body.editing .module { border-color: rgba(255, 126, 156, .45); background-color: rgba(255, 126, 156, .035); }
 body.editing .module::after { content: ""; position: absolute; right: 9px; bottom: 9px; width: 7px; height: 7px; border-right: 1.5px solid var(--accent); border-bottom: 1.5px solid var(--accent); opacity: .8; }
 body.editing .module.size-1x1::after { right: 6px; bottom: 6px; width: 5px; height: 5px; }

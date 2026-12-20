@@ -342,7 +342,9 @@ function renderModule(entry, index) {
   const accessible = module.name + "，" + module.value + " " + module.unit + "，" + module.context + "，查看详情";
   const base = 'class="module size-' + size.width + 'x' + size.height + ' kind-' + entry.kind + '" type="button" data-index="' + index + '" data-kind="' + entry.kind + '" aria-label="' + escapeHTML(accessible) + '"';
   if (size.width === 1 && size.height === 1) {
-    return "<button " + base + '><span class="only-value" style="font-size:' + valueFont(module.value, 44) + 'px">' + escapeHTML(module.value) + "</span></button>";
+    return "<button " + base + '><span class="m11-label">' + escapeHTML(module.name) +
+      '</span><span class="only-value" style="font-size:' + valueFont(module.value, 38) + 'px">' +
+      escapeHTML(module.value) + "</span></button>";
   }
   if (size.width === 1 && size.height === 2) {
     return "<button " + base + ">" +
