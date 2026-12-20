@@ -982,7 +982,9 @@ struct SummaryBodyBatteryDayChart: View {
     ) -> CGPoint {
         let fraction = min(max(point.date.timeIntervalSince(dayStart) / daySpan, 0), 1)
         let level = min(max(point.value / 100.0, 0), 1)
-        let topPad: CGFloat = 2
+        // Keep the plot lower inside the tile so it balances the value block
+        // anchored at the bottom-left instead of crowding the title row.
+        let topPad: CGFloat = 20
         let bottomPad: CGFloat = 2
         return CGPoint(
             x: width * CGFloat(fraction),
