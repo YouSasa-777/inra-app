@@ -33,31 +33,7 @@ struct SummaryView: View {
         NavigationStack {
             InraPageScaffold(
                 title: "摘要",
-                onRefresh: { await model.refreshAll() },
-                actions: {
-                    Button {
-                        showModulesSheet = true
-                    } label: {
-                        Image(systemName: "square.grid.2x2")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                    .tint(Color.inraAccent)
-                    .frame(width: 34, height: 34)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel("管理摘要模块")
-
-                    Button {
-                        Task { await model.refreshAll() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                    .tint(Color.inraAccent)
-                    .frame(width: 34, height: 34)
-                    .contentShape(Rectangle())
-                    .disabled(model.isSyncing)
-                    .accessibilityLabel("刷新健康数据并同步骑行")
-                }
+                onRefresh: { await model.refreshAll() }
             ) {
                 VStack(alignment: .leading, spacing: 16) {
                     InraEyebrow(text: dateLineWithUpdateTime)

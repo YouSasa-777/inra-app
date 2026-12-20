@@ -7,19 +7,7 @@ struct BodyView: View {
         NavigationStack {
             InraPageScaffold(
                 title: "身体",
-                onRefresh: { await model.refreshHealth(requestAuth: true) },
-                actions: {
-                    Button {
-                        Task { await model.refreshHealth(requestAuth: true) }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                    .tint(Color.inraAccent)
-                    .frame(width: 34, height: 34)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel("刷新 Apple 健康")
-                }
+                onRefresh: { await model.refreshHealth(requestAuth: true) }
             ) {
                 VStack(alignment: .leading, spacing: 18) {
                     InraEyebrow(text: "来自 APPLE 健康")
