@@ -151,35 +151,38 @@ private struct ThemeWatercolorArt: View {
                         endPoint: .bottomTrailing
                     )
 
-                    ForEach(Array(blobs.enumerated()), id: \.offset) { offset, blob in
-                        let phase = Double(offset) * 1.57 + Double(index) * 0.83
-                        let angle = time * (0.55 + Double(offset) * 0.055 + Double(index % 2) * 0.07) + phase
-                        let baseX = w * (mirrored ? 1 - blob.x : blob.x)
-                        let baseY = h * blob.y
-                        let driftX = CGFloat(sin(angle)) * w * (0.10 + CGFloat(offset % 3) * 0.024)
-                        let driftY = CGFloat(cos(angle * 0.86 + 0.9)) * h * (0.075 + CGFloat((offset + 1) % 3) * 0.022)
-                        let scale = 1 + CGFloat(sin(angle * 0.73 + 0.6)) * 0.17
-                        let opacity = blob.opacity * (0.84 + 0.16 * sin(angle * 0.74 + 0.8))
+                    ZStack {
+                        ForEach(Array(blobs.enumerated()), id: \.offset) { offset, blob in
+                            let phase = Double(offset) * 1.57 + Double(index) * 0.83
+                            let angle = time * (0.55 + Double(offset) * 0.055 + Double(index % 2) * 0.07) + phase
+                            let baseX = w * (mirrored ? 1 - blob.x : blob.x)
+                            let baseY = h * blob.y
+                            let driftX = CGFloat(sin(angle)) * w * (0.10 + CGFloat(offset % 3) * 0.024)
+                            let driftY = CGFloat(cos(angle * 0.86 + 0.9)) * h * (0.075 + CGFloat((offset + 1) % 3) * 0.022)
+                            let scale = 1 + CGFloat(sin(angle * 0.73 + 0.6)) * 0.17
+                            let opacity = blob.opacity * (0.84 + 0.16 * sin(angle * 0.74 + 0.8))
 
-                        Ellipse()
-                            .fill(
-                                RadialGradient(
-                                    colors: [
-                                        blob.color.opacity(opacity),
-                                        blob.color.opacity(opacity * 0.62),
-                                        blob.color.opacity(0)
-                                    ],
-                                    center: .center,
-                                    startRadius: 0,
-                                    endRadius: max(w * blob.width, h * blob.height) * 0.56
+                            Ellipse()
+                                .fill(
+                                    RadialGradient(
+                                        colors: [
+                                            blob.color.opacity(opacity),
+                                            blob.color.opacity(opacity * 0.62),
+                                            blob.color.opacity(0)
+                                        ],
+                                        center: .center,
+                                        startRadius: 0,
+                                        endRadius: max(w * blob.width, h * blob.height) * 0.56
+                                    )
                                 )
-                            )
-                            .frame(width: w * blob.width, height: h * blob.height)
-                            .scaleEffect(scale)
-                            .rotationEffect(.degrees(sin(angle * 0.62) * 24))
-                            .position(x: baseX + driftX, y: baseY + driftY)
-                            .blur(radius: blob.blur)
+                                .frame(width: w * blob.width, height: h * blob.height)
+                                .scaleEffect(scale)
+                                .rotationEffect(.degrees(sin(angle * 0.62) * 24))
+                                .position(x: baseX + driftX, y: baseY + driftY)
+                                .blur(radius: blob.blur)
+                        }
                     }
+                    .rotationEffect(.degrees(sin(time * 0.42) * 10))
 
                     RadialGradient(
                         colors: [Color.white.opacity(0.36), Color.white.opacity(0.10), Color.white.opacity(0)],
