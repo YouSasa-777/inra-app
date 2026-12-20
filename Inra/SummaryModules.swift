@@ -645,11 +645,11 @@ private struct SummarySizedModuleContent: View {
     private var standard: some View {
         VStack(alignment: .leading, spacing: 4) {
             header()
-            Spacer(minLength: 2)
             valueLine(base: 38)
             if !snapshot.context.isEmpty {
-                contextText(lineLimit: 2)
+                contextText(lineLimit: 3)
             }
+            Spacer(minLength: 2)
             if snapshot.points.count >= 2 {
                 SummarySparkline(
                     points: snapshot.points,
