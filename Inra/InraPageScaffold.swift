@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 private struct InraPageScrollOffsetKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
@@ -39,7 +40,7 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let topInset = proxy.safeAreaInsets.top
+            let topInset = max(proxy.safeAreaInsets.top, screenTopInset())
             let width = proxy.size.width
             let headerTop = topInset + 4
             let barHeight: CGFloat = 48
@@ -159,6 +160,15 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
         } else {
             view
         }
+    }
+
+    /// A GeometryReader that ignores the top safe area reports zero inset; read
+    /// the key window's inset as the stable source for the status-bar height.
+    @MainActor
+    private func screenTopInset() -> CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+        return window?.safeAreaInsets.top ?? 0
     }
 }
 
