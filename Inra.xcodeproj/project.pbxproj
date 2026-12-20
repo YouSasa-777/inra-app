@@ -39,6 +39,7 @@
 		A20000000000000000000030 /* InraAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000032 /* InraAppearance.swift */; };
 		A20000000000000000000031 /* AppearanceSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* AppearanceSettingsViews.swift */; };
 		A20000000000000000000032 /* InraPageScaffold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000034 /* InraPageScaffold.swift */; };
+		A20000000000000000000033 /* ModuleDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* ModuleDetailViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -76,6 +77,7 @@
 		A10000000000000000000032 /* InraAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InraAppearance.swift; sourceTree = "<group>"; };
 		A10000000000000000000033 /* AppearanceSettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettingsViews.swift; sourceTree = "<group>"; };
 		A10000000000000000000034 /* InraPageScaffold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InraPageScaffold.swift; sourceTree = "<group>"; };
+		A10000000000000000000035 /* ModuleDetailViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleDetailViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -131,6 +133,7 @@
 				A10000000000000000000032 /* InraAppearance.swift */,
 				A10000000000000000000033 /* AppearanceSettingsViews.swift */,
 				A10000000000000000000034 /* InraPageScaffold.swift */,
+				A10000000000000000000035 /* ModuleDetailViews.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -245,6 +248,7 @@
 				A20000000000000000000030 /* InraAppearance.swift in Sources */,
 				A20000000000000000000031 /* AppearanceSettingsViews.swift in Sources */,
 				A20000000000000000000032 /* InraPageScaffold.swift in Sources */,
+				A20000000000000000000033 /* ModuleDetailViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
