@@ -264,11 +264,11 @@ struct TodayView: View {
                 HStack(alignment: .center, spacing: 14) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.inraAccentSecondary.opacity(0.13))
+                            .fill(Color.inraAccent.opacity(0.13))
                             .frame(width: 44, height: 44)
                         Image(systemName: workoutIcon(workout.title))
                             .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(Color.inraAccentSecondary)
+                            .foregroundStyle(Color.inraAccent)
                     }
                     .accessibilityHidden(true)
 

@@ -246,11 +246,11 @@ struct BodyView: View {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.inraAccentSecondary.opacity(0.13))
+                        .fill(Color.inraAccent.opacity(0.13))
                         .frame(width: 44, height: 44)
                     Image(systemName: "figure.highintensity.intervaltraining")
                         .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(Color.inraAccentSecondary)
+                        .foregroundStyle(Color.inraAccent)
                 }
                 .accessibilityHidden(true)
 

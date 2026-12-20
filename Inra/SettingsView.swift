@@ -220,7 +220,7 @@ struct AppSettingsView: View {
                 } label: {
                     AppSettingsRow(
                         icon: "app.badge.fill",
-                        tint: Color.inraAccentSecondary,
+                        tint: Color.inraAccent,
                         title: "图标",
                         subtitle: "选择主屏幕上的 Inra 图标"
                     )
@@ -269,7 +269,7 @@ struct AppSettingsView: View {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "lock.shield.fill")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.inraAccentSecondary)
+                        .foregroundStyle(Color.inraAccent)
                         .frame(width: 22)
                         .accessibilityHidden(true)
                     Text("骑行原始 FIT、逐段记录和 iGPSPORT 账号都只保存在这台 iPhone 上。Inra 没有自建服务器，也不接第三方统计 SDK。")
