@@ -58,6 +58,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var trendData = RecoveryTrendData.empty
     @Published private(set) var todayCheckIn: DailyCheckIn?
     @Published private(set) var summaryLayout: [SummaryModuleConfig] = SummaryLayoutStore.load()
+    @Published private(set) var themeColor: InraThemeColor = InraThemeColor.current
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
     @Published private(set) var isSyncing = false
     @Published private(set) var syncMessage = "尚未同步 iGPSPORT"
@@ -291,6 +292,14 @@ final class InraAppModel: ObservableObject {
     }
 
     // MARK: Navigation bar
+
+    // MARK: Appearance
+
+    func setThemeColor(_ theme: InraThemeColor) {
+        guard theme != themeColor else { return }
+        InraThemeColor.persist(theme)
+        themeColor = theme
+    }
 
     func setTabVisible(_ tab: InraTab, visible: Bool) {
         guard !tab.isFixed else { return }

@@ -19,9 +19,9 @@ extension Color {
         })
     }
 
-    /// Warm rose and a quieter violet, pulled from the 04 Radiance icon.
-    static let inraAccent = Color.inraDynamic(light: 0xD2477D, dark: 0xF1649A)
-    static let inraAccentSecondary = Color.inraDynamic(light: 0x7659D8, dark: 0x9A85FF)
+    /// Accent roles follow the theme chosen in 设置 → 外观 → 主题颜色.
+    static var inraAccent: Color { InraThemeColor.current.accent }
+    static var inraAccentSecondary: Color { InraThemeColor.current.secondary }
 
     static let inraCanvas = Color.inraDynamic(light: 0xF4F2F7, dark: 0x07060B)
     static let inraCard = Color.inraDynamic(light: 0xFFFFFF, dark: 0x15131C)

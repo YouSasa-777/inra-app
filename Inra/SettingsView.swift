@@ -152,7 +152,7 @@ struct SettingsView: View {
                         Text("设置")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(Color.inraText)
-                        Text("导航栏、Apple 健康与隐私")
+                        Text("外观、Apple 健康与隐私")
                             .font(.footnote)
                             .foregroundStyle(Color.inraSecondaryText)
                     }
@@ -192,15 +192,39 @@ struct AppSettingsView: View {
 
     var body: some View {
         List {
-            Section("导航") {
+            Section("外观") {
+                NavigationLink {
+                    ThemeColorSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "paintpalette.fill",
+                        tint: Color.inraAccent,
+                        title: "主题颜色",
+                        subtitle: "选择按钮、强调文字和图表的颜色"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
                 NavigationLink {
                     NavigationBarSettingsView()
                 } label: {
                     AppSettingsRow(
                         icon: "rectangle.bottomthird.inset.filled",
                         tint: Color.inraAccent,
-                        title: "导航栏修改",
+                        title: "导航栏",
                         subtitle: "选择底部显示的标签"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
+                    AppIconSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "app.badge.fill",
+                        tint: Color.inraAccentSecondary,
+                        title: "图标",
+                        subtitle: "选择主屏幕上的 Inra 图标"
                     )
                 }
                 .listRowBackground(Color.inraCard)
