@@ -971,7 +971,7 @@ struct SummaryBodyBatteryDayChart: View {
                             .monospacedDigit()
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 26, alignment: .leading)
-                            .position(x: point.x + 13, y: max(10, point.y - 11))
+                            .position(x: point.x + 13, y: point.y)
                     }
 
                     if let peak = observed.max(by: { $0.value < $1.value }) {
@@ -987,7 +987,7 @@ struct SummaryBodyBatteryDayChart: View {
                             .monospacedDigit()
                             .foregroundStyle(Color.inraText)
                             .frame(width: 26, alignment: .center)
-                            .position(x: min(max(13, point.x), width - 13), y: max(10, point.y - 12))
+                            .position(x: min(max(13, point.x), width - 13), y: point.y)
                     }
 
                     if let last = forecast.last {
@@ -1003,7 +1003,7 @@ struct SummaryBodyBatteryDayChart: View {
                             .monospacedDigit()
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 26, alignment: .trailing)
-                            .position(x: point.x - 13, y: max(10, point.y - 11))
+                            .position(x: point.x - 13, y: point.y)
                     }
                 }
             }
