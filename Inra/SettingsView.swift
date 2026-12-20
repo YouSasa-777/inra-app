@@ -192,13 +192,25 @@ struct AppSettingsView: View {
         List {
             Section("外观") {
                 NavigationLink {
+                    AppearanceModeSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "circle.lefthalf.filled",
+                        tint: Color.inraAccent,
+                        title: "显示模式",
+                        subtitle: model.appearanceMode.name
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
                     ThemeColorSettingsView()
                 } label: {
                     AppSettingsRow(
                         icon: "paintpalette.fill",
                         tint: Color.inraAccent,
                         title: "主题颜色",
-                        subtitle: "选择按钮、强调文字和图表的颜色"
+                        subtitle: "主题色 / 功能色"
                     )
                 }
                 .listRowBackground(Color.inraCard)

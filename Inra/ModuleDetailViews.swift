@@ -474,8 +474,11 @@ private enum HealthMetricDetailKind {
     }
 
     var tint: Color {
+        guard InraColorMode.current == .functional else { return Color.inraAccent }
         switch self {
-        default: return Color.inraAccent
+        case .hrv: return InraModulePalette.teal
+        case .restingHeartRate: return InraModulePalette.red
+        case .sleep: return InraModulePalette.purple
         }
     }
 

@@ -13,6 +13,7 @@ struct RootView: View {
             }
         }
         .tint(Color.inraAccent)
+        .preferredColorScheme(model.appearanceMode.colorScheme)
         .task {
             await model.bootstrap()
         }

@@ -144,3 +144,114 @@ enum InraAppIcon: String, CaseIterable, Identifiable {
         return InraAppIcon.allCases.first { $0.alternateName == alternate } ?? .radiance
     }
 }
+
+// MARK: - Color mode
+
+enum InraColorMode: String, CaseIterable, Identifiable {
+    case theme
+    case functional
+
+    static let storageKey = "inra.color_mode.v1"
+
+    var id: String { rawValue }
+
+    /// User-facing name for the multicolor mode: 「功能色」.
+    var name: String {
+        switch self {
+        case .theme: return "主题色"
+        case .functional: return "功能色"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .theme: return "所有图标和圆环使用所选主题色"
+        case .functional: return "按模块含义和数值自动着色"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .theme: return "paintpalette.fill"
+        case .functional: return "circle.grid.2x2.fill"
+        }
+    }
+
+    static var current: InraColorMode {
+        InraColorMode(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .theme
+    }
+
+    static func persist(_ mode: InraColorMode) {
+        UserDefaults.standard.set(mode.rawValue, forKey: storageKey)
+    }
+}
+
+enum InraModulePalette {
+    static let red = Color.inraDynamic(light: 0xD94A42, dark: 0xFF6961)
+    static let orange = Color.inraDynamic(light: 0xC87512, dark: 0xFFB340)
+    static let yellow = Color.inraDynamic(light: 0x9E7B00, dark: 0xFFD60A)
+    static let green = Color.inraDynamic(light: 0x1B8A4B, dark: 0x3DDC84)
+    static let teal = Color.inraDynamic(light: 0x087F8C, dark: 0x63D9E6)
+    static let blue = Color.inraDynamic(light: 0x1768D8, dark: 0x5AA7FF)
+    static let purple = Color.inraDynamic(light: 0x8944C5, dark: 0xC88CFF)
+    static let pink = Color.inraDynamic(light: 0xC84580, dark: 0xFF7DB0)
+
+    static func recovery(_ score: Int?) -> Color {
+        guard let score else { return Color.inraSecondaryText }
+        if score >= 80 { return green }
+        if score >= 60 { return yellow }
+        if score >= 40 { return orange }
+        return red
+    }
+
+    static func bodyBattery(_ value: Int?) -> Color {
+        guard let value else { return Color.inraSecondaryText }
+        if value >= 50 { return green }
+        if value >= 20 { return yellow }
+        return red
+    }
+}
+
+// MARK: - Appearance mode
+
+enum InraAppearanceMode: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    static let storageKey = "inra.appearance_mode.v1"
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.fill"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    static var current: InraAppearanceMode {
+        InraAppearanceMode(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .system
+    }
+
+    static func persist(_ mode: InraAppearanceMode) {
+        UserDefaults.standard.set(mode.rawValue, forKey: storageKey)
+    }
+}
