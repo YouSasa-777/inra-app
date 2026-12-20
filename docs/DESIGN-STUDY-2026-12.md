@@ -277,7 +277,13 @@ Inra 可直接采用的 8 条：
 
 ---
 
-## 6. 参考链接
+## 6. 用网址看五套方向
+
+按本文件原则做成了 5 个可点击的静态原型（本机 4173 端口）：`design/ui-variants-2026-12/index.html`。
+
+方案 A 静默仪表 / B 瑞士格纸 / C 极光模块 / D 清晨留白 / E 夜间表盘；每套都可切换摘要与 HRV 详情。用它们选大方向，再进入实际 SwiftUI 设计审计。
+
+## 7. 参考链接
 
 - [al1h3n/apple-skills](https://github.com/al1h3n/apple-skills) — Apple UI / iOS / Liquid Glass Skills
 - [anthropics/skills · frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design)
@@ -290,4 +296,3 @@ Inra 可直接采用的 8 条：
 - [FT Visual Vocabulary](https://github.com/Financial-Times/chart-doctor/tree/main/visual-vocabulary)
 - [Datawrapper Academy: color in data visualization](https://www.datawrapper.de/academy/what-to-consider-when-choosing-colors-for-data-visualization)
 - [Nielsen Norman Group · Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)
-

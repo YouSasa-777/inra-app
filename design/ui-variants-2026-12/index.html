@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111312">
+  <title>Inra · 5 个 UI 方向</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: #e9e7e0; background: #111312;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1340px; margin: 0 auto; padding: 54px 28px 60px; }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 40px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: #8d928c; font-size: 12px; font-weight: 550; letter-spacing: .02em; }
+    .mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #e9e7e0; color: #111; font-size: 13px; font-weight: 750; }
+    .meta { color: #6f756f; font-size: 11px; letter-spacing: .02em; }
+    .hero { max-width: 760px; margin-bottom: 38px; }
+    .kicker { margin: 0 0 16px; color: #a7a18f; font-size: 11px; font-weight: 650; letter-spacing: .16em; }
+    h1 { margin: 0; font-size: clamp(34px, 5vw, 58px); line-height: 1.06; font-weight: 600; letter-spacing: -.045em; }
+    .hero p { max-width: 600px; margin: 18px 0 0; color: #8e948d; font-size: 14px; line-height: 1.75; }
+    .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 17px; }
+    .card {
+      display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+      background: #181b19; border: 1px solid rgba(235, 237, 223, .08); border-radius: 20px;
+      transition: transform .22s ease, border-color .22s ease, background .22s ease;
+    }
+    .card:hover { transform: translateY(-4px); border-color: rgba(235, 237, 223, .21); background: #1c201c; }
+    .shot { position: relative; background: #0b0c0b; overflow: hidden; }
+    .shot img { display: block; width: 100%; aspect-ratio: 390 / 790; object-fit: cover; object-position: top; }
+    .shot::after { content: ""; position: absolute; inset: auto 0 0; height: 46px; background: linear-gradient(transparent, #181b19); pointer-events: none; }
+    .card:hover .shot::after { background: linear-gradient(transparent, #1c201c); }
+    .body { padding: 17px 16px 18px; display: flex; flex-direction: column; flex: 1; }
+    .letter { color: #bdb7a6; font-size: 11px; font-weight: 650; letter-spacing: .12em; }
+    .card h2 { margin: 9px 0 0; font-size: 21px; line-height: 1.15; font-weight: 600; letter-spacing: -.025em; }
+    .en { margin: 6px 0 0; color: #7b817a; font-size: 9.5px; font-weight: 600; letter-spacing: .12em; }
+    .card p { margin: 15px 0 20px; color: #90968f; font-size: 12px; line-height: 1.65; flex: 1; }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 17px; }
+    .tag { padding: 4px 7px; color: #a5aa9f; border: 1px solid rgba(227, 232, 213, .11); border-radius: 999px; font-size: 9.5px; }
+    .open { display: flex; justify-content: space-between; align-items: center; padding-top: 13px; border-top: 1px solid rgba(226, 230, 216, .09); color: #e9e7e0; font-size: 11.5px; font-weight: 600; }
+    .open span:last-child { color: #b7ad93; font-size: 16px; font-weight: 400; }
+    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 37px; padding-top: 20px; border-top: 1px solid rgba(226, 230, 216, .11); color: #757b75; font-size: 11px; line-height: 1.7; }
+    .foot b { color: #b6bcae; font-weight: 550; }
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 690px) {
+      .wrap { padding: 30px 16px 40px; }
+      .topline { margin-bottom: 28px; }
+      .grid { grid-template-columns: 1fr 1fr; gap: 11px; }
+      .body { padding: 13px 12px 14px; }
+      .card h2 { font-size: 17px; }
+      .card p { font-size: 11px; margin: 10px 0 14px; }
+      .tags { display: none; }
+      .open { font-size: 10.5px; }
+      .meta { display: none; }
+      .hero p { font-size: 12.5px; }
+    }
+    @media (max-width: 430px) { .grid { grid-template-columns: 1fr; } .shot img { aspect-ratio: 390 / 600; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="topline">
+      <div class="brand"><span class="mark">I</span><span>INRA / DESIGN REVIEW</span></div>
+      <span class="meta">2026.12 · 本机预览 · 所有方案使用同一组示例数据</span>
+    </div>
+
+    <header class="hero">
+      <p class="kicker">FIVE DIRECTIONS</p>
+      <h1>数据易读，安静而有力量。</h1>
+      <p>同一份数据、同一套功能，五种不同的视觉方向。每个方案都可以切换「摘要 / HRV 详情」。挑一个最接近你想要的感觉，之后我们再在你的选择上继续打磨。</p>
+    </header>
+
+    <section class="grid" aria-label="五个 UI 方向">
+      <a class="card" href="v1.html">
+        <div class="shot"><img src="assets/shot-a.png" alt="方案 A 静默仪表摘要预览" loading="lazy"></div>
+        <div class="body">
+          <div class="letter">A</div>
+          <h2>静默仪表</h2>
+          <p class="en">QUIET INSTRUMENT</p>
+          <p>深墨底、无卡片墙。恢复分数是绝对主角，其余数据像仪器面板一样安静排列，用细线、留白和单一薄荷色建立秩序。</p>
+          <div class="tags"><span class="tag">深色</span><span class="tag">无卡片·榜单</span><span class="tag">克制</span></div>
+          <div class="open"><span>打开方案 A</span><span>↗</span></div>
+        </div>
+      </a>
+      <a class="card" href="v2.html">
+        <div class="shot"><img src="assets/shot-b.png" alt="方案 B 瑞士格纸摘要预览" loading="lazy"></div>
+        <div class="body">
+          <div class="letter">B</div>
+          <h2>瑞士格纸</h2>
+          <p class="en">SWISS LEDGER</p>
+          <p>米白纸面、墨黑粗字、硬网格。唯一的大黑块给恢复分数，唯一的橙红只标差值。像一份排版极好的训练报表。</p>
+          <div class="tags"><span class="tag">浅色</span><span class="tag">纸面·网格</span><span class="tag">强对比</span></div>
+          <div class="open"><span>打开方案 B</span><span>↗</span></div>
+        </div>
+      </a>
+      <a class="card" href="v3.html">
+        <div class="shot"><img src="assets/shot-c.png" alt="方案 C 极光模块摘要预览" loading="lazy"></div>
+        <div class="body">
+          <div class="letter">C</div>
+          <h2>极光模块</h2>
+          <p class="en">AURORA BENTO</p>
+          <p>保留 Inra 已经建立的模块化个性，但重新收干净：深林绿、薄荷绿、柔和圆角、极轻的顶部光晕；熟悉又更高级。</p>
+          <div class="tags"><span class="tag">深色</span><span class="tag">Bento</span><span class="tag">柔和光感</span></div>
+          <div class="open"><span>打开方案 C</span><span>↗</span></div>
+        </div>
+      </a>
+      <a class="card" href="v4.html">
+        <div class="shot"><img src="assets/shot-d.png" alt="方案 D 清晨留白摘要预览" loading="lazy"></div>
+        <div class="body">
+          <div class="letter">D</div>
+          <h2>清晨留白</h2>
+          <p class="en">CLINIC AIR</p>
+          <p>像 Apple 健康的克制，加上 Oura 的呼吸感。白、空气、淡薄荷；身体信号收进 iOS 原生式分组列表，轻柔但清晰。</p>
+          <div class="tags"><span class="tag">浅色</span><span class="tag">Air</span><span class="tag">原生·分组</span></div>
+          <div class="open"><span>打开方案 D</span><span>↗</span></div>
+        </div>
+      </a>
+      <a class="card" href="v5.html">
+        <div class="shot"><img src="assets/shot-e.png" alt="方案 E 夜间表盘摘要预览" loading="lazy"></div>
+        <div class="body">
+          <div class="letter">E</div>
+          <h2>夜间表盘</h2>
+          <p class="en">NIGHT GAUGE</p>
+          <p>把恢复做成一块会读懂自己的表盘：一圈暖象牙金，其余退成细字与刻度。最少卡片、最强记忆点，像一块夜间仪表。</p>
+          <div class="tags"><span class="tag">深色</span><span class="tag">环形仪表</span><span class="tag">暖金</span></div>
+          <div class="open"><span>打开方案 E</span><span>↗</span></div>
+        </div>
+      </a>
+    </section>
+
+    <footer class="foot">
+      <span><b>怎么看：</b>打开任意方案后，用顶部的「摘要 / HRV 详情」切换两页；也可以用右上角 A–E 直接横跳。</span>
+      <span>只做视觉方向对比 · 非最终产品 · 数据为近期真机截图示意</span>
+    </footer>
+  </main>
+</body>
+</html>

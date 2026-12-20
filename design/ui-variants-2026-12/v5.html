@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070707">
+  <title>方案 E · 夜间表盘 — Inra UI 概念</title>
+  <link rel="stylesheet" href="assets/base.css">
+  <style>
+    body.variant-e {
+      --page-bg: #181715;
+      --review-fg: #f0e9db;
+      --review-muted: #938878;
+      --review-line: rgba(245, 232, 208, .12);
+      --switch-track: rgba(255, 255, 255, .035);
+      --switch-active-bg: #e9d5b2;
+      --switch-active-fg: #1a150e;
+      --nav-active-bg: rgba(255, 255, 255, .06);
+      --notes-bullet: #d7ba8c;
+      --app-bg: #070707;
+      --text: #f5efe3;
+      --secondary: #aca08d;
+      --tertiary: #6d6252;
+      --line: rgba(244, 234, 214, .10);
+      --accent: #e5c99b;
+      --accent-deep: #b08d5f;
+      --surface: #10100e;
+      --focus: #e5c99b;
+      --device-shadow: 0 44px 100px rgba(0, 0, 0, .62), 0 0 0 1px rgba(255, 255, 255, .085);
+    }
+    body.variant-e .phone {
+      border-radius: 48px;
+      background: #070707;
+      box-shadow: var(--device-shadow);
+    }
+    body.variant-e .phone .app {
+      min-height: 844px;
+      background:
+        radial-gradient(75% 27% at 50% -3%, rgba(215, 185, 139, .13), transparent 74%),
+        #070707;
+    }
+    body.variant-e .status { color: #e9e1d2; }
+
+    .vE-top { display: flex; justify-content: space-between; align-items: baseline; padding: 34px 24px 0; }
+    .vE-top h1 { margin: 0; color: #f5efe3; font-size: 33px; line-height: 1.1; letter-spacing: -.03em; font-weight: 600; }
+    .vE-date { color: #887c6b; font-size: 10.5px; text-align: right; line-height: 1.55; }
+
+    .vE-gauge-wrap { display: flex; flex-direction: column; align-items: center; padding-top: 19px; }
+    .vE-gauge { position: relative; width: 238px; height: 238px; }
+    .vE-gauge svg { width: 100%; height: 100%; overflow: visible; }
+    .vE-gauge-track { fill: none; stroke: rgba(244, 234, 214, .075); stroke-width: 6; }
+    .vE-gauge-progress { fill: none; stroke: url(#vE-gauge-gradient); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 602.9; stroke-dashoffset: 60.3; transform: rotate(-90deg); transform-origin: 50% 50%; }
+    .vE-gauge-tick { stroke: rgba(229, 201, 155, .38); stroke-width: 1; }
+    .vE-gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 2px; }
+    .vE-gauge-label { color: #ad9e88; font-size: 11px; font-weight: 540; letter-spacing: .03em; }
+    .vE-gauge-score { display: flex; align-items: baseline; gap: 2px; margin-top: 5px; }
+    .vE-gauge-score strong { color: #f8f1e4; font-size: 76px; line-height: .85; font-weight: 560; letter-spacing: -.065em; }
+    .vE-gauge-score span { color: #897a65; font-size: 11px; font-weight: 500; }
+    .vE-gauge-state { margin-top: 8px; color: var(--accent); font-size: 14px; font-weight: 590; letter-spacing: -.01em; }
+    .vE-gauge-sub { display: flex; align-items: center; gap: 7px; margin-top: 17px; color: #8f8371; font-size: 10.5px; }
+    .vE-gauge-sub::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+    .vE-guidance { margin: 13px 25px 0; color: #a89d8c; font-size: 12px; line-height: 1.6; text-align: center; }
+
+    .vE-metrics { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; margin: 22px 24px 0; padding-top: 4px; border-top: 1px solid var(--line); }
+    .vE-metric { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 13px 0; border-bottom: 1px solid var(--line); text-align: left; color: #cfc3ae; }
+    .vE-metric .name { display: inline-flex; align-items: center; gap: 6px; color: #9a8e7c; font-size: 10.5px; font-weight: 520; }
+    .vE-metric .name .icon { width: 14px; height: 14px; stroke-width: 1.55; color: #a58c6c; }
+    .vE-metric .val { color: #f0e7d8; font-size: 19px; font-weight: 570; letter-spacing: -.03em; white-space: nowrap; }
+    .vE-metric .val small { margin-left: 2px; color: #8e8170; font-size: 9px; font-weight: 430; letter-spacing: 0; }
+    .vE-metric[data-nav] { cursor: pointer; }
+    .vE-metric[data-nav]:hover .name { color: #e5c99b; }
+
+    .vE-energy { margin: 13px 24px 0; padding: 13px 0 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .vE-energy-head { display: flex; align-items: baseline; justify-content: space-between; }
+    .vE-energy .name { display: inline-flex; align-items: center; gap: 6px; color: #a89c88; font-size: 11px; font-weight: 540; }
+    .vE-energy .name .icon { width: 15px; height: 15px; color: #a58c6c; stroke-width: 1.55; }
+    .vE-energy .reading { color: #f0e7d8; font-size: 24px; font-weight: 570; letter-spacing: -.04em; }
+    .vE-energy .reading small { color: #8e8170; font-size: 10px; font-weight: 440; }
+    .vE-energy-meter { position: relative; height: 5px; margin-top: 11px; border-radius: 5px; background: rgba(243, 231, 210, .09); }
+    .vE-energy-meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 88%; border-radius: inherit; background: linear-gradient(90deg, #8d7250, #e5c99b); }
+    .vE-energy-sub { display: flex; justify-content: space-between; margin-top: 8px; color: #7e715e; font-size: 9.5px; }
+
+    .vE-fatigue { display: flex; justify-content: space-between; align-items: center; margin: 0 24px; padding: 12px 0 13px; border-bottom: 1px solid var(--line); }
+    .vE-fatigue .name { display: inline-flex; align-items: center; gap: 6px; color: #a89c88; font-size: 11px; font-weight: 540; }
+    .vE-fatigue .name .icon { width: 14px; height: 14px; color: #a58c6c; stroke-width: 1.55; }
+    .vE-fatigue .reading { color: #f0e7d8; font-size: 20px; font-weight: 570; letter-spacing: -.03em; }
+    .vE-fatigue .reading small { color: #8e8170; font-size: 9.5px; font-weight: 440; }
+    .vE-fatigue-track { flex: 1; height: 3px; margin: 0 15px; background: rgba(243, 231, 210, .10); border-radius: 3px; overflow: hidden; }
+    .vE-fatigue-track i { display: block; width: 27%; height: 100%; background: #b89569; border-radius: inherit; }
+
+    .vE-tabbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; min-height: 68px; margin-top: 15px; padding: 9px 21px 15px; border-top: 1px solid var(--line); }
+    .vE-tab { display: flex; flex-direction: column; align-items: center; gap: 5px; color: #655d52; font-size: 9.5px; font-weight: 520; }
+    .vE-tab .icon { width: 19px; height: 19px; stroke-width: 1.55; }
+    .vE-tab.active { color: var(--accent); }
+    .vE-tab.active .icon { stroke-width: 1.9; }
+
+    /* ── HRV detail ───────────────────────────── */
+    .vE-detail-nav { display: flex; align-items: center; justify-content: space-between; padding: 21px 22px 0; }
+    .vE-back { display: grid; place-items: center; width: 42px; height: 42px; color: #f1e7d7; border: 1px solid rgba(244, 232, 211, .13); border-radius: 50%; background: rgba(255, 255, 255, .025); }
+    .vE-back .icon { width: 18px; height: 18px; stroke-width: 1.7; }
+    .vE-detail-nav .title { color: #efe5d4; font-size: 15px; font-weight: 560; }
+    .vE-detail-nav .spacer { width: 42px; }
+    .vE-detail-head { padding: 20px 24px 0; }
+    .vE-detail-head .eyebrow { display: flex; justify-content: space-between; color: #8e816e; font-size: 10.5px; }
+    .vE-detail-head .eyebrow span:last-child { color: var(--accent); }
+    .vE-detail-score { display: flex; align-items: baseline; gap: 5px; margin-top: 15px; }
+    .vE-detail-score strong { color: #f8f1e5; font-size: 82px; line-height: .8; font-weight: 555; letter-spacing: -.065em; }
+    .vE-detail-score span { color: #8a7c67; font-size: 12px; }
+    .vE-detail-score em { margin-left: auto; color: #8c7f6c; font-size: 10px; font-style: normal; }
+    .vE-facts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 19px; margin: 23px 24px 0; border-top: 1px solid var(--line); }
+    .vE-fact { padding: 11px 0 10px; border-bottom: 1px solid var(--line); }
+    .vE-fact small { display: block; margin-bottom: 3px; color: #776b5b; font-size: 9.5px; }
+    .vE-fact strong { color: #dbd0bd; font-size: 13px; font-weight: 540; }
+    .vE-fact strong span { color: #897d6d; font-size: 9.5px; font-weight: 430; }
+    .vE-range { display: flex; gap: 22px; margin: 22px 24px 0; }
+    .vE-range button { padding: 0 0 7px; color: #716659; font-size: 11px; font-weight: 550; border-bottom: 1.5px solid transparent; }
+    .vE-range button[aria-selected="true"] { color: #eddfc7; border-color: var(--accent); }
+    .vE-chart-wrap { margin: 8px 17px 0; }
+    .vE-chart { width: 100%; height: auto; overflow: visible; }
+    .vE-chart .axis { fill: #675c4e; font-size: 16px; font-weight: 500; }
+    .vE-chart [data-chart-area] { fill: url(#vE-fill); }
+    .vE-chart [data-chart-line] { fill: none; stroke: var(--accent); stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .vE-chart [data-chart-baseline] { stroke: #806e57; stroke-width: 1; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
+    .vE-chart [data-chart-last] { fill: var(--accent); stroke: #0b0805; stroke-width: 2.3; vector-effect: non-scaling-stroke; }
+    .vE-chart [data-chart-last-text] { fill: var(--accent); font-size: 18px; font-weight: 600; }
+    .vE-chart-note { margin: 3px 24px 0; color: #6f6353; font-size: 9.5px; line-height: 1.55; }
+    .vE-detail-note { margin: 17px 24px 0; color: #9a8d7b; font-size: 11px; line-height: 1.6; }
+    .vE-detail-note b { color: #e1d2b9; font-weight: 560; }
+    .vE-detail-source { margin: 7px 24px 0; color: #625749; font-size: 9.5px; }
+  </style>
+</head>
+<body class="variant-e" data-view="summary">
+  <header class="review-bar">
+    <a class="review-brand" href="index.html"><span class="brand-mark">I</span><span class="brand-txt">Inra <em>UI 概念</em></span></a>
+    <div class="view-switch" role="group" aria-label="预览内容">
+      <button type="button" data-view-btn="summary" aria-pressed="true">摘要</button>
+      <button type="button" data-view-btn="detail" aria-pressed="false">HRV 详情</button>
+    </div>
+    <nav class="variant-nav" aria-label="切换方案">
+      <a href="v1.html">A</a><a href="v2.html">B</a>
+      <a href="v3.html">C</a><a href="v4.html">D</a><a href="v5.html" class="is-current" aria-current="page">E</a>
+      <a href="index.html" class="all-link">全部</a>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <aside class="notes">
+      <p class="notes-kicker">方案 E · DARK</p>
+      <h1>夜间表盘</h1>
+      <p class="notes-en">NIGHT GAUGE</p>
+      <p>把“恢复”做成一块会读懂自己的表盘：一圈暖金色进度，其余全部退成细字和刻度。更接近夜间仪表，也更有收藏感。</p>
+      <ul>
+        <li>一个环形 gauge 是唯一强记忆点，其他指标用低对比刻度排列。</li>
+        <li>黑、暖象牙金；几乎没有卡片，只有细线和数字。</li>
+        <li>详情页仍然保持“数据先行”，不靠装饰。</li>
+      </ul>
+      <p class="notes-hint">点「HRV」数据，或上方「HRV 详情」查看详情页。</p>
+    </aside>
+
+    <div class="device">
+      <div class="phone">
+        <div class="app">
+          <div class="status"><span>09:52</span><span class="status-right"><span class="status-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="status-battery" aria-hidden="true"></span></span></div>
+
+          <section class="view view-summary" aria-label="摘要">
+            <div class="vE-top">
+              <h1>摘要</h1>
+              <div class="vE-date">12月20日 星期日<br>更新于 09:52</div>
+            </div>
+
+            <section class="vE-gauge-wrap" aria-label="恢复程度 90 分，较充足">
+              <div class="vE-gauge">
+                <svg viewBox="0 0 240 240" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="vE-gauge-gradient" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#f0d5a7"/><stop offset="1" stop-color="#b49163"/>
+                    </linearGradient>
+                  </defs>
+                  <circle class="vE-gauge-track" cx="120" cy="120" r="96"></circle>
+                  <circle class="vE-gauge-progress" cx="120" cy="120" r="96"></circle>
+                  <path class="vE-gauge-tick" d="M120 8v5M120 227v5M8 120h5M227 120h5"></path>
+                </svg>
+                <div class="vE-gauge-center">
+                  <span class="vE-gauge-label">恢复程度</span>
+                  <div class="vE-gauge-score"><strong>90</strong><span>/ 100</span></div>
+                  <span class="vE-gauge-state">较充足</span>
+                </div>
+              </div>
+              <span class="vE-gauge-sub">较可信 · 今天的估算</span>
+              <p class="vE-guidance">恢复看起来较充足，可以按原计划推进。</p>
+            </section>
+
+            <div class="vE-metrics">
+              <button type="button" class="vE-metric" data-nav="detail" aria-label="HRV，62.6 毫秒，+22%，查看 HRV 详情">
+                <span class="name"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-wave"></use></svg>HRV</span>
+                <span class="val">62.6<small>ms</small></span>
+              </button>
+              <div class="vE-metric">
+                <span class="name"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-heart"></use></svg>静息心率</span>
+                <span class="val">53<small>次/分</small></span>
+              </div>
+              <div class="vE-metric">
+                <span class="name"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>昨夜睡眠</span>
+                <span class="val">7.4<small>小时</small></span>
+              </div>
+              <div class="vE-metric">
+                <span class="name"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bars"></use></svg>训练负荷</span>
+                <span class="val">239<small>TSS</small></span>
+              </div>
+            </div>
+
+            <div class="vE-energy">
+              <div class="vE-energy-head">
+                <span class="name"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-battery"></use></svg>身体电量</span>
+                <span class="reading">88<small> / 100</small></span>
+              </div>
+              <div class="vE-energy-meter" aria-hidden="true"><i></i></div>
+              <div class="vE-energy-sub"><span>晨间 91 → 当前 88</span><span>清醒 1.6h · 步数 92 · 训练 0 TSS</span></div>
+            </div>
+            <div class="vE-fatigue">
+              <span class="name"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bolt"></use></svg>疲劳</span>
+              <div class="vE-fatigue-track" aria-hidden="true"><i></i></div>
+              <span class="reading">27<small> / 100</small></span>
+            </div>
+
+            <nav class="vE-tabbar" aria-label="主导航">
+              <span class="vE-tab active"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg><span>摘要</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-wave"></use></svg><span>身体</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bolt"></use></svg><span>运动</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bars"></use></svg><span>体能</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg><span>我的</span></span>
+            </nav>
+          </section>
+
+          <section class="view view-detail" aria-label="HRV 详情">
+            <div class="vE-detail-nav">
+              <button type="button" class="vE-back" data-nav="summary" aria-label="返回摘要"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-back"></use></svg></button>
+              <span class="title">HRV</span><span class="spacer"></span>
+            </div>
+            <div class="vE-detail-head">
+              <div class="eyebrow"><span>来自 Apple 健康 · 近 7 天中位数</span><span>高于基线</span></div>
+              <div class="vE-detail-score"><strong>62.6</strong><span>ms</span><em>更新于 09:52</em></div>
+            </div>
+            <div class="vE-facts">
+              <div class="vE-fact"><small>60 天基线</small><strong>51.3 <span>ms</span></strong></div>
+              <div class="vE-fact"><small>近期 vs 基线</small><strong>+22<span>%</span></strong></div>
+              <div class="vE-fact"><small>有效日</small><strong>7 天 <span>· 基线 60 天</span></strong></div>
+              <div class="vE-fact"><small>最近一次读数</small><strong>82.6 <span>ms · 08:37</span></strong></div>
+            </div>
+            <div class="vE-range" role="tablist" aria-label="时间范围">
+              <button type="button" role="tab" aria-selected="false">7 天</button>
+              <button type="button" role="tab" aria-selected="true">30 天</button>
+              <button type="button" role="tab" aria-selected="false">90 天</button>
+            </div>
+            <figure class="vE-chart-wrap" aria-label="HRV 30 天趋势示意图">
+              <svg class="vE-chart" data-hrv-chart viewBox="0 0 600 240" role="img" aria-label="HRV 每日中位数在 39.8 到 70.6 毫秒之间波动，最后为 62.6 毫秒；虚线为基线 51.3 毫秒。">
+                <defs><linearGradient id="vE-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e5c99b" stop-opacity=".13"/><stop offset="1" stop-color="#e5c99b" stop-opacity="0"/></linearGradient></defs>
+                <path data-chart-area></path>
+                <line data-chart-baseline></line>
+                <path data-chart-line></path>
+                <circle data-chart-last r="5"></circle>
+                <text data-chart-last-text text-anchor="end">62.6</text>
+                <text class="axis" x="20" y="235">11/21</text>
+                <text class="axis" x="575" y="235" text-anchor="end">12/20</text>
+              </svg>
+              <p class="vE-chart-note">每日中位数 · 虚线：60 天基线 51.3 ms · 缺测不连线</p>
+            </figure>
+            <p class="vE-detail-note"><b>当前高于 60 天基线。</b> HRV 不是越高越好，它需要与你自己的基线比较。</p>
+            <p class="vE-detail-source">Apple 健康 · 示例预览</p>
+            <nav class="vE-tabbar" aria-label="主导航">
+              <span class="vE-tab active"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg><span>摘要</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-wave"></use></svg><span>身体</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bolt"></use></svg><span>运动</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bars"></use></svg><span>体能</span></span>
+              <span class="vE-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg><span>我的</span></span>
+            </nav>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="assets/app.js"></script>
+</body>
+</html>

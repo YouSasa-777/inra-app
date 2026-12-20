@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090a0b">
+  <title>方案 A · 静默仪表 — Inra UI 概念</title>
+  <link rel="stylesheet" href="assets/base.css">
+  <style>
+    body.variant-a {
+      --page-bg: #171817;
+      --review-fg: #ece8dd;
+      --review-muted: #96958d;
+      --review-line: rgba(240, 235, 223, .13);
+      --switch-track: rgba(255, 255, 255, .035);
+      --switch-active-bg: #ece8dd;
+      --switch-active-fg: #111312;
+      --nav-active-bg: rgba(255, 255, 255, .07);
+      --notes-bullet: #b8d7c5;
+      --app-bg: #090a0b;
+      --text: #f2f0e8;
+      --secondary: #969994;
+      --tertiary: #646966;
+      --line: rgba(239, 235, 223, .10);
+      --accent: #acd8c2;
+      --accent-ink: #0d1511;
+      --focus: #acd8c2;
+      --device-shadow: 0 42px 100px rgba(0, 0, 0, .56), 0 0 0 1px rgba(255, 255, 255, .09);
+    }
+    body.variant-a .phone {
+      border-radius: 46px;
+      background: #090a0b;
+      box-shadow: var(--device-shadow);
+    }
+    body.variant-a .phone .app {
+      min-height: 844px;
+      background:
+        radial-gradient(100% 21% at 48% 0%, rgba(166, 208, 190, .085), transparent 76%),
+        #090a0b;
+    }
+    body.variant-a .status { color: #e7e8df; }
+
+    .vA-top { padding: 34px 25px 0; }
+    .vA-topline {
+      display: flex; justify-content: space-between; align-items: baseline;
+      color: var(--tertiary); font-size: 11.5px; letter-spacing: .015em;
+    }
+    .vA-topline span:last-child { color: #7d837d; }
+    .vA-title {
+      margin: 13px 0 0; font-size: 37px; line-height: 1.08;
+      letter-spacing: -.035em; font-weight: 615; color: var(--text);
+    }
+
+    .vA-hero { padding: 28px 25px 26px; border-bottom: 1px solid var(--line); }
+    .vA-eyeline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .vA-eyeline .name { font-size: 13px; font-weight: 600; letter-spacing: .01em; color: #d4d5cd; }
+    .vA-confidence {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--secondary); font-size: 11.5px;
+    }
+    .vA-confidence::before {
+      content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+    }
+    .vA-scoreline {
+      display: flex; align-items: baseline; gap: 6px; margin-top: 16px;
+    }
+    .vA-score {
+      font-size: 92px; line-height: .80; font-weight: 520; letter-spacing: -.065em;
+      color: var(--text); font-variant-numeric: tabular-nums;
+    }
+    .vA-den { color: #717670; font-size: 14px; font-weight: 500; letter-spacing: -.01em; }
+    .vA-state {
+      margin-left: auto; padding-bottom: 5px; color: var(--accent);
+      font-size: 16px; font-weight: 570; letter-spacing: -.01em;
+    }
+    .vA-guidance {
+      margin: 21px 0 0; max-width: 318px; color: var(--secondary);
+      font-size: 13px; line-height: 1.7; letter-spacing: .005em;
+    }
+
+    .vA-ledger { padding: 0 25px; }
+    .vA-ledger-label {
+      margin: 22px 0 2px; color: var(--tertiary);
+      font-size: 11px; font-weight: 600; letter-spacing: .10em;
+    }
+    .vA-row {
+      display: grid; grid-template-columns: 25px minmax(0, 1fr) auto auto 11px;
+      align-items: center; column-gap: 9px; width: 100%;
+      padding: 15px 0; text-align: left; border-bottom: 1px solid var(--line);
+    }
+    .vA-row:last-child { border-bottom: 0; }
+    .vA-row .icon { width: 17px; height: 17px; color: var(--secondary); stroke-width: 1.55; }
+    .vA-row .name { color: #ddded7; font-size: 14px; font-weight: 550; letter-spacing: .002em; white-space: nowrap; }
+    .vA-row .name small { display: block; margin-top: 3px; color: var(--tertiary); font-size: 10.5px; font-weight: 420; letter-spacing: .01em; }
+    .vA-val {
+      color: var(--text); font-size: 22px; line-height: 1.1; font-weight: 580;
+      letter-spacing: -.035em; white-space: nowrap;
+    }
+    .vA-val small { margin-left: 3px; color: var(--secondary); font-size: 10.5px; font-weight: 470; letter-spacing: 0; }
+    .vA-delta { min-width: 48px; text-align: right; color: var(--secondary); font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+    .vA-delta.up { color: var(--accent); }
+    .vA-row .chev { width: 11px; height: 11px; color: #565b58; stroke-width: 1.7; }
+    .vA-row[data-nav] { cursor: pointer; transition: background .15s ease; }
+    .vA-row[data-nav]:hover { background: rgba(255, 255, 255, .025); }
+
+    .vA-tabbar {
+      display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+      min-height: 72px; margin-top: 24px; padding: 8px 20px 16px;
+      border-top: 1px solid var(--line);
+    }
+    .vA-tab {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      color: #646a65; font-size: 10.5px; font-weight: 500; letter-spacing: .02em;
+    }
+    .vA-tab .icon { width: 19px; height: 19px; stroke-width: 1.6; }
+    .vA-tab.active { color: var(--accent); }
+    .vA-tab.active .icon { stroke-width: 1.9; }
+
+    /* ── HRV detail ───────────────────────────── */
+    .vA-detail-top { display: flex; align-items: center; justify-content: space-between; padding: 20px 25px 0; }
+    .vA-back {
+      display: grid; place-items: center; width: 44px; height: 44px; margin-left: -4px;
+      color: var(--text); border-radius: 50%; background: rgba(255, 255, 255, .035);
+    }
+    .vA-back .icon { width: 19px; height: 19px; stroke-width: 1.7; }
+    .vA-detail-top .title { font-size: 15px; font-weight: 600; color: var(--text); }
+    .vA-detail-top .spacer { width: 44px; }
+    .vA-detail-head { padding: 22px 25px 0; }
+    .vA-detail-kicker { display: flex; align-items: center; justify-content: space-between; }
+    .vA-detail-kicker .name { color: var(--secondary); font-size: 12px; }
+    .vA-badge { color: var(--accent); font-size: 11.5px; font-weight: 600; }
+    .vA-detail-score { display: flex; align-items: baseline; gap: 5px; margin-top: 13px; }
+    .vA-detail-score strong { font-size: 78px; line-height: .86; font-weight: 520; letter-spacing: -.06em; }
+    .vA-detail-score span { color: var(--secondary); font-size: 13px; }
+    .vA-detail-score em { margin-left: auto; color: var(--secondary); font-size: 11px; font-style: normal; }
+    .vA-facts {
+      display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px;
+      margin: 20px 25px 0; padding: 3px 0 4px; border-top: 1px solid var(--line);
+    }
+    .vA-fact { padding: 12px 0 11px; border-bottom: 1px solid var(--line); }
+    .vA-fact small { display: block; margin-bottom: 4px; color: var(--tertiary); font-size: 10.5px; }
+    .vA-fact strong { color: var(--text); font-size: 14px; font-weight: 560; }
+    .vA-fact strong span { color: var(--secondary); font-size: 10.5px; font-weight: 450; }
+    .vA-range { display: flex; gap: 21px; margin: 21px 25px 0; }
+    .vA-range button { padding: 0 0 7px; color: var(--tertiary); font-size: 12px; font-weight: 550; border-bottom: 1.5px solid transparent; }
+    .vA-range button[aria-selected="true"] { color: var(--text); border-color: var(--accent); }
+    .vA-chart-wrap { margin: 14px 18px 0; padding: 0 0 4px; }
+    .vA-chart { width: 100%; height: auto; overflow: visible; }
+    .vA-chart .axis { fill: var(--tertiary); font-size: 17px; font-weight: 500; }
+    .vA-chart [data-chart-area] { fill: url(#vA-fill); }
+    .vA-chart [data-chart-line] { fill: none; stroke: var(--accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .vA-chart [data-chart-baseline] { stroke: #737c73; stroke-width: 1; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
+    .vA-chart [data-chart-last] { fill: var(--accent); stroke: #0a0c0b; stroke-width: 2; vector-effect: non-scaling-stroke; }
+    .vA-chart [data-chart-last-text] { fill: var(--accent); font-size: 18px; font-weight: 600; }
+    .vA-chart-note { margin: 3px 25px 0; color: var(--tertiary); font-size: 10.5px; line-height: 1.6; }
+    .vA-detail-note { margin: 18px 25px 0; color: var(--secondary); font-size: 12px; line-height: 1.65; }
+    .vA-detail-source { margin: 10px 25px 0; color: var(--tertiary); font-size: 10.5px; }
+  </style>
+</head>
+<body class="variant-a" data-view="summary">
+  <header class="review-bar">
+    <a class="review-brand" href="index.html"><span class="brand-mark">I</span><span class="brand-txt">Inra <em>UI 概念</em></span></a>
+    <div class="view-switch" role="group" aria-label="预览内容">
+      <button type="button" data-view-btn="summary" aria-pressed="true">摘要</button>
+      <button type="button" data-view-btn="detail" aria-pressed="false">HRV 详情</button>
+    </div>
+    <nav class="variant-nav" aria-label="切换方案">
+      <a href="v1.html" class="is-current" aria-current="page">A</a>
+      <a href="v2.html">B</a><a href="v3.html">C</a><a href="v4.html">D</a><a href="v5.html">E</a>
+      <a href="index.html" class="all-link">全部</a>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <aside class="notes">
+      <p class="notes-kicker">方案 A · DARK</p>
+      <h1>静默仪表</h1>
+      <p class="notes-en">QUIET INSTRUMENT</p>
+      <p>像一块精密但没在炫耀的仪器。去掉环境光、卡片边框和大面积装饰，只留下数据、留白与细线。</p>
+      <ul>
+        <li>一个 90 大数字做绝对主角，其余指标收进清晰的榜单。</li>
+        <li>灰白墨色 + 单一薄荷信号色，涨跌只轻轻标。</li>
+        <li>无卡片墙：用行高、细线和间距建立秩序。</li>
+      </ul>
+      <p class="notes-hint">点「HRV」那一行，或上方「HRV 详情」查看详情页。</p>
+    </aside>
+
+    <div class="device">
+      <div class="phone">
+        <div class="app">
+          <div class="status"><span>09:52</span><span class="status-right"><span class="status-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="status-battery" aria-hidden="true"></span></span></div>
+
+          <!-- SUMMARY -->
+          <section class="view view-summary" aria-label="摘要">
+            <div class="vA-top">
+              <div class="vA-topline"><span>12月20日 · 星期日</span><span>更新于 09:52</span></div>
+              <h1 class="vA-title">摘要</h1>
+            </div>
+
+            <section class="vA-hero" aria-label="恢复程度">
+              <div class="vA-eyeline"><span class="name">恢复程度</span><span class="vA-confidence">较可信</span></div>
+              <div class="vA-scoreline">
+                <span class="vA-score">90</span><span class="vA-den">/ 100</span><span class="vA-state">较充足</span>
+              </div>
+              <p class="vA-guidance">恢复看起来较充足，可以按原计划推进。</p>
+            </section>
+
+            <div class="vA-ledger">
+              <p class="vA-ledger-label">今天</p>
+              <button type="button" class="vA-row" data-nav="detail" aria-label="HRV，62.6 毫秒，高于基线，查看 HRV 详情">
+                <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-wave"></use></svg>
+                <span class="name">HRV <small>近 7 天中位数</small></span>
+                <span class="vA-val">62.6<small>ms</small></span>
+                <span class="vA-delta up">+22%</span>
+                <svg class="icon chev" aria-hidden="true"><use href="assets/icons.svg#i-chev"></use></svg>
+              </button>
+              <button type="button" class="vA-row">
+                <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-heart"></use></svg>
+                <span class="name">静息心率 <small>低于基线</small></span>
+                <span class="vA-val">53<small>次/分</small></span>
+                <span class="vA-delta">−5.5</span>
+                <svg class="icon chev" aria-hidden="true"><use href="assets/icons.svg#i-chev"></use></svg>
+              </button>
+              <button type="button" class="vA-row">
+                <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>
+                <span class="name">昨夜睡眠 <small>7 小时 21 分</small></span>
+                <span class="vA-val">7.4<small>小时</small></span>
+                <span class="vA-delta"></span>
+                <svg class="icon chev" aria-hidden="true"><use href="assets/icons.svg#i-chev"></use></svg>
+              </button>
+              <button type="button" class="vA-row">
+                <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-battery"></use></svg>
+                <span class="name">身体电量 <small>晨间 91 · 清醒 1.6 小时</small></span>
+                <span class="vA-val">88<small>/ 100</small></span>
+                <span class="vA-delta"></span>
+                <svg class="icon chev" aria-hidden="true"><use href="assets/icons.svg#i-chev"></use></svg>
+              </button>
+              <button type="button" class="vA-row">
+                <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bars"></use></svg>
+                <span class="name">训练负荷 <small>近 7 天已同步骑行</small></span>
+                <span class="vA-val">239<small>TSS</small></span>
+                <span class="vA-delta"></span>
+                <svg class="icon chev" aria-hidden="true"><use href="assets/icons.svg#i-chev"></use></svg>
+              </button>
+              <button type="button" class="vA-row">
+                <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bolt"></use></svg>
+                <span class="name">疲劳 <small>实验性估算</small></span>
+                <span class="vA-val">27<small>/ 100</small></span>
+                <span class="vA-delta"></span>
+                <svg class="icon chev" aria-hidden="true"><use href="assets/icons.svg#i-chev"></use></svg>
+              </button>
+            </div>
+
+            <nav class="vA-tabbar" aria-label="主导航">
+              <span class="vA-tab active"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg><span>摘要</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-wave"></use></svg><span>身体</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bolt"></use></svg><span>运动</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bars"></use></svg><span>体能</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg><span>我的</span></span>
+            </nav>
+          </section>
+
+          <!-- HRV DETAIL -->
+          <section class="view view-detail" aria-label="HRV 详情">
+            <div class="vA-detail-top">
+              <button type="button" class="vA-back" data-nav="summary" aria-label="返回摘要"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-back"></use></svg></button>
+              <span class="title">HRV</span><span class="spacer"></span>
+            </div>
+            <div class="vA-detail-head">
+              <div class="vA-detail-kicker"><span class="name">来自 Apple 健康</span><span class="vA-badge">高于基线</span></div>
+              <div class="vA-detail-score"><strong>62.6</strong><span>ms</span><em>近 7 天中位数</em></div>
+            </div>
+            <div class="vA-facts">
+              <div class="vA-fact"><small>60 天基线</small><strong>51.3 <span>ms</span></strong></div>
+              <div class="vA-fact"><small>近期 vs 基线</small><strong>+22<span>%</span></strong></div>
+              <div class="vA-fact"><small>有效日</small><strong>近 7 天 7 <span>天</span></strong></div>
+              <div class="vA-fact"><small>最近一次读数</small><strong>82.6 <span>ms · 08:37</span></strong></div>
+            </div>
+            <div class="vA-range" role="tablist" aria-label="时间范围">
+              <button type="button" role="tab" aria-selected="false">7 天</button>
+              <button type="button" role="tab" aria-selected="true">30 天</button>
+              <button type="button" role="tab" aria-selected="false">90 天</button>
+            </div>
+            <figure class="vA-chart-wrap" aria-label="近 30 天 HRV 趋势，示意图">
+              <svg class="vA-chart" data-hrv-chart viewBox="0 0 600 240" role="img" aria-label="HRV 每日中位数在 39.8 到 70.6 毫秒之间波动，最后为 62.6 毫秒；虚线为 60 天基线 51.3 毫秒。">
+                <defs>
+                  <linearGradient id="vA-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#acd8c2" stop-opacity=".13"/><stop offset="1" stop-color="#acd8c2" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path data-chart-area></path>
+                <line data-chart-baseline></line>
+                <path data-chart-line></path>
+                <circle data-chart-last r="5"></circle>
+                <text data-chart-last-text text-anchor="end">62.6</text>
+                <text class="axis" x="20" y="235">11/21</text>
+                <text class="axis" x="574" y="235" text-anchor="end">12/20</text>
+              </svg>
+              <figcaption class="vA-chart-note">每日中位数 · 虚线为 60 天基线 51.3 ms · 缺测不连线</figcaption>
+            </figure>
+            <p class="vA-detail-note">HRV 不是越高越好，它需要和你自己的基线比较。</p>
+            <p class="vA-detail-source">Apple 健康 · 近 7 天中位数 · 更新于 09:52</p>
+            <nav class="vA-tabbar" aria-label="主导航">
+              <span class="vA-tab active"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg><span>摘要</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-wave"></use></svg><span>身体</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bolt"></use></svg><span>运动</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-bars"></use></svg><span>体能</span></span>
+              <span class="vA-tab"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-user"></use></svg><span>我的</span></span>
+            </nav>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="assets/app.js"></script>
+</body>
+</html>
