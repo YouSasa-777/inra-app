@@ -1,319 +1,820 @@
 import Foundation
 import SwiftUI
 
+// Summary tiles are intentionally laid out by their grid size, not by
+// measuring the rendered rectangle. This keeps the four-column widget system
+// predictable: every accepted size has a designed information contract.
+//
+//   1×1  label + value (no unit, no status, no chart)
+//   1×2  vertical instrument: name, value + unit, bottom-open arc gauge
+//   2×1  horizontal instrument: name, value + unit, arc gauge on the right
+//   2×2  standard card: status, value, context, small trend
+//   2×4  trend card: value, context, curve, evidence
+//   4×1  wide strip: title + context + value + gauge
+//   4×2  wide story: value/context on the left, trend or evidence on the right
+//   4×4  only recentRide: a larger version of the same story
+
 struct SummaryModuleBody: View {
     @EnvironmentObject private var model: InraAppModel
     let kind: SummaryModuleKind
     let style: SummaryTileStyle
+    let size: GridSize
 
     var body: some View {
-        switch kind {
-        case .recovery:
-            RecoveryModuleContent(style: style)
-        case .bodyBattery:
-            BodyBatteryModuleContent(style: style)
-        case .fatigue:
-            FatigueModuleContent(style: style)
-        case .checkIn:
-            CheckInModuleContent(style: style)
-        case .recentRide:
-            RecentRideModuleContent(style: style)
-        case .appleWorkout:
-            AppleWorkoutModuleContent(style: style)
-        case .hrv, .restingHR, .sleep, .steps, .trainingLoad:
-            MetricModuleContent(
-                presentation: metricPresentation(),
-                style: style
-            )
-        }
+        SummarySizedModuleContent(snapshot: makeSnapshot(), size: size)
     }
 
-    private func metricPresentation() -> MetricPresentation {
+    private func makeSnapshot() -> SummaryModuleSnapshot {
         let assessment = model.recovery
+        let trend = model.trendData
+
         switch kind {
+        case .recovery:
+            let score = assessment.recoveryScore
+            let facts = assessment.factors.prefix(4).map { factor in
+                SummaryFact(
+                    title: factor.name,
+                    value: factor.score.map { "\(Int(($0 * 100).rounded()))" } ?? "—"
+                )
+            }
+            let badge: String? = score.map { _ in
+                "\(assessment.recoveryLabel) · \(assessment.confidence.label)"
+            }
+            return SummaryModuleSnapshot(
+                title: "恢复程度",
+                shortTitle: "恢复",
+                icon: kind.icon,
+                tint: Color.inraAccent,
+                value: score.map(String.init) ?? "—",
+                unit: score == nil ? "" : "/100",
+                badge: badge,
+                context: assessment.guidance,
+                gauge: score.map { Double($0) / 100.0 },
+                facts: Array(facts)
+            )
+
         case .hrv:
-            let status = assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
+            let points = Array(trend.hrv.suffix(30))
+            let baseline = assessment.hrvBaselineMedian
+            let status: String? = assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
             let caption: String
             if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
                 caption = "\(String(format: "%+.0f", (ratio - 1) * 100))% · 对比此前 60 天基线"
-            } else if let baseline = assessment.hrvBaselineMedian {
+            } else if let baseline {
                 caption = "60 天基线 \(String(format: "%.1f", baseline)) ms · 还需 \(max(0, 14 - assessment.hrvBaselineDays)) 个有效日"
             } else {
                 caption = "等待更多 HRV 样本"
             }
-            return MetricPresentation(
-                title: kind.title,
+            let facts = [
+                SummaryFact(title: "60 天基线", value: baseline.map { String(format: "%.1f ms", $0) } ?? "—"),
+                SummaryFact(title: "近期 vs 基线", value: assessment.hrvRatio.map { String(format: "%+.0f%%", ($0 - 1) * 100) } ?? "—"),
+                SummaryFact(title: "有效日", value: "\(assessment.hrvRecentDays) 天"),
+                SummaryFact(title: "基线有效日", value: "\(assessment.hrvBaselineDays) 天")
+            ]
+            return SummaryModuleSnapshot(
+                title: "HRV",
+                shortTitle: "HRV",
                 icon: kind.icon,
+                tint: Color.inraAccent,
                 value: assessment.hrvRecentMedian.map { String(format: "%.1f", $0) } ?? "—",
                 unit: "ms",
-                caption: caption,
-                status: status,
-                tint: Color.inraAccent,
-                points: Array(model.trendData.hrv.suffix(30)),
-                baseline: assessment.hrvBaselineMedian
+                badge: status,
+                context: caption,
+                gauge: assessment.hrvRecentMedian.map { min(max($0 / 100.0, 0), 1) },
+                points: points,
+                baseline: baseline,
+                facts: facts,
+                chartTitle: "HRV 趋势",
+                chartMeta: "近 30 天",
+                chartStart: summaryShortDate(points.first?.date),
+                chartEnd: summaryShortDate(points.last?.date)
             )
+
         case .restingHR:
-            let status = assessment.restingHRPosition == .insufficient ? nil : assessment.restingHRPosition.label
+            let points = Array(trend.restingHR.suffix(30))
+            let baseline = assessment.restingHRBaseline
+            let status: String? = assessment.restingHRPosition == .insufficient ? nil : assessment.restingHRPosition.label
             let caption: String
             if let delta = assessment.restingHRDelta, assessment.restingHRBaselineDays >= 14 {
                 caption = "较基线 \(String(format: "%+.1f", delta)) 次/分"
-            } else if let baseline = assessment.restingHRBaseline {
+            } else if let baseline {
                 caption = "基线 \(String(format: "%.0f", baseline)) 次/分 · 还需 \(max(0, 14 - assessment.restingHRBaselineDays)) 天"
             } else {
                 caption = "等待静息心率数据"
             }
-            return MetricPresentation(
-                title: kind.title,
+            let facts = [
+                SummaryFact(title: "60 天基线", value: baseline.map { String(format: "%.1f", $0) } ?? "—"),
+                SummaryFact(title: "较基线", value: assessment.restingHRDelta.map { String(format: "%+.1f", $0) } ?? "—"),
+                SummaryFact(title: "有效日", value: "\(assessment.restingHRBaselineDays) 天"),
+                SummaryFact(title: "最近读数", value: assessment.restingHRDate.map { summaryTime($0) } ?? "—")
+            ]
+            return SummaryModuleSnapshot(
+                title: "静息心率",
+                shortTitle: "心率",
                 icon: kind.icon,
+                tint: Color.inraAccentSecondary,
                 value: InraFormat.bpm(assessment.restingHR),
                 unit: "次/分",
-                caption: caption,
-                status: status,
-                tint: Color.inraAccentSecondary,
-                points: Array(model.trendData.restingHR.suffix(30)),
-                baseline: assessment.restingHRBaseline
+                badge: status,
+                context: caption,
+                gauge: assessment.restingHR.map { min(max($0 / 100.0, 0), 1) },
+                points: points,
+                baseline: baseline,
+                facts: facts,
+                chartTitle: "静息心率",
+                chartMeta: "近 30 天",
+                chartStart: summaryShortDate(points.first?.date),
+                chartEnd: summaryShortDate(points.last?.date)
             )
+
         case .sleep:
+            let points = Array(trend.sleepHours.suffix(30))
+            let seconds = assessment.lastNightSleepSeconds
             let caption: String
-            if let seconds = assessment.lastNightSleepSeconds {
+            if let seconds {
                 caption = "昨夜 · \(Int((seconds / 60).rounded())) 分钟，按 8 小时参考"
             } else {
                 caption = "等待昨夜睡眠数据"
             }
-            return MetricPresentation(
-                title: kind.title,
+            var facts: [SummaryFact] = []
+            if let seconds {
+                facts.append(SummaryFact(title: "昨夜睡眠", value: InraFormat.duration(seconds)))
+            }
+            facts.append(SummaryFact(title: "参考时长", value: "8 小时"))
+            facts.append(SummaryFact(title: "来源", value: "Apple Watch"))
+            return SummaryModuleSnapshot(
+                title: "昨夜睡眠",
+                shortTitle: "睡眠",
                 icon: kind.icon,
-                value: assessment.lastNightSleepSeconds.map { String(format: "%.1f", $0 / 3600) } ?? "—",
-                unit: "小时",
-                caption: caption,
-                status: nil,
                 tint: Color.inraAccentSecondary,
-                points: Array(model.trendData.sleepHours.suffix(30)),
-                baseline: nil
+                value: seconds.map { String(format: "%.1f", $0 / 3600.0) } ?? "—",
+                unit: "小时",
+                badge: "昨夜",
+                context: caption,
+                gauge: seconds.map { min(max($0 / (8 * 3600.0), 0), 1) },
+                points: points,
+                baseline: 8,
+                facts: facts,
+                chartTitle: "睡眠时长",
+                chartMeta: "近 30 天",
+                chartStart: summaryShortDate(points.first?.date),
+                chartEnd: summaryShortDate(points.last?.date)
             )
-        case .steps:
-            return MetricPresentation(
-                title: kind.title,
+
+        case .bodyBattery:
+            let morning = assessment.bodyBatteryMorning
+            let current = assessment.bodyBatteryCurrent
+            let value = current.map(String.init) ?? morning.map(String.init) ?? "—"
+            let context: String
+            if let morning, let current {
+                context = "晨间 \(morning) → 当前 \(current) · 估算值"
+            } else if morning == nil && current == nil {
+                context = "需要恢复分、昨夜睡眠与起床时间"
+            } else {
+                context = "估算值"
+            }
+            let points = assessment.bodyBatteryTimeline
+            let facts = [
+                SummaryFact(title: "晨间起点", value: assessment.bodyBatteryMorning.map(String.init) ?? "—"),
+                SummaryFact(title: "清醒", value: assessment.batteryAwakeHours.map { String(format: "%.1f 小时", $0) } ?? "—"),
+                SummaryFact(title: "今日步数", value: assessment.batterySteps.map { "\(Int($0.rounded()))" } ?? "—"),
+                SummaryFact(title: "今日训练", value: "\(Int(assessment.batteryTodayTSS.rounded())) TSS")
+            ]
+            return SummaryModuleSnapshot(
+                title: "身体电量",
+                shortTitle: "电量",
                 icon: kind.icon,
-                value: model.health.stepsToday.map { "\(Int($0.rounded()))" } ?? "—",
-                unit: "步",
-                caption: "今天 · 来自 Apple 健康",
-                status: nil,
                 tint: Color.inraAccent,
-                points: [],
-                baseline: nil
+                value: value,
+                unit: value == "—" ? "" : "/100",
+                badge: "实验性",
+                context: context,
+                gauge: current.map { Double($0) / 100.0 } ?? morning.map { Double($0) / 100.0 },
+                points: points,
+                facts: facts,
+                chartTitle: "今天的走向",
+                chartMeta: "现在 \(summaryTime(assessment.computedAt))",
+                chartStart: "00:00",
+                chartEnd: "现在"
             )
-        case .trainingLoad:
-            return MetricPresentation(
-                title: kind.title,
+
+        case .fatigue:
+            let score = assessment.fatigueScore
+            let facts = [
+                SummaryFact(title: "晨间疲劳", value: model.todayCheckIn.map { "\($0.fatigue) / 5" } ?? "未打卡"),
+                SummaryFact(title: "近 24h 负荷", value: "\(Int(assessment.loadLast24hTSS.rounded())) TSS"),
+                SummaryFact(title: "HRV 下降", value: assessment.fatigueHRVDropComponent.map { "\(Int(($0 * 100).rounded()))%" } ?? "—"),
+                SummaryFact(title: "估算方式", value: "实验性 v0")
+            ]
+            return SummaryModuleSnapshot(
+                title: "疲劳",
+                shortTitle: "疲劳",
                 icon: kind.icon,
+                tint: Color(red: 0.95, green: 0.56, blue: 0.26),
+                value: score.map(String.init) ?? "—",
+                unit: score == nil ? "" : "/100",
+                badge: score == nil ? "待观察" : assessment.fatigueLabel,
+                context: "数值越高越疲劳 · 实验性估算",
+                gauge: score.map { Double($0) / 100.0 },
+                facts: facts
+            )
+
+        case .steps:
+            let steps = model.health.stepsToday
+            var facts: [SummaryFact] = []
+            if let steps {
+                facts.append(SummaryFact(title: "今天累计", value: "\(Int(steps.rounded())) 步"))
+            }
+            facts.append(SummaryFact(title: "来源", value: "Apple 健康"))
+            facts.append(SummaryFact(title: "用于", value: "身体电量估算"))
+            return SummaryModuleSnapshot(
+                title: "今日步数",
+                shortTitle: "步数",
+                icon: kind.icon,
+                tint: Color.inraAccent,
+                value: steps.map { "\(Int($0.rounded()))" } ?? "—",
+                unit: steps == nil ? "" : "步",
+                badge: "今天",
+                context: "来自 Apple 健康",
+                gauge: steps.map { min(max($0 / 1000.0, 0), 1) },
+                facts: facts
+            )
+
+        case .trainingLoad:
+            let allPoints = summaryLoadPoints(rides: model.rides, now: assessment.computedAt)
+            let points = allPoints.contains(where: { $0.value > 0 }) ? allPoints : []
+            let cutoff = assessment.computedAt.addingTimeInterval(-7 * 86_400)
+            let rideCount = model.rides.filter { ride in
+                guard let start = ride.startAt else { return false }
+                return start >= cutoff && start <= assessment.computedAt
+            }.count
+            let facts = [
+                SummaryFact(title: "近 7 天", value: "\(Int(assessment.load7dTSS.rounded())) TSS"),
+                SummaryFact(title: "最近 24h", value: "\(Int(assessment.loadLast24hTSS.rounded())) TSS"),
+                SummaryFact(title: "近 7 天骑行", value: "\(rideCount) 次"),
+                SummaryFact(title: "今日训练", value: "\(Int(assessment.todayLoadTSS.rounded())) TSS")
+            ]
+            return SummaryModuleSnapshot(
+                title: "训练负荷",
+                shortTitle: "负荷",
+                icon: kind.icon,
+                tint: Color.inraAccentSecondary,
                 value: "\(Int(assessment.load7dTSS.rounded()))",
                 unit: "TSS",
-                caption: "近 7 天已同步骑行 · 最近 24h \(Int(assessment.loadLast24hTSS.rounded()))",
-                status: nil,
-                tint: Color.inraAccentSecondary,
-                points: [],
-                baseline: nil
+                badge: "近 7 天",
+                context: "最近 24h \(Int(assessment.loadLast24hTSS.rounded())) TSS · 今日 \(Int(assessment.todayLoadTSS.rounded())) TSS",
+                gauge: min(max(assessment.load7dTSS / 400.0, 0), 1),
+                points: points,
+                facts: facts,
+                chartTitle: "每日训练负荷",
+                chartMeta: "近 7 天",
+                chartStart: summaryShortDate(points.first?.date),
+                chartEnd: summaryShortDate(points.last?.date)
             )
-        default:
-            return MetricPresentation(
-                title: kind.title,
+
+        case .checkIn:
+            let checkIn = model.todayCheckIn
+            let score = checkIn.map { Int(($0.subjectiveScore * 100).rounded()) }
+            let context: String
+            if let checkIn {
+                context = "精力 \(checkIn.energy) · 疲劳 \(checkIn.fatigue) · 酸痛 \(checkIn.soreness) · 压力 \(checkIn.stress)"
+            } else {
+                context = "15 秒 · 记录今天的起点"
+            }
+            var facts: [SummaryFact] = []
+            if let checkIn {
+                facts = [
+                    SummaryFact(title: "精力", value: "\(checkIn.energy) / 5"),
+                    SummaryFact(title: "疲劳", value: "\(checkIn.fatigue) / 5"),
+                    SummaryFact(title: "酸痛", value: "\(checkIn.soreness) / 5"),
+                    SummaryFact(title: "压力", value: "\(checkIn.stress) / 5")
+                ]
+            }
+            return SummaryModuleSnapshot(
+                title: "晨间感受",
+                shortTitle: "感受",
                 icon: kind.icon,
-                value: "—",
-                unit: "",
-                caption: "",
-                status: nil,
                 tint: Color.inraAccent,
-                points: [],
-                baseline: nil
+                value: score.map(String.init) ?? "—",
+                unit: score == nil ? "" : "/100",
+                badge: checkIn == nil ? "未打卡" : "已记录",
+                context: context,
+                gauge: checkIn?.subjectiveScore,
+                facts: facts
+            )
+
+        case .recentRide:
+            guard let ride = model.rides.first else {
+                return SummaryModuleSnapshot(
+                    title: "最近骑行",
+                    shortTitle: "骑行",
+                    icon: kind.icon,
+                    tint: Color.inraAccent,
+                    value: "—",
+                    unit: "",
+                    badge: nil,
+                    context: "还没有骑行记录 · 连接 iGPSPORT 后自动同步",
+                    gauge: nil
+                )
+            }
+            let value = ride.distanceM.map { String(format: "%.1f", $0 / 1000.0) } ?? "—"
+            var facts: [SummaryFact] = []
+            facts.append(SummaryFact(title: "时长", value: InraFormat.compactDuration(ride.durationSec)))
+            facts.append(SummaryFact(title: "平均功率", value: InraFormat.watts(ride.avgPower)))
+            facts.append(SummaryFact(title: "平均心率", value: ride.avgHR.map { "\(Int($0.rounded())) 次/分" } ?? "—"))
+            facts.append(SummaryFact(title: "TSS", value: ride.tss.map { String(format: "%.1f", $0) } ?? "—"))
+            return SummaryModuleSnapshot(
+                title: "最近骑行",
+                shortTitle: "骑行",
+                icon: kind.icon,
+                tint: Color.inraAccent,
+                value: value,
+                unit: value == "—" ? "" : "km",
+                badge: summaryShortDate(ride.startAt),
+                context: ride.displayTitle,
+                gauge: ride.durationSec.map { min(max($0 / 3600.0, 0), 1) },
+                facts: facts
+            )
+
+        case .appleWorkout:
+            guard let workout = model.health.latestWorkout else {
+                return SummaryModuleSnapshot(
+                    title: "Apple 健身",
+                    shortTitle: "健身",
+                    icon: kind.icon,
+                    tint: Color.inraAccentSecondary,
+                    value: "—",
+                    unit: "",
+                    badge: nil,
+                    context: "还没有 Apple 健身训练",
+                    gauge: nil
+                )
+            }
+            var facts: [SummaryFact] = [
+                SummaryFact(title: "类型", value: workout.title),
+                SummaryFact(title: "时长", value: InraFormat.compactDuration(workout.durationSec)),
+                SummaryFact(title: "开始", value: summaryShortDate(workout.start))
+            ]
+            if let calories = workout.calories {
+                facts.append(SummaryFact(title: "热量", value: String(format: "%.0f kcal", calories)))
+            }
+            return SummaryModuleSnapshot(
+                title: "Apple 健身",
+                shortTitle: "健身",
+                icon: kind.icon,
+                tint: Color.inraAccentSecondary,
+                value: InraFormat.compactDuration(workout.durationSec),
+                unit: "",
+                badge: summaryShortDate(workout.start),
+                context: workout.title,
+                gauge: min(max(workout.durationSec / 3600.0, 0), 1),
+                facts: facts
             )
         }
     }
 }
 
-struct MetricPresentation {
+private struct SummaryFact {
     let title: String
-    let icon: String
     let value: String
-    let unit: String
-    let caption: String
-    let status: String?
-    let tint: Color
-    let points: [TrendPoint]
-    let baseline: Double?
 }
 
-struct MetricModuleContent: View {
-    let presentation: MetricPresentation
-    let style: SummaryTileStyle
+private struct SummaryModuleSnapshot {
+    let title: String
+    let shortTitle: String
+    let icon: String
+    let tint: Color
+    let value: String
+    let unit: String
+    var badge: String? = nil
+    var context: String = ""
+    var gauge: Double? = nil
+    var points: [TrendPoint] = []
+    var baseline: Double? = nil
+    var facts: [SummaryFact] = []
+    var chartTitle: String = ""
+    var chartMeta: String = ""
+    var chartStart: String = ""
+    var chartEnd: String = ""
+}
+
+private func summaryShortDate(_ date: Date?) -> String {
+    guard let date else { return "" }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "zh_CN")
+    formatter.dateFormat = "M/d"
+    return formatter.string(from: date)
+}
+
+private func summaryTime(_ date: Date?) -> String {
+    guard let date else { return "—" }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "zh_CN")
+    formatter.dateFormat = "HH:mm"
+    return formatter.string(from: date)
+}
+
+private func summaryLoadPoints(rides: [RideSummary], now: Date) -> [TrendPoint] {
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: now)
+    var points: [TrendPoint] = []
+    for offset in stride(from: 6, through: 0, by: -1) {
+        guard let day = calendar.date(byAdding: .day, value: -offset, to: today),
+              let next = calendar.date(byAdding: .day, value: 1, to: day) else { continue }
+        let total = rides.reduce(0.0) { partial, ride in
+            guard let start = ride.startAt, start >= day, start < next else { return partial }
+            return partial + (ride.tss ?? 0)
+        }
+        points.append(TrendPoint(date: day, value: total, segment: 0))
+    }
+    return points
+}
+
+// MARK: - Size-specific layouts
+
+private struct SummarySizedModuleContent: View {
+    let snapshot: SummaryModuleSnapshot
+    let size: GridSize
+
+    var body: some View {
+        Group {
+            switch (size.width, size.height) {
+            case (1, 1):
+                tiny
+            case (1, 2):
+                verticalInstrument
+            case (2, 1):
+                horizontalInstrument(fullTitle: false, showsContext: false)
+            case (4, 1):
+                horizontalInstrument(fullTitle: true, showsContext: true)
+            case (2, 2):
+                standard
+            case (2, 4):
+                tall
+            case (4, 2):
+                wide
+            case (4, 4):
+                largeSquare
+            default:
+                standard
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: shared pieces
+
+    private func scaledValueSize(_ base: CGFloat) -> CGFloat {
+        switch snapshot.value.count {
+        case ...2: return base
+        case 3: return base * 0.80
+        case 4: return base * 0.68
+        case 5: return base * 0.55
+        default: return base * 0.48
+        }
+    }
+
+    private func header(fullTitle: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: snapshot.icon)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(snapshot.tint)
+            Text(fullTitle ? snapshot.title : snapshot.shortTitle)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.inraText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Spacer(minLength: 4)
+            if let badge = snapshot.badge, !badge.isEmpty {
+                Text(badge)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+        }
+    }
+
+    private func valueLine(base: CGFloat, alignment: HorizontalAlignment = .leading) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(snapshot.value)
+                .font(.system(size: scaledValueSize(base), weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.inraText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+            if !snapshot.unit.isEmpty {
+                Text(snapshot.unit)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private func contextText(lineLimit: Int) -> some View {
+        Text(snapshot.context)
+            .font(.system(size: 10.5))
+            .foregroundStyle(Color.inraSecondaryText)
+            .lineLimit(lineLimit)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func chartBlock(height: CGFloat, lineWidth: CGFloat = 1.8) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(snapshot.chartTitle)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.inraText)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(snapshot.chartMeta)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(Color.inraTertiaryText)
+                    .lineLimit(1)
+            }
+            SummarySparkline(
+                points: snapshot.points,
+                baseline: snapshot.baseline,
+                tint: snapshot.tint,
+                lineWidth: lineWidth
+            )
+            .frame(height: height)
+            HStack {
+                Text(snapshot.chartStart)
+                Spacer(minLength: 4)
+                Text(snapshot.chartEnd)
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(Color.inraTertiaryText)
+        }
+    }
+
+    @ViewBuilder
+    private func evidenceOrGauge(paddingTop: CGFloat = 8) -> some View {
+        if snapshot.points.count >= 2 {
+            chartBlock(height: 100)
+                .padding(.top, paddingTop)
+        } else if let gauge = snapshot.gauge {
+            ProgressView(value: min(max(gauge, 0), 1))
+                .tint(snapshot.tint)
+                .padding(.top, paddingTop)
+        }
+    }
+
+    // MARK: 1 × 1
+
+    private var tiny: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(snapshot.title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.inraSecondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+            Spacer(minLength: 2)
+            Text(snapshot.value)
+                .font(.system(size: scaledValueSize(38), weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.inraText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: 1 × 2 / 2 × 1 / 4 × 1 instruments
+
+    private var verticalInstrument: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Image(systemName: snapshot.icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(snapshot.tint)
+                Text(snapshot.shortTitle)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 2)
+            valueLine(base: 36)
+            Spacer(minLength: 2)
+            SummaryArcGauge(progress: snapshot.gauge, tint: snapshot.tint)
+                .frame(height: 46)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func horizontalInstrument(fullTitle: Bool, showsContext: Bool) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: snapshot.icon)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(snapshot.tint)
+                    Text(fullTitle ? snapshot.title : snapshot.shortTitle)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                if showsContext, !snapshot.context.isEmpty {
+                    Text(snapshot.context)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .lineLimit(1)
+                }
+                if !showsContext {
+                    Spacer(minLength: 0)
+                    valueLine(base: 30)
+                }
+            }
+            if showsContext {
+                Spacer(minLength: 4)
+                valueLine(base: 30)
+            } else {
+                Spacer(minLength: 4)
+            }
+            SummaryArcGauge(progress: snapshot.gauge, tint: snapshot.tint)
+                .frame(width: 42, height: 36)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+
+    // MARK: 2 × 2
+
+    private var standard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            header()
+            Spacer(minLength: 2)
+            valueLine(base: 38)
+            if !snapshot.context.isEmpty {
+                contextText(lineLimit: 2)
+            }
+            if snapshot.points.count >= 2 {
+                SummarySparkline(
+                    points: snapshot.points,
+                    baseline: snapshot.baseline,
+                    tint: snapshot.tint
+                )
+                .frame(height: 35)
+                .padding(.top, 2)
+            } else if let gauge = snapshot.gauge {
+                ProgressView(value: min(max(gauge, 0), 1))
+                    .tint(snapshot.tint)
+                    .padding(.top, 2)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: 2 × 4
+
+    private var tall: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header()
+            valueLine(base: 42)
+                .padding(.top, 10)
+            if !snapshot.context.isEmpty {
+                contextText(lineLimit: 2)
+                    .padding(.top, 4)
+            }
+            evidenceOrGauge(paddingTop: 10)
+            Spacer(minLength: 8)
+            if !snapshot.facts.isEmpty {
+                SummaryFactGrid(facts: snapshot.facts)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: 4 × 2
+
+    private var wide: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                header(fullTitle: true)
+                Spacer(minLength: 2)
+                valueLine(base: 44)
+                if !snapshot.context.isEmpty {
+                    contextText(lineLimit: 2)
+                }
+                if snapshot.points.count < 2, let gauge = snapshot.gauge {
+                    ProgressView(value: min(max(gauge, 0), 1))
+                        .tint(snapshot.tint)
+                        .padding(.top, 3)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+
+            VStack(alignment: .leading, spacing: 0) {
+                if snapshot.points.count >= 2 {
+                    chartBlock(height: 64, lineWidth: 2.0)
+                } else if !snapshot.facts.isEmpty {
+                    SummaryFactGrid(facts: snapshot.facts)
+                }
+            }
+            .frame(width: 142, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: 4 × 4 (recentRide only)
+
+    private var largeSquare: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header(fullTitle: true)
+            valueLine(base: 54)
+                .padding(.top, 12)
+            if !snapshot.context.isEmpty {
+                contextText(lineLimit: 3)
+                    .padding(.top, 4)
+            }
+            evidenceOrGauge(paddingTop: 12)
+            Spacer(minLength: 10)
+            if !snapshot.facts.isEmpty {
+                SummaryFactGrid(facts: snapshot.facts)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct SummaryFactGrid: View {
+    let facts: [SummaryFact]
+
+    private let columns = [
+        GridItem(.flexible(minimum: 0), spacing: 12, alignment: .leading),
+        GridItem(.flexible(minimum: 0), spacing: 0, alignment: .leading)
+    ]
+
+    var body: some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 7) {
+            ForEach(Array(facts.prefix(4).enumerated()), id: \.offset) { _, fact in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fact.title)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(Color.inraTertiaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Text(fact.value)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.inraText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+private struct SummaryArcGauge: View {
+    let progress: Double?
+    let tint: Color
+
+    private let lineWidth: CGFloat = 3.2
+    private let visibleHeightRatio: CGFloat = 0.8535534
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            if width < 110 || height < 92 {
-                micro(width: width, height: height)
-            } else if width > height * 1.45 {
-                wide(width: width, height: height)
-            } else {
-                regular(width: width, height: height)
+            let side = min(width, height / visibleHeightRatio)
+            ZStack(alignment: .top) {
+                Circle()
+                    .trim(from: 0, to: 0.75)
+                    .stroke(
+                        Color.inraSeparator.opacity(0.95),
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(135))
+                if let progress {
+                    let clamped = min(max(progress, 0), 1)
+                    if clamped > 0 {
+                        Circle()
+                            .trim(from: 0, to: 0.75 * clamped)
+                            .stroke(
+                                tint,
+                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(135))
+                    }
+                }
             }
+            .frame(width: side, height: side)
+            .frame(width: width, height: height, alignment: .top)
         }
-    }
-
-    private func micro(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: presentation.icon)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(presentation.tint)
-                Text(presentation.title)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(presentation.value)
-                    .font(.system(size: min(34, max(20, width * 0.32)), weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                if width > 84 {
-                    Text(presentation.unit)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                        .lineLimit(1)
-                }
-            }
-            if height > 104 {
-                Text(presentation.caption)
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(height > 150 ? 4 : 2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if height > 170, presentation.points.count >= 2 {
-                SummarySparkline(
-                    points: presentation.points,
-                    baseline: presentation.baseline,
-                    tint: presentation.tint
-                )
-                .frame(height: 34)
-                .padding(.top, 2)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func wide(width: CGFloat, height: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
-                    Image(systemName: presentation.icon)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(presentation.tint)
-                    Text(presentation.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(style.primary)
-                        .lineLimit(1)
-                }
-                if let status = presentation.status {
-                    Text(status)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.secondary)
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 5)
-            if width > 270, height > 95, presentation.points.count >= 2 {
-                SummarySparkline(
-                    points: presentation.points,
-                    baseline: presentation.baseline,
-                    tint: presentation.tint
-                )
-                .frame(width: min(95, width * 0.27), height: 38)
-            }
-            VStack(alignment: .trailing, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(presentation.value)
-                        .font(.system(size: 29, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(style.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                    Text(presentation.unit)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                        .lineLimit(1)
-                }
-                Text(presentation.caption)
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(width: width, height: height, alignment: .leading)
-    }
-
-    private func regular(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Image(systemName: presentation.icon)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(presentation.tint)
-                Text(presentation.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if let status = presentation.status {
-                    Text(status)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.secondary)
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(presentation.value)
-                    .font(.system(size: min(40, max(24, width * 0.26)), weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                Text(presentation.unit)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-                    .lineLimit(1)
-            }
-            Text(presentation.caption)
-                .font(.system(size: 10.5))
-                .foregroundStyle(style.secondary)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            if height > 172, presentation.points.count >= 2 {
-                SummarySparkline(
-                    points: presentation.points,
-                    baseline: presentation.baseline,
-                    tint: presentation.tint
-                )
-                .frame(height: min(58, max(30, height * 0.23)))
-                .padding(.top, 2)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
+        .accessibilityHidden(true)
     }
 }
+
+// MARK: - Sparkline
 
 struct SummarySparkline: View {
     let points: [TrendPoint]
     let baseline: Double?
     let tint: Color
+    var lineWidth: CGFloat = 1.7
 
     var body: some View {
         GeometryReader { proxy in
@@ -353,7 +854,7 @@ struct SummarySparkline: View {
                         }
                         .stroke(
                             tint.opacity(0.9),
-                            style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round)
+                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
                         )
                     } else if let point = group.first {
                         Circle()
@@ -368,1268 +869,5 @@ struct SummarySparkline: View {
             }
         }
         .accessibilityHidden(true)
-    }
-}
-
-// MARK: - Recovery module
-
-struct RecoveryModuleContent: View {
-    @EnvironmentObject private var model: InraAppModel
-    let style: SummaryTileStyle
-
-    var body: some View {
-        GeometryReader { proxy in
-            let assessment = model.recovery
-            let width = proxy.size.width
-            let height = proxy.size.height
-            if width < 105 || height < 82 || (height > width * 1.3 && width < 150) {
-                micro(assessment, width: width, height: height)
-            } else if height < 95 {
-                compact(assessment, width: width)
-            } else if width > height * 1.45 {
-                wide(assessment, width: width, height: height)
-            } else if height > width * 1.45 {
-                tall(assessment, width: width)
-            } else {
-                regular(assessment, width: width, height: height)
-            }
-        }
-    }
-
-    private var scoreText: String {
-        if let score = model.recovery.recoveryScore { return "\(score)" }
-        return "—"
-    }
-
-    private func header(_ assessment: RecoveryAssessment) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: "heart.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(style.primary)
-            Text("恢复程度")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            Text(assessment.confidence.label)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(style.secondary)
-                .lineLimit(1)
-        }
-    }
-
-    private func micro(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                Text("恢复")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-            }
-            Spacer(minLength: 0)
-            Text(scoreText)
-                .font(.system(size: min(38, max(24, width * 0.40)), weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(assessment.recoveryLabel)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-            if height > 120 {
-                Text("/ 100 · \(assessment.confidence.label)")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-            }
-            if height > 220, width > 100 {
-                Text(assessment.guidance)
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(4)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 5)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func compact(_ assessment: RecoveryAssessment, width: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("恢复程度")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(scoreText)
-                        .font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(style.primary)
-                    Text("/100")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                    Text(assessment.recoveryLabel)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(style.primary)
-                        .padding(.leading, 2)
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 5)
-            if width > 240 {
-                Text(assessment.guidance)
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.trailing)
-            } else {
-                Text(assessment.confidence.label)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.trailing)
-            }
-        }
-    }
-
-    private func regular(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            header(assessment)
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(scoreText)
-                    .font(.system(size: min(48, max(36, width * 0.29)), weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text("/100")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-                Spacer(minLength: 4)
-                Text(assessment.recoveryLabel)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-            }
-            Text(assessment.guidance)
-                .font(.system(size: 10.5))
-                .foregroundStyle(style.secondary)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func wide(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                header(assessment)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(scoreText)
-                        .font(.system(size: 48, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(style.primary)
-                        .lineLimit(1)
-                    Text("/100")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                    Text(assessment.recoveryLabel)
-                        .font(.system(size: 19, weight: .semibold, design: .rounded))
-                        .foregroundStyle(style.primary)
-                        .padding(.leading, 2)
-                        .lineLimit(1)
-                }
-                Text(assessment.guidance)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(assessment.factors.prefix(4))) { factor in
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(factor.name)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(style.secondary)
-                                .lineLimit(1)
-                            Spacer(minLength: 3)
-                            Text(factor.score.map { "\(Int(($0 * 100).rounded()))" } ?? "—")
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .foregroundStyle(style.primary)
-                        }
-                        ProgressView(value: factor.score ?? 0)
-                            .tint(style.primary.opacity(0.88))
-                    }
-                }
-            }
-            .frame(width: min(128, width * 0.38))
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func tall(_ assessment: RecoveryAssessment, width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header(assessment)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(scoreText)
-                    .font(.system(size: 48, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                Text("/100")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-                Spacer(minLength: 4)
-                Text(assessment.recoveryLabel)
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .foregroundStyle(style.primary)
-            }
-            Text(assessment.guidance)
-                .font(.system(size: 11))
-                .foregroundStyle(style.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            VStack(alignment: .leading, spacing: 9) {
-                ForEach(assessment.factors) { factor in
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(factor.name)
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundStyle(style.secondary)
-                            Spacer(minLength: 4)
-                            Text(factor.score.map { "\(Int(($0 * 100).rounded()))" } ?? "—")
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                .foregroundStyle(style.primary)
-                        }
-                        ProgressView(value: factor.score ?? 0)
-                            .tint(style.primary.opacity(0.88))
-                    }
-                }
-            }
-        }
-        .frame(width: width, alignment: .topLeading)
-    }
-}
-
-// MARK: - Body Battery module
-
-struct BodyBatteryModuleContent: View {
-    @EnvironmentObject private var model: InraAppModel
-    let style: SummaryTileStyle
-
-    var body: some View {
-        GeometryReader { proxy in
-            let assessment = model.recovery
-            let width = proxy.size.width
-            let height = proxy.size.height
-            if width < 105 || height < 92 || (height > width * 1.3 && width < 150) {
-                compact(assessment, width: width, height: height)
-            } else if height < 100 && width > 240 {
-                wideRow(assessment, width: width)
-            } else if width > 250 && height >= 100 {
-                wideBig(assessment, width: width, height: height)
-            } else {
-                regular(assessment, width: width, height: height)
-            }
-        }
-    }
-
-    private func valueText(_ assessment: RecoveryAssessment) -> String {
-        if let current = assessment.bodyBatteryCurrent { return "\(current)" }
-        if let morning = assessment.bodyBatteryMorning { return "\(morning)" }
-        return "—"
-    }
-
-    private func compact(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: "battery.75percent")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.inraAccent)
-                Text("身体电量")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(valueText(assessment))
-                    .font(.system(size: min(36, max(22, width * 0.34)), weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                if width > 86 {
-                    Text("/100")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                }
-            }
-            if height > 110 {
-                Text("晨间 \(assessment.bodyBatteryMorning.map(String.init) ?? "—")")
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func wideRow(_ assessment: RecoveryAssessment, width: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Image(systemName: "battery.75percent")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.inraAccent)
-                    Text("身体电量")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(style.primary)
-                }
-                Text("实验性估算 · 不是医疗指标")
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(valueText(assessment))
-                    .font(.system(size: 30, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                Text("/100")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-            }
-        }
-        .frame(width: width, alignment: .leading)
-    }
-
-    private func wideBig(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 5) {
-                    Image(systemName: "battery.75percent")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.inraAccent)
-                    Text("身体电量")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(style.primary)
-                    Text("实验性")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(valueText(assessment))
-                        .font(.system(size: 48, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(style.primary)
-                    Text("/100")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                }
-                if let current = assessment.bodyBatteryCurrent {
-                    ProgressView(value: Double(current) / 100)
-                        .tint(Color.inraAccent)
-                }
-                if let morning = assessment.bodyBatteryMorning, let current = assessment.bodyBatteryCurrent {
-                    Text("晨间 \(morning) → 当前 \(current)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(style.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 7) {
-                detailRow("晨间起点", assessment.bodyBatteryMorning.map(String.init) ?? "—")
-                detailRow("清醒", assessment.batteryAwakeHours.map { String(format: "%.1f 小时", $0) } ?? "—")
-                detailRow("今日步数", assessment.batterySteps.map { "\(Int($0.rounded()))" } ?? "—")
-                detailRow("今日训练", "\(Int(assessment.batteryTodayTSS.rounded())) TSS")
-            }
-            .frame(width: min(132, width * 0.38))
-        }
-        .frame(width: width, height: height, alignment: .leading)
-    }
-
-    private func regular(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Image(systemName: "battery.75percent")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.inraAccent)
-                Text("身体电量")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text("实验性")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(valueText(assessment))
-                    .font(.system(size: min(48, max(34, width * 0.29)), weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text("/100")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-            }
-            if let current = assessment.bodyBatteryCurrent {
-                ProgressView(value: Double(current) / 100)
-                    .tint(Color.inraAccent)
-            }
-            Text(
-                assessment.bodyBatteryMorning == nil
-                ? "需要恢复分、昨夜睡眠与起床时间"
-                : "晨间 \(assessment.bodyBatteryMorning.map(String.init) ?? "—") → 当前 \(assessment.bodyBatteryCurrent.map(String.init) ?? "—") · 估算值"
-            )
-            .font(.system(size: 10.5))
-            .foregroundStyle(style.secondary)
-            .lineLimit(3)
-            .fixedSize(horizontal: false, vertical: true)
-            if height > 190, let awake = assessment.batteryAwakeHours {
-                VStack(alignment: .leading, spacing: 5) {
-                    detailRow("已清醒", String(format: "%.1f 小时", awake))
-                    detailRow("今日步数", "\(Int((assessment.batterySteps ?? 0).rounded()))")
-                    detailRow("今日训练", "\(Int(assessment.batteryTodayTSS.rounded())) TSS")
-                }
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func detailRow(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.system(size: 10.5))
-                .foregroundStyle(style.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-    }
-}
-
-// MARK: - Fatigue module
-
-struct FatigueModuleContent: View {
-    @EnvironmentObject private var model: InraAppModel
-    let style: SummaryTileStyle
-    private let tint = Color(red: 0.95, green: 0.56, blue: 0.26)
-
-    var body: some View {
-        GeometryReader { proxy in
-            let assessment = model.recovery
-            let width = proxy.size.width
-            let height = proxy.size.height
-            if width < 105 || height < 92 || (height > width * 1.3 && width < 150) {
-                compact(assessment, width: width, height: height)
-            } else if height < 100 && width > 240 {
-                wideRow(assessment, width: width)
-            } else if width > 250 && height >= 100 {
-                wideBig(assessment, width: width, height: height)
-            } else {
-                regular(assessment, width: width, height: height)
-            }
-        }
-    }
-
-    private func scoreText(_ assessment: RecoveryAssessment) -> String {
-        assessment.fatigueScore.map(String.init) ?? "—"
-    }
-
-    private func compact(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(tint)
-                Text("疲劳")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(scoreText(assessment))
-                    .font(.system(size: min(36, max(22, width * 0.34)), weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                if width > 86 {
-                    Text("/100")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                }
-            }
-            if height > 104 {
-                Text(assessment.fatigueLabel)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func wideRow(_ assessment: RecoveryAssessment, width: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(tint)
-                    Text("疲劳")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(style.primary)
-                }
-                Text("晨间感受 × 负荷 × HRV · 估算")
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            Text(assessment.fatigueLabel)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.secondary)
-            Text(scoreText(assessment))
-                .font(.system(size: 30, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-        }
-        .frame(width: width, alignment: .leading)
-    }
-
-    private func wideBig(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 5) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(tint)
-                    Text("疲劳")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(style.primary)
-                    Text("估算")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(scoreText(assessment))
-                        .font(.system(size: 48, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(style.primary)
-                    Text("/100")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(style.tertiary)
-                    Text(assessment.fatigueLabel)
-                        .font(.system(size: 19, weight: .semibold, design: .rounded))
-                        .foregroundStyle(style.primary)
-                        .padding(.leading, 3)
-                }
-                if let score = assessment.fatigueScore {
-                    ProgressView(value: Double(score) / 100)
-                        .tint(tint)
-                }
-                Text("数值越高越疲劳；是估算，不是疾病判断。")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 8) {
-                fatigueRow("晨间疲劳", assessment.fatigueSubjectiveComponent, detail: model.todayCheckIn.map { "\($0.fatigue)/5" } ?? "未打卡")
-                fatigueRow("近 24h 负荷", assessment.fatigueLoadComponent, detail: "\(Int(assessment.loadLast24hTSS.rounded())) TSS")
-                fatigueRow("HRV 下降", assessment.fatigueHRVDropComponent, detail: assessment.fatigueHRVDropComponent == nil ? "—" : "\(Int(((assessment.fatigueHRVDropComponent ?? 0) * 100).rounded()))%")
-            }
-            .frame(width: min(144, width * 0.42))
-        }
-        .frame(width: width, height: height, alignment: .leading)
-    }
-
-    private func regular(_ assessment: RecoveryAssessment, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(tint)
-                Text("疲劳")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text("实验性")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(scoreText(assessment))
-                    .font(.system(size: min(48, max(34, width * 0.29)), weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                Text("/100")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.tertiary)
-                Spacer(minLength: 4)
-                Text(assessment.fatigueLabel)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .foregroundStyle(style.primary)
-            }
-            if let score = assessment.fatigueScore {
-                ProgressView(value: Double(score) / 100)
-                    .tint(tint)
-            }
-            Text("晨间疲劳 50% · 近 24h 训练负荷 30% · HRV 下降 20%。缺项会降低覆盖度，不会硬补。")
-                .font(.system(size: 10.5))
-                .foregroundStyle(style.secondary)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            if height > 190 {
-                VStack(alignment: .leading, spacing: 6) {
-                    fatigueRow("晨间疲劳", assessment.fatigueSubjectiveComponent, detail: model.todayCheckIn.map { "\($0.fatigue)/5" } ?? "未打卡")
-                    fatigueRow("近 24h 负荷", assessment.fatigueLoadComponent, detail: "\(Int(assessment.loadLast24hTSS.rounded())) TSS")
-                    fatigueRow("HRV 下降", assessment.fatigueHRVDropComponent, detail: assessment.fatigueHRVDropComponent == nil ? "—" : "\(Int(((assessment.fatigueHRVDropComponent ?? 0) * 100).rounded()))%")
-                }
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func fatigueRow(_ title: String, _ value: Double?, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(style.secondary)
-                Spacer(minLength: 4)
-                Text(detail)
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-            }
-            ProgressView(value: value ?? 0)
-                .tint(tint)
-        }
-    }
-}
-
-// MARK: - Check-in module
-
-struct CheckInModuleContent: View {
-    @EnvironmentObject private var model: InraAppModel
-    let style: SummaryTileStyle
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            if width < 105 || (height < 95 && width < 160) {
-                micro(width: width, height: height)
-            } else if height < 95 {
-                compact(width: width)
-            } else if width > 250 {
-                wide(width: width, height: height)
-            } else {
-                regular(width: width, height: height)
-            }
-        }
-    }
-
-    private var iconTile: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.inraAccent.opacity(0.13))
-                .frame(width: 34, height: 34)
-            Image(systemName: "sun.horizon.fill")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Color.inraAccent)
-        }
-    }
-
-    private var statusLine: String {
-        guard let checkIn = model.todayCheckIn else { return "15 秒 · 精力、疲劳、酸痛、压力" }
-        return "精力 \(checkIn.energy) · 疲劳 \(checkIn.fatigue) · 酸痛 \(checkIn.soreness) · 压力 \(checkIn.stress)"
-    }
-
-    private var titleLine: String {
-        model.todayCheckIn == nil ? "记录晨间感受" : "晨间感受已记录"
-    }
-
-    private func micro(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "sun.horizon.fill")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color.inraAccent)
-            Spacer(minLength: 0)
-            Text(model.todayCheckIn == nil ? "晨间打卡" : "已记录")
-                .font(.system(size: height > 120 ? 13 : 11, weight: .semibold))
-                .foregroundStyle(style.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.65)
-            if height > 120 {
-                Text(model.todayCheckIn == nil ? "15 秒" : "点按修改")
-                    .font(.system(size: 9))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func compact(width: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            iconTile
-            VStack(alignment: .leading, spacing: 2) {
-                Text(titleLine)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text(model.todayCheckIn == nil ? "15 秒 · 可跳过" : "已记录 · 点按修改")
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 5)
-            Image(systemName: model.todayCheckIn == nil ? "plus.circle.fill" : "chevron.right")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color.inraAccent)
-        }
-        .frame(width: width, alignment: .leading)
-    }
-
-    private func wide(width: CGFloat, height: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            iconTile
-            VStack(alignment: .leading, spacing: 4) {
-                Text(titleLine)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                Text(model.todayCheckIn == nil ? "凭第一感觉，记录今天的起点。没有对错，也可以跳过。" : statusLine)
-                    .font(.footnote)
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(2)
-            }
-            Spacer(minLength: 8)
-            if let checkIn = model.todayCheckIn {
-                HStack(spacing: 10) {
-                    checkInStat("精力", checkIn.energy)
-                    checkInStat("疲劳", checkIn.fatigue)
-                    checkInStat("酸痛", checkIn.soreness)
-                    checkInStat("压力", checkIn.stress)
-                }
-            } else {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(style.tertiary)
-            }
-        }
-        .frame(width: width, height: height, alignment: .leading)
-    }
-
-    private func checkInStat(_ title: String, _ value: Int) -> some View {
-        VStack(spacing: 2) {
-            Text("\(value)")
-                .font(.system(size: 21, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-            Text(title)
-                .font(.system(size: 9))
-                .foregroundStyle(style.secondary)
-        }
-    }
-
-    private func regular(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "sun.horizon.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.inraAccent)
-                Text("晨间感受")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                Spacer(minLength: 4)
-                Text(model.todayCheckIn == nil ? "未打卡" : "已记录")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.secondary)
-            }
-            Spacer(minLength: 0)
-            if let checkIn = model.todayCheckIn {
-                VStack(alignment: .leading, spacing: 5) {
-                    checkInLine("精力", checkIn.energy)
-                    checkInLine("疲劳", checkIn.fatigue)
-                    checkInLine("酸痛", checkIn.soreness)
-                    checkInLine("压力", checkIn.stress)
-                }
-            } else {
-                Text("记录今天的起点")
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .foregroundStyle(style.primary)
-                Text("15 秒 · 没有对错 · 可跳过")
-                    .font(.system(size: 11))
-                    .foregroundStyle(style.secondary)
-            }
-            if height > 190 {
-                Text("打卡只保存在本机，并只影响恢复与疲劳估算中的主观一项。")
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.tertiary)
-                    .lineLimit(3)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func checkInLine(_ title: String, _ value: Int) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.system(size: 11))
-                .foregroundStyle(style.secondary)
-            Spacer(minLength: 4)
-            Text("\(value)")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-        }
-    }
-}
-
-// MARK: - Recent ride module
-
-struct RecentRideModuleContent: View {
-    @EnvironmentObject private var model: InraAppModel
-    let style: SummaryTileStyle
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            if let ride = model.rides.first {
-                if width < 105 {
-                    micro(ride, width: width, height: height)
-                } else if height < 95 {
-                    compact(ride, width: width)
-                } else if width > 250 && height >= 100 {
-                    wide(ride, width: width, height: height)
-                } else if height > width * 1.35 {
-                    tall(ride, width: width, height: height)
-                } else {
-                    regular(ride, width: width, height: height)
-                }
-            } else {
-                emptyState(width: width, height: height)
-            }
-        }
-    }
-
-    private func emptyState(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 5) {
-                Image(systemName: "bicycle")
-                    .foregroundStyle(Color.inraAccent)
-                Text("最近骑行")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(style.primary)
-            }
-            Spacer(minLength: 0)
-            Text("还没有骑行记录")
-                .font(.system(size: width < 160 ? 13 : 17, weight: .semibold))
-                .foregroundStyle(style.primary)
-            Text("连接 iGPSPORT 后自动同步")
-                .font(.system(size: 10))
-                .foregroundStyle(style.secondary)
-                .lineLimit(2)
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func compact(_ ride: RideSummary, width: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ride.displayTitle)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text(InraFormat.shortDate(ride.startAt))
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 5)
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(InraFormat.distance(ride.distanceM))
-                    .font(.system(size: 19, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(InraFormat.compactDuration(ride.durationSec))
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-            }
-        }
-        .frame(width: width, alignment: .leading)
-    }
-
-    private func micro(_ ride: RideSummary, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: "bicycle")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.inraAccent)
-                Text("骑行")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Text(InraFormat.distance(ride.distanceM))
-                .font(.system(size: height > 120 ? 19 : 15, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-            if height > 120 {
-                Text(InraFormat.compactDuration(ride.durationSec))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func header(_ ride: RideSummary) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: "bicycle")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.inraAccent)
-            Text("最近骑行")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(style.primary)
-            Spacer(minLength: 4)
-            Text(InraFormat.shortDate(ride.startAt))
-                .font(.system(size: 10))
-                .foregroundStyle(style.secondary)
-                .lineLimit(1)
-        }
-    }
-
-    private func regular(_ ride: RideSummary, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            header(ride)
-            Spacer(minLength: 0)
-            Text(InraFormat.distance(ride.distanceM))
-                .font(.system(size: min(37, max(25, width * 0.23)), weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(ride.displayTitle)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(style.secondary)
-                .lineLimit(2)
-            HStack(spacing: 8) {
-                statChip("时长", InraFormat.compactDuration(ride.durationSec))
-                if let power = ride.avgPower {
-                    statChip("功率", InraFormat.watts(power))
-                }
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func wide(_ ride: RideSummary, width: CGFloat, height: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                header(ride)
-                Text(ride.displayTitle)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text(InraFormat.distance(ride.distanceM))
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text("距离")
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 8) {
-                detailPair("时长", InraFormat.compactDuration(ride.durationSec))
-                detailPair("平均功率", InraFormat.watts(ride.avgPower))
-                detailPair("平均心率", InraFormat.bpm(ride.avgHR))
-                detailPair("TSS", ride.tss.map { String(format: "%.1f", $0) } ?? "—")
-                if height > 170 {
-                    detailPair("踏频", ride.avgCadence.map { String(format: "%.0f rpm", $0) } ?? "—")
-                    detailPair("热量", ride.calories.map { String(format: "%.0f kcal", $0) } ?? "—")
-                }
-            }
-            .frame(width: min(132, width * 0.38))
-        }
-        .frame(width: width, height: height, alignment: .leading)
-    }
-
-    private func tall(_ ride: RideSummary, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            header(ride)
-            Text(ride.displayTitle)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(style.primary)
-                .lineLimit(2)
-            Text(InraFormat.distance(ride.distanceM))
-                .font(.system(size: 38, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            Text("距离")
-                .font(.system(size: 10))
-                .foregroundStyle(style.secondary)
-            Spacer(minLength: 4)
-            VStack(alignment: .leading, spacing: 6) {
-                detailPair("时长", InraFormat.compactDuration(ride.durationSec))
-                detailPair("平均功率", InraFormat.watts(ride.avgPower))
-                detailPair("平均心率", InraFormat.bpm(ride.avgHR))
-                detailPair("TSS", ride.tss.map { String(format: "%.1f", $0) } ?? "—")
-                detailPair("踏频", ride.avgCadence.map { String(format: "%.0f rpm", $0) } ?? "—")
-                detailPair("热量", ride.calories.map { String(format: "%.0f kcal", $0) } ?? "—")
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func statChip(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title)
-                .font(.system(size: 9))
-                .foregroundStyle(style.secondary)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-        }
-    }
-
-    private func detailPair(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(title)
-                .font(.system(size: 10.5))
-                .foregroundStyle(style.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-    }
-}
-
-// MARK: - Apple workout module
-
-struct AppleWorkoutModuleContent: View {
-    @EnvironmentObject private var model: InraAppModel
-    let style: SummaryTileStyle
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            if let workout = model.health.latestWorkout {
-                if width < 105 {
-                    micro(workout, width: width, height: height)
-                } else if height < 95 {
-                    compact(workout, width: width)
-                } else if width > 250 && height >= 100 {
-                    wide(workout, width: width, height: height)
-                } else {
-                    regular(workout, width: width, height: height)
-                }
-            } else {
-                if width < 105 {
-                    microEmpty(width: width, height: height)
-                } else {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Apple 健身")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(style.primary)
-                        Spacer(minLength: 0)
-                        Text("还没有 Apple 健身训练")
-                            .font(.system(size: width < 160 ? 13 : 16, weight: .semibold))
-                            .foregroundStyle(style.primary)
-                        Text("Apple Watch 或其他 App 写入的训练会显示在这里")
-                            .font(.system(size: 10))
-                            .foregroundStyle(style.secondary)
-                            .lineLimit(3)
-                    }
-                    .frame(width: width, height: height, alignment: .topLeading)
-                }
-            }
-        }
-    }
-
-    private func micro(_ workout: HealthWorkoutSummary, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "figure.run")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.inraAccentSecondary)
-            Spacer(minLength: 0)
-            Text(InraFormat.compactDuration(workout.durationSec))
-                .font(.system(size: height > 120 ? 17 : 14, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            if height > 120 {
-                Text("时长")
-                    .font(.system(size: 9))
-                    .foregroundStyle(style.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func microEmpty(width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "figure.run")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.inraAccentSecondary)
-            Spacer(minLength: 0)
-            Text("Apple 健身")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(style.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-            if height > 120 {
-                Text("暂无训练")
-                    .font(.system(size: 9))
-                    .foregroundStyle(style.secondary)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func compact(_ workout: HealthWorkoutSummary, width: CGFloat) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(workout.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text(InraFormat.shortDate(workout.start))
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-            }
-            Spacer(minLength: 5)
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(InraFormat.compactDuration(workout.durationSec))
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(1)
-                Text("时长")
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-            }
-        }
-        .frame(width: width, alignment: .leading)
-    }
-
-    private func regular(_ workout: HealthWorkoutSummary, width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: "figure.run")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.inraAccentSecondary)
-                Text("Apple 健身")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                Spacer(minLength: 4)
-                Text(InraFormat.shortDate(workout.start))
-                    .font(.system(size: 10))
-                    .foregroundStyle(style.secondary)
-            }
-            Spacer(minLength: 0)
-            Text(workout.title)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(style.primary)
-                .lineLimit(2)
-            Text(InraFormat.compactDuration(workout.durationSec))
-                .font(.system(size: 28, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.primary)
-            Text("时长")
-                .font(.system(size: 10))
-                .foregroundStyle(style.secondary)
-            if let calories = workout.calories {
-                Text("\(String(format: "%.0f", calories)) kcal")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(style.secondary)
-            }
-        }
-        .frame(width: width, height: height, alignment: .topLeading)
-    }
-
-    private func wide(_ workout: HealthWorkoutSummary, width: CGFloat, height: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 5) {
-                    Image(systemName: "figure.run")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.inraAccentSecondary)
-                    Text("Apple 健身")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(style.primary)
-                }
-                Text(workout.title)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(style.primary)
-                    .lineLimit(2)
-                Text(InraFormat.shortDate(workout.start))
-                    .font(.system(size: 11))
-                    .foregroundStyle(style.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .leading, spacing: 8) {
-                appleDetail("时长", InraFormat.compactDuration(workout.durationSec))
-                appleDetail("卡路里", workout.calories.map { String(format: "%.0f kcal", $0) } ?? "—")
-            }
-            .frame(width: min(132, width * 0.38))
-        }
-        .frame(width: width, height: height, alignment: .leading)
-    }
-
-    private func appleDetail(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.system(size: 10.5))
-                .foregroundStyle(style.secondary)
-            Spacer(minLength: 4)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(style.primary)
-                .lineLimit(1)
-        }
     }
 }

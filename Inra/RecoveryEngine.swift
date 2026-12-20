@@ -114,6 +114,64 @@ struct RecoveryAssessment: Equatable {
     static let empty = RecoveryAssessment()
 }
 
+extension RecoveryAssessment {
+
+    /// A modelled day curve for the experimental Body Battery v0 estimate.
+    ///
+    /// v0 stores only the morning start and the current value. For the summary
+    /// trend card we fill the shape between them: an overnight recharge toward
+    /// the morning value, then the awake decline that ends at the current value.
+    /// These points are derived estimates, not measured battery samples.
+    var bodyBatteryTimeline: [TrendPoint] {
+        guard let morning = bodyBatteryMorning,
+              let current = bodyBatteryCurrent,
+              let wakeTime else { return [] }
+
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: computedAt)
+        let end = computedAt
+        guard end > dayStart else { return [] }
+
+        let wake = min(max(wakeTime, dayStart), end)
+        let nightLow = max(5, min(morning, Int((Double(morning) * 0.57).rounded())))
+        var points: [TrendPoint] = []
+
+        func append(_ date: Date, _ value: Double) {
+            guard points.last?.date != date else { return }
+            points.append(TrendPoint(date: date, value: value, segment: 0))
+        }
+
+        // Overnight recharge: midnight low → morning start.
+        if wake > dayStart {
+            let nightSpan = wake.timeIntervalSince(dayStart)
+            var date = dayStart
+            while date < wake {
+                let progress = min(max(date.timeIntervalSince(dayStart) / nightSpan, 0), 1)
+                let eased = progress * progress * (3 - 2 * progress)
+                let value = Double(nightLow) + Double(morning - nightLow) * eased
+                append(date, value)
+                date = calendar.date(byAdding: .minute, value: 30, to: date) ?? date.addingTimeInterval(1800)
+            }
+        }
+        append(wake, Double(morning))
+
+        // Awake decline: morning start → current estimate.
+        let awakeSpan = end.timeIntervalSince(wake)
+        guard awakeSpan > 0 else { return points }
+        var date = wake
+        while true {
+            guard let next = calendar.date(byAdding: .minute, value: 30, to: date),
+                  next < end else { break }
+            let progress = min(max(next.timeIntervalSince(wake) / awakeSpan, 0), 1)
+            let value = Double(morning) - Double(morning - current) * progress
+            append(next, value)
+            date = next
+        }
+        append(end, Double(current))
+        return points
+    }
+}
+
 enum RecoveryEngine {
     static let hrvWeight = 0.40
     static let rhrWeight = 0.20

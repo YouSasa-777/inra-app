@@ -205,6 +205,32 @@ struct BodyBatteryDetailView: View {
                     }
                 }
 
+                if assessment.bodyBatteryTimeline.count >= 2 {
+                    InraCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            InraSectionTitle(title: "今天的走向", caption: "估算轨迹 · 00:00 → 现在")
+                            SummarySparkline(
+                                points: assessment.bodyBatteryTimeline,
+                                baseline: nil,
+                                tint: Color.inraAccent,
+                                lineWidth: 2.0
+                            )
+                            .frame(height: 150)
+                            HStack {
+                                Text("00:00")
+                                Spacer(minLength: 8)
+                                Text("现在")
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(Color.inraTertiaryText)
+                            Text("这张图按晨间起点、当前估算回推。夜间回升是模型形状，不是连续测量的电量。")
+                                .font(.caption2)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+
                 if assessment.bodyBatteryCurrent != nil {
                     InraCard {
                         VStack(alignment: .leading, spacing: 12) {
