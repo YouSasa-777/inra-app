@@ -37,7 +37,7 @@ const MODULES = {
     unit: "ms",
     badge: "高于基线",
     context: "+22% vs 60 天基线",
-    contextShort: "+22%",
+    contextShort: "+22% 基线",
     facts: [["60 天基线", "51.3 ms"], ["近期 vs 基线", "+22%"], ["有效日", "7 天"], ["最近读数", "82.6 ms"]],
     series: HRV_SERIES,
     chartMin: 30,
@@ -81,7 +81,7 @@ const MODULES = {
     unit: "次/分",
     badge: "低于基线",
     context: "−5.5 vs 60 天基线",
-    contextShort: "−5.5",
+    contextShort: "−5.5 基线",
     facts: [["60 天基线", "58.5"], ["较基线", "−5.5"], ["最近读数", "09:24"], ["有效日", "7 天"]],
     series: [59, 58, 57, 58, 56, 55, 53],
     chartMin: 45,
@@ -336,6 +336,33 @@ function chartSVG(module, options) {
     '<path class="chart-line" d="' + line + '"></path>' + dots + "</svg>";
 }
 
+// A narrow vertical chart for 1×2 tiles: time runs top → bottom, value runs left → right.
+function verticalChartSVG(module) {
+  const width = 60;
+  const height = 90;
+  const padX = 6;
+  const padY = 3;
+  const values = module.series;
+  const span = Math.max(module.chartMax - module.chartMin, 0.0001);
+  const pts = values.map(function (value, index) {
+    return {
+      x: padX + (width - padX * 2) * (value - module.chartMin) / span,
+      y: padY + (height - padY * 2) * index / (values.length - 1)
+    };
+  });
+  const line = pts.map(function (point, index) {
+    return (index ? "L" : "M") + point.x.toFixed(2) + " " + point.y.toFixed(2);
+  }).join(" ");
+  const area = line + " L" + padX + " " + (height - padY) + " L" + padX + " " + padY + " Z";
+  const last = pts[pts.length - 1];
+  const baselineX = module.baseline == null ? null : padX + (width - padX * 2) * (module.baseline - module.chartMin) / span;
+  const baseline = baselineX == null ? "" :
+    '<line class="chart-baseline" x1="' + baselineX.toFixed(2) + '" x2="' + baselineX.toFixed(2) + '" y1="' + padY + '" y2="' + (height - padY) + '"></line>';
+  return '<svg class="trend-chart vertical-chart" viewBox="0 0 ' + width + " " + height + '" preserveAspectRatio="none" role="img" aria-label="' +
+    escapeHTML(module.chartAria) + '"><path class="chart-area" d="' + area + '"></path>' + baseline +
+    '<path class="chart-line" d="' + line + '"></path><circle class="chart-dot" cx="' + last.x.toFixed(2) + '" cy="' + last.y.toFixed(2) + '" r="2.2"></circle></svg>';
+}
+
 function renderModule(entry, index) {
   const module = MODULES[entry.kind];
   const size = sizeParts(entry.size);
@@ -349,7 +376,8 @@ function renderModule(entry, index) {
   if (size.width === 1 && size.height === 2) {
     return "<button " + base + ">" +
       '<span class="m12-head">' + icon(module.icon) + escapeHTML(module.short) + "</span>" +
-      '<span class="m12-value" style="font-size:' + valueFont(module.value, 31) + 'px">' + escapeHTML(module.value) + "</span>" +
+      '<span class="m12-value" style="font-size:' + valueFont(module.value, 29) + 'px"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
+      '<span class="m12-trend">' + verticalChartSVG(module) + "</span>" +
       '<span class="m12-context">' + escapeHTML(module.contextShort) + "</span></button>";
   }
   if (size.width === 2 && size.height === 2) {
