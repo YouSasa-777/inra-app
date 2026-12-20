@@ -82,32 +82,11 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
                     )
                 )
 
-                // A soft frosted veil falls away below the header. It only
-                // becomes visible once the title starts moving upward.
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .frame(width: width, height: topInset + 76)
-                    .mask {
-                        LinearGradient(
-                            stops: [
-                                .init(color: .black, location: 0),
-                                .init(color: .black, location: 0.60),
-                                .init(color: .black.opacity(0.5), location: 0.80),
-                                .init(color: .clear, location: 1),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
+                // Seamless frosted gradient: full width, no capsule edge, and
+                // a soft fall-off that blends into the scrolling content.
+                InraFrostedGradientBackground()
+                    .frame(width: width, height: topInset + 96)
                     .opacity(eased)
-                    .allowsHitTesting(false)
-
-                InraLiquidGlassBar()
-                    .frame(height: barHeight)
-                    .padding(.horizontal, 12)
-                    .padding(.top, headerTop)
-                    .opacity(eased)
-                    .scaleEffect(0.965 + 0.035 * eased, anchor: .top)
                     .allowsHitTesting(false)
 
                 Text(title)
@@ -214,48 +193,38 @@ extension InraPageScaffold where Actions == EmptyView {
     }
 }
 
-private struct InraLiquidGlassBar: View {
+/// Full-width frosted gradient used behind the compact title. There is no
+/// outline, rounded capsule or hard bottom edge: the blur and a canvas-tinted
+/// gradient both fade continuously into the content below.
+private struct InraFrostedGradientBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 24, style: .continuous)
-            .fill(.ultraThinMaterial)
-            .overlay {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.13 : 0.46),
-                                Color.white.opacity(0.02),
-                                Color.inraAccentSecondary.opacity(colorScheme == .dark ? 0.12 : 0.055),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.42 : 0.92),
-                                Color.white.opacity(0.06),
-                                Color.white.opacity(colorScheme == .dark ? 0.24 : 0.55),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.9
-                    )
-            }
-            .overlay(alignment: .top) {
-                Capsule()
-                    .fill(Color.white.opacity(colorScheme == .dark ? 0.22 : 0.72))
-                    .frame(width: 56, height: 1)
-                    .padding(.top, 1.2)
-                    .blur(radius: 0.2)
-            }
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.10), radius: 18, x: 0, y: 9)
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+            LinearGradient(
+                colors: [
+                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.50 : 0.42),
+                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.20 : 0.16),
+                    Color.inraCanvas.opacity(0.0),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .black, location: 0.0),
+                    .init(color: .black, location: 0.56),
+                    .init(color: .black.opacity(0.80), location: 0.75),
+                    .init(color: .black.opacity(0.30), location: 0.90),
+                    .init(color: .clear, location: 1.0),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
     }
 }
