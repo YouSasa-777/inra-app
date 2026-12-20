@@ -124,54 +124,69 @@ private struct ThemeWatercolorBlob {
 
 private struct ThemeWatercolorArt: View {
     let theme: InraThemeColor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { proxy in
-            let w = proxy.size.width
-            let h = proxy.size.height
-            let colors = theme.previewSwatches
-            let index = InraThemeColor.allCases.firstIndex(of: theme) ?? 0
-            let mirrored = index % 2 == 1
-            let blobs = [
-                ThemeWatercolorBlob(color: colors[1], x: 0.77, y: 0.18, width: 0.64, height: 0.86, blur: 18, opacity: 0.96),
-                ThemeWatercolorBlob(color: colors[2], x: 0.62, y: 0.56, width: 0.56, height: 0.78, blur: 19, opacity: 0.88),
-                ThemeWatercolorBlob(color: colors[3], x: 0.86, y: 0.90, width: 0.50, height: 0.64, blur: 17, opacity: 0.90),
-                ThemeWatercolorBlob(color: colors[4], x: 0.34, y: 0.82, width: 0.42, height: 0.50, blur: 20, opacity: 0.58),
-                ThemeWatercolorBlob(color: colors[1], x: 0.44, y: 0.22, width: 0.38, height: 0.44, blur: 22, opacity: 0.36)
-            ]
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
+            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
 
-            ZStack {
-                LinearGradient(
-                    colors: [colors[0], colors[0].opacity(0.88), colors[3].opacity(0.55)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+            GeometryReader { proxy in
+                let w = proxy.size.width
+                let h = proxy.size.height
+                let colors = theme.previewSwatches
+                let index = InraThemeColor.allCases.firstIndex(of: theme) ?? 0
+                let mirrored = index % 2 == 1
+                let blobs = [
+                    ThemeWatercolorBlob(color: colors[1], x: 0.77, y: 0.18, width: 0.64, height: 0.86, blur: 18, opacity: 0.96),
+                    ThemeWatercolorBlob(color: colors[2], x: 0.62, y: 0.56, width: 0.56, height: 0.78, blur: 19, opacity: 0.88),
+                    ThemeWatercolorBlob(color: colors[3], x: 0.86, y: 0.90, width: 0.50, height: 0.64, blur: 17, opacity: 0.90),
+                    ThemeWatercolorBlob(color: colors[4], x: 0.34, y: 0.82, width: 0.42, height: 0.50, blur: 20, opacity: 0.58),
+                    ThemeWatercolorBlob(color: colors[1], x: 0.44, y: 0.22, width: 0.38, height: 0.44, blur: 22, opacity: 0.36)
+                ]
 
-                ForEach(Array(blobs.enumerated()), id: \.offset) { _, blob in
-                    Ellipse()
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    blob.color.opacity(blob.opacity),
-                                    blob.color.opacity(blob.opacity * 0.62),
-                                    blob.color.opacity(0)
-                                ],
-                                center: .center,
-                                startRadius: 0,
-                                endRadius: max(w * blob.width, h * blob.height) * 0.56
+                ZStack {
+                    LinearGradient(
+                        colors: [colors[0], colors[0].opacity(0.88), colors[3].opacity(0.55)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+
+                    ForEach(Array(blobs.enumerated()), id: \.offset) { offset, blob in
+                        let phase = Double(offset) * 1.57 + Double(index) * 0.83
+                        let angle = time * (0.24 + Double(offset) * 0.035 + Double(index % 2) * 0.05) + phase
+                        let baseX = w * (mirrored ? 1 - blob.x : blob.x)
+                        let baseY = h * blob.y
+                        let driftX = CGFloat(sin(angle)) * w * (0.052 + CGFloat(offset % 3) * 0.016)
+                        let driftY = CGFloat(cos(angle * 0.86 + 0.9)) * h * (0.062 + CGFloat((offset + 1) % 3) * 0.012)
+                        let scale = 1 + CGFloat(sin(angle * 0.73 + 0.6)) * 0.085
+
+                        Ellipse()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        blob.color.opacity(blob.opacity),
+                                        blob.color.opacity(blob.opacity * 0.62),
+                                        blob.color.opacity(0)
+                                    ],
+                                    center: .center,
+                                    startRadius: 0,
+                                    endRadius: max(w * blob.width, h * blob.height) * 0.56
+                                )
                             )
-                        )
-                        .frame(width: w * blob.width, height: h * blob.height)
-                        .position(x: w * (mirrored ? 1 - blob.x : blob.x), y: h * blob.y)
-                        .blur(radius: blob.blur)
-                }
+                            .frame(width: w * blob.width, height: h * blob.height)
+                            .scaleEffect(scale)
+                            .rotationEffect(.degrees(sin(angle * 0.62) * 14))
+                            .position(x: baseX + driftX, y: baseY + driftY)
+                            .blur(radius: blob.blur)
+                    }
 
-                RadialGradient(
-                    colors: [Color.white.opacity(0.36), Color.white.opacity(0.10), Color.white.opacity(0)],
-                    center: UnitPoint(x: 0.18, y: 0.28),
-                    startRadius: 0,
-                    endRadius: max(w, h) * 0.72
-                )
+                    RadialGradient(
+                        colors: [Color.white.opacity(0.36), Color.white.opacity(0.10), Color.white.opacity(0)],
+                        center: UnitPoint(x: 0.18, y: 0.28),
+                        startRadius: 0,
+                        endRadius: max(w, h) * 0.72
+                    )
+                }
             }
         }
     }
