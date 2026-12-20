@@ -613,12 +613,12 @@ private struct SummarySizedModuleContent: View {
     private var standard: some View {
         VStack(alignment: .leading, spacing: 4) {
             header()
-            valueLine(base: 38)
-            if !snapshot.context.isEmpty {
-                contextText(lineLimit: 3)
-            }
-            Spacer(minLength: 2)
             if snapshot.points.count >= 2 {
+                valueLine(base: 38)
+                if !snapshot.context.isEmpty {
+                    contextText(lineLimit: 3)
+                }
+                Spacer(minLength: 2)
                 SummarySparkline(
                     points: snapshot.points,
                     baseline: snapshot.baseline,
@@ -626,6 +626,12 @@ private struct SummarySizedModuleContent: View {
                 )
                 .frame(height: 35)
                 .padding(.top, 2)
+            } else {
+                Spacer(minLength: 2)
+                valueLine(base: 38)
+                if !snapshot.context.isEmpty {
+                    contextText(lineLimit: 3)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -678,8 +684,8 @@ private struct SummarySizedModuleContent: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
                 header(fullTitle: true)
+                Spacer(minLength: 2)
                 valueLine(base: 44)
-                    .padding(.top, 6)
             }
             .frame(width: 108, alignment: .topLeading)
 
@@ -697,8 +703,8 @@ private struct SummarySizedModuleContent: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
                 header(fullTitle: true)
+                Spacer(minLength: 2)
                 valueLine(base: 44)
-                    .padding(.top, 6)
                 if !snapshot.context.isEmpty {
                     contextText(lineLimit: 3)
                         .padding(.top, 3)
@@ -731,8 +737,8 @@ private struct SummarySizedModuleContent: View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 header(fullTitle: true)
+                Spacer(minLength: 2)
                 valueLine(base: 44)
-                    .padding(.top, 8)
                 if !snapshot.context.isEmpty {
                     contextText(lineLimit: 3)
                         .padding(.top, 3)
@@ -819,9 +825,8 @@ private struct SummaryFactList: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
-                .padding(.vertical, 6)
+                .frame(maxHeight: .infinity)
             }
-            Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
     }
