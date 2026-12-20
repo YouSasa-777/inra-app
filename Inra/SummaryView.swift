@@ -218,6 +218,7 @@ struct SummaryModuleTile: View {
     @ViewBuilder
     private var linkedContent: some View {
         let body = SummaryModuleBody(kind: config.kind, style: style)
+            .contentShape(Rectangle())
         switch config.kind {
         case .checkIn:
             NavigationLink {
