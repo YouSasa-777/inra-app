@@ -984,7 +984,7 @@ struct SummaryBodyBatteryDayChart: View {
         let level = min(max(point.value / 100.0, 0), 1)
         // Keep the plot lower inside the tile so it balances the value block
         // anchored at the bottom-left instead of crowding the title row.
-        let topPad: CGFloat = 20
+        let topPad: CGFloat = 40
         let bottomPad: CGFloat = 2
         return CGPoint(
             x: width * CGFloat(fraction),
