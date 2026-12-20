@@ -25,6 +25,9 @@ extension Color {
 
     static let inraCanvas = Color.inraDynamic(light: 0xF4F2F7, dark: 0x07060B)
     static let inraCard = Color.inraDynamic(light: 0xFFFFFF, dark: 0x15131C)
+    /// Apple Health-style grouped card surface: white in light mode, #1C1C1E in dark.
+    static let inraModuleCard = Color.inraDynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let inraModuleStroke = Color.inraDynamic(light: 0xE5E5EA, dark: 0x2C2C2E)
     static let inraField = Color.inraDynamic(light: 0xF3F0F7, dark: 0x211D2B)
     static let inraBackground = Color.inraDynamic(light: 0xF4F2F7, dark: 0x07060B)
     static let inraText = Color(uiColor: .label)

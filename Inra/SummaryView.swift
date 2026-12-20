@@ -341,10 +341,10 @@ struct SummaryTileBackground: View {
         switch style {
         case .standard:
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(Color.inraCard)
+                .fill(Color.inraModuleCard)
                 .overlay {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Color.inraSeparator.opacity(0.8), lineWidth: 0.6)
+                        .strokeBorder(Color.inraModuleStroke.opacity(0.75), lineWidth: 0.6)
                 }
                 .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         case .hero:
