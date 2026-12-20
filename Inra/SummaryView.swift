@@ -144,19 +144,11 @@ struct SummaryView: View {
 
     private var statusFooter: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("长按任意模块进入布局编辑 · 直接拖动换位 · 拖动右下角实心三角调整大小")
-                .font(.caption2)
-                .foregroundStyle(Color.inraTertiaryText)
-                .fixedSize(horizontal: false, vertical: true)
             if !model.healthStatus.hasPrefix("已更新") {
                 Text(model.healthStatus)
                     .font(.caption2)
                     .foregroundStyle(Color.inraTertiaryText)
             }
-            Text(model.healthHistoryStatus)
-                .font(.caption2)
-                .foregroundStyle(Color.inraTertiaryText)
-                .fixedSize(horizontal: false, vertical: true)
             if let error = model.storeError {
                 Text(error)
                     .font(.caption)
