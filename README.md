@@ -1,10 +1,12 @@
 # Inra
 
-一个只用于自用的 iOS 健康、训练与饮食应用。目前 **M1 已全部通过，下一步进入 M2（恢复 / HRV 基线 / 身体电量）**。
+一个只用于自用的 iOS 健康、训练与饮食应用。**M0 / M1 已通过；M2 功能已落地、待验收收口。** 下一步先完成 M2 验收，再进入 **M3 可信与可读**。
 
 ## 项目计划与验证记录
 
-- [产品与开发路线图 v0.7](docs/ROADMAP.md)
+- [产品与开发路线图 v0.8（2026-12-20 调研后的重排）](docs/ROADMAP.md)
+- [2026-12 竞品调研：Apple 健康 / 健身 / Garmin Connect / Intervals.icu / Riduck](docs/COMPETITIVE-RESEARCH-2026-12.md)
+- [已归档路线图 v0.7](docs/archive/ROADMAP-v0.7.md)
 - [M0 路线 C 验证记录](docs/M0-C-RUNBOOK.md)
 - [M1 验收记录](docs/M1-RESULT.md)
 
@@ -23,19 +25,23 @@
 
 ## 当前内容
 
-- `Inra/RootView.swift`：五标签根视图（今日 / 身体 / 运动 / 体能 / 我的），标签显示项可自定义并持久化。
-- `Inra/TodayView.swift`、`BodyView.swift`、`TrainingView.swift`、`CapacityView.swift`、`SettingsView.swift`：正式界面与导航栏修改。
+- `Inra/RootView.swift`：五标签根视图（摘要 / 身体 / 运动 / 体能 / 我的），标签显示项可自定义并持久化。
+- `Inra/SummaryView.swift`、`SummaryModules.swift`、`SummaryLayoutEditorView.swift`：模块化摘要、长按布局编辑、独立模块详情入口。
+- `Inra/RecoveryEngine.swift`、`RecoveryViews.swift`、`ModuleDetailViews.swift`：恢复 / 疲劳 / 身体电量 / HRV / 静息心率 / 睡眠等指标与各自详情页。
+- `Inra/BodyView.swift`、`TrainingView.swift`、`CapacityView.swift`、`SettingsView.swift`：正式界面与导航栏修改。
 - `Inra/IGPSPORTClient.swift`、`FITParser.swift`、`Models.swift`、`InraAppModel.swift`：iGPSPORT 同步、Keychain、FIT 解析、训练区间配置和状态管理。
 - `Inra/RideDatabase.swift`、`RideExporter.swift`、`RawRideView.swift`：SQLite 骑行/健康样本、原始浏览器、CSV/JSON 导出。
 - `Inra/HealthSummaryService.swift`、`HealthKitSyncService.swift`、`HealthKitWriter.swift`：HealthKit 读取/锚定历史、完整写回。
 - `Inra/HealthProbeView.swift`：M0 诊断探针（保留，不再作为首页）；`Inra/Inra.entitlements`：HealthKit entitlement。
 - `.github/workflows/m0-unsigned-ipa.yml`、`scripts/ci/build-ios-unsigned.sh`：GitHub Actions `xcode-27` 云端编译未签名 IPA；Impactor 本地签名安装。
-- `Inra/Assets.xcassets/AppIcon.appiconset/`：App 图标「04 Radiance」；设计源稿与对照见 [图标设计](design/icon-concepts/)。
+- `Inra/Assets.xcassets/`：默认与备选 App 图标、主题色资源；设计源稿与对照见 [图标设计](design/icon-concepts/)。
+- `Inra/InraPageScaffold.swift`、`InraAppearance.swift`、`AppearanceSettingsViews.swift`：滚动联动标题、无缝磨砂顶部、外观与主题设置。
 
 ## 下一步
 
-1. 进入 M2：近期 HRV 水平（7 天有效样本 vs 60 天基线）、恢复程度、身体电量 v0。
-2. 每日主观打卡（精力/疲劳/酸痛/压力）、7/30/90 天趋势、Light/Dark 验收。
-3. 详细范围和验收见 [路线图 v0.7](docs/ROADMAP.md)。
+1. **M2 收口**：14 天真实数据、缺数据/无权限、Light/Dark、Dynamic Type、VoiceOver 与稳定性验收；产出 `docs/M2-RESULT.md`。
+2. **M3 可信与可读**：来源/样本/置信度统一组件、解释卡、交互式趋势图、规则洞察、HealthKit 授权范围提示。
+3. 之后按新路线图推进 **M4 骑行专业分析 → M5 跨来源与数据自由 → M6 力量 → M7 饮食 → M8 洞察与教练 → M9 个人 1.0**。
+4. 详细范围和验收见 [路线图 v0.8](docs/ROADMAP.md)；为什么重排见 [竞品调研](docs/COMPETITIVE-RESEARCH-2026-12.md)。
 
 > 安全提醒：构建机登录凭据、Apple ID 数据和下载的临时工具都只放在已被 `.gitignore` 忽略的本地目录（`.gh-config/`、`.downloads/`），不要提交到仓库。Apple ID 密码和双重验证码只在本机终端输入，不发给任何人。
