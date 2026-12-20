@@ -220,8 +220,12 @@ struct SummaryModuleTile: View {
         let body = SummaryModuleBody(kind: config.kind, style: style)
         switch config.kind {
         case .checkIn:
-            Button(action: onCheckIn) { body }
-                .buttonStyle(.plain)
+            NavigationLink {
+                MorningCheckInDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
         case .recentRide:
             if let ride = model.rides.first {
                 NavigationLink {
@@ -233,22 +237,69 @@ struct SummaryModuleTile: View {
             } else {
                 body
             }
-        case .recovery, .bodyBattery, .fatigue, .trainingLoad:
+        case .recovery:
             NavigationLink {
                 RecoveryDetailView()
             } label: {
                 body
             }
             .buttonStyle(.plain)
-        case .hrv, .restingHR, .sleep:
+        case .bodyBattery:
             NavigationLink {
-                RecoveryTrendsView()
+                BodyBatteryDetailView()
             } label: {
                 body
             }
             .buttonStyle(.plain)
-        case .steps, .appleWorkout:
-            body
+        case .fatigue:
+            NavigationLink {
+                FatigueDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
+        case .trainingLoad:
+            NavigationLink {
+                TrainingLoadDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
+        case .hrv:
+            NavigationLink {
+                HRVDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
+        case .restingHR:
+            NavigationLink {
+                RestingHeartRateDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
+        case .sleep:
+            NavigationLink {
+                SleepDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
+        case .steps:
+            NavigationLink {
+                StepsDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
+        case .appleWorkout:
+            NavigationLink {
+                AppleWorkoutDetailView()
+            } label: {
+                body
+            }
+            .buttonStyle(.plain)
         }
     }
 

@@ -13,7 +13,12 @@ struct CapacityView: View {
                     InraEyebrow(text: "训练积累")
                         .padding(.horizontal, 2)
 
-                    heroCard
+                    NavigationLink {
+                        CyclingCapacityDetailView()
+                    } label: {
+                        heroCard
+                    }
+                    .buttonStyle(.plain)
 
                     if model.rides.isEmpty {
                         emptyCard
@@ -26,34 +31,54 @@ struct CapacityView: View {
                             alignment: .leading,
                             spacing: 12
                         ) {
-                            BodyMetricCard(
-                                icon: "clock.arrow.circlepath",
-                                title: "最近 7 天",
-                                value: "\(recentRides.count)",
-                                unit: "次",
-                                caption: "最近 7 天骑行"
-                            )
-                            BodyMetricCard(
-                                icon: "calendar",
-                                title: "最近 7 天里程",
-                                value: InraFormat.decimal(recentDistanceM / 1000.0),
-                                unit: "km",
-                                caption: "最近 7 天累计"
-                            )
-                            BodyMetricCard(
-                                icon: "bolt.fill",
-                                title: "最高平均功率",
-                                value: InraFormat.watts(bestAveragePower),
-                                unit: "",
-                                caption: "已同步骑行中的单次最高值"
-                            )
-                            BodyMetricCard(
-                                icon: "chart.bar.fill",
-                                title: "最高标准化功率",
-                                value: InraFormat.watts(bestNormalizedPower),
-                                unit: "",
-                                caption: "已同步骑行中的单次最高值"
-                            )
+                            NavigationLink {
+                                RecentRidesCountDetailView()
+                            } label: {
+                                BodyMetricCard(
+                                    icon: "clock.arrow.circlepath",
+                                    title: "最近 7 天",
+                                    value: "\(recentRides.count)",
+                                    unit: "次",
+                                    caption: "最近 7 天骑行"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            NavigationLink {
+                                RecentDistanceDetailView()
+                            } label: {
+                                BodyMetricCard(
+                                    icon: "calendar",
+                                    title: "最近 7 天里程",
+                                    value: InraFormat.decimal(recentDistanceM / 1000.0),
+                                    unit: "km",
+                                    caption: "最近 7 天累计"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            NavigationLink {
+                                BestAveragePowerDetailView()
+                            } label: {
+                                BodyMetricCard(
+                                    icon: "bolt.fill",
+                                    title: "最高平均功率",
+                                    value: InraFormat.watts(bestAveragePower),
+                                    unit: "",
+                                    caption: "已同步骑行中的单次最高值"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            NavigationLink {
+                                BestNormalizedPowerDetailView()
+                            } label: {
+                                BodyMetricCard(
+                                    icon: "chart.bar.fill",
+                                    title: "最高标准化功率",
+                                    value: InraFormat.watts(bestNormalizedPower),
+                                    unit: "",
+                                    caption: "已同步骑行中的单次最高值"
+                                )
+                            }
+                            .buttonStyle(.plain)
                         }
 
                         InraCard {

@@ -23,34 +23,54 @@ struct BodyView: View {
                         alignment: .leading,
                         spacing: 12
                     ) {
-                        BodyMetricCard(
-                            icon: "waveform.path.ecg",
-                            title: "HRV",
-                            value: InraFormat.decimal(model.health.hrv?.value),
-                            unit: "ms",
-                            caption: model.health.hrv?.date.map { "最近 \(InraFormat.shortDate($0))" } ?? "近 7 天暂无样本"
-                        )
-                        BodyMetricCard(
-                            icon: "heart.fill",
-                            title: "静息心率",
-                            value: InraFormat.bpm(model.health.restingHeartRate?.value),
-                            unit: "次/分",
-                            caption: model.health.restingHeartRate?.date.map { "最近 \(InraFormat.shortDate($0))" } ?? "近 7 天暂无样本"
-                        )
-                        BodyMetricCard(
-                            icon: "moon.stars.fill",
-                            title: "昨夜睡眠",
-                            value: sleepValue,
-                            unit: "",
-                            caption: model.health.sleepSeconds == nil ? "暂无数据或未授权" : "来自 Apple Watch 的睡眠阶段"
-                        )
-                        BodyMetricCard(
-                            icon: "figure.walk",
-                            title: "今日步数",
-                            value: stepsValue,
-                            unit: "步",
-                            caption: "今天累计"
-                        )
+                        NavigationLink {
+                            HRVDetailView()
+                        } label: {
+                            BodyMetricCard(
+                                icon: "waveform.path.ecg",
+                                title: "HRV",
+                                value: InraFormat.decimal(model.health.hrv?.value),
+                                unit: "ms",
+                                caption: model.health.hrv?.date.map { "最近 \(InraFormat.shortDate($0))" } ?? "近 7 天暂无样本"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink {
+                            RestingHeartRateDetailView()
+                        } label: {
+                            BodyMetricCard(
+                                icon: "heart.fill",
+                                title: "静息心率",
+                                value: InraFormat.bpm(model.health.restingHeartRate?.value),
+                                unit: "次/分",
+                                caption: model.health.restingHeartRate?.date.map { "最近 \(InraFormat.shortDate($0))" } ?? "近 7 天暂无样本"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink {
+                            SleepDetailView()
+                        } label: {
+                            BodyMetricCard(
+                                icon: "moon.stars.fill",
+                                title: "昨夜睡眠",
+                                value: sleepValue,
+                                unit: "",
+                                caption: model.health.sleepSeconds == nil ? "暂无数据或未授权" : "来自 Apple Watch 的睡眠阶段"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink {
+                            StepsDetailView()
+                        } label: {
+                            BodyMetricCard(
+                                icon: "figure.walk",
+                                title: "今日步数",
+                                value: stepsValue,
+                                unit: "步",
+                                caption: "今天累计"
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     if hasNoData {
@@ -63,7 +83,12 @@ struct BodyView: View {
                     }
 
                     if let workout = model.health.latestWorkout {
-                        latestWorkoutCard(workout)
+                        NavigationLink {
+                            AppleWorkoutDetailView()
+                        } label: {
+                            latestWorkoutCard(workout)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     InraCard {
@@ -188,10 +213,10 @@ struct BodyView: View {
                 .buttonStyle(.plain)
 
                 NavigationLink {
-                    RecoveryTrendsView()
+                    HRVDetailView()
                 } label: {
                     HStack {
-                        Text("查看身体趋势 · 7 / 30 / 90 天")
+                        Text("查看 HRV 详情 · 7 / 30 / 90 天")
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 11, weight: .semibold))

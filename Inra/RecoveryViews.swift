@@ -380,11 +380,9 @@ struct RecoveryDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                RecoveryHeroCard(showsDetailLink: false)
+                RecoveryScoreSummaryCard()
                 factorsCard
                 loadCard
-                fatigueCard
-                batteryCard
                 explanationCard
             }
             .padding(.horizontal, 18)
@@ -392,7 +390,7 @@ struct RecoveryDetailView: View {
             .padding(.bottom, 40)
         }
         .background(InraAmbientBackground())
-        .navigationTitle("恢复与身体电量")
+        .navigationTitle("恢复程度")
         .navigationBarTitleDisplayMode(.inline)
     }
 

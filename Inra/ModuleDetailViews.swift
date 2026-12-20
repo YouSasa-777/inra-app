@@ -1,0 +1,1211 @@
+import SwiftUI
+
+// MARK: - Shared pieces
+
+private struct ModuleDetailRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.footnote)
+                .foregroundStyle(Color.inraSecondaryText)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.footnote.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.inraText)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+private func inraRecentRides(_ rides: [RideSummary], days: Int = 7) -> [RideSummary] {
+    let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date())
+        ?? Date().addingTimeInterval(-Double(days) * 86_400)
+    return rides
+        .filter { ($0.startAt ?? .distantPast) >= cutoff }
+        .sorted { ($0.startAt ?? .distantPast) > ($1.startAt ?? .distantPast) }
+}
+
+private struct CapacityRideListCard: View {
+    let title: String
+    let caption: String
+    let rides: [RideSummary]
+    let value: (RideSummary) -> String
+
+    var body: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 0) {
+                InraSectionTitle(title: title, caption: caption)
+                ForEach(Array(rides.enumerated()), id: \.element.id) { index, ride in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Color.inraSeparator)
+                            .frame(height: 0.6)
+                            .padding(.vertical, 10)
+                    }
+                    NavigationLink {
+                        RideDetailView(ride: ride)
+                    } label: {
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(ride.displayTitle)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(Color.inraText)
+                                    .lineLimit(1)
+                                Text(InraFormat.shortDate(ride.startAt))
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
+                            Spacer(minLength: 8)
+                            Text(value(ride))
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                                .lineLimit(1)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.inraTertiaryText)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, index == 0 ? 12 : 0)
+                }
+            }
+        }
+    }
+}
+
+private struct CapacityEmptyDetailCard: View {
+    let message: String
+
+    var body: some View {
+        InraCard {
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - Recovery score
+
+struct RecoveryScoreSummaryCard: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        let assessment = model.recovery
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    InraSectionTitle(title: "恢复程度", caption: "今天的状态估算")
+                    Spacer(minLength: 8)
+                    Text(assessment.recoveryLabel)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.inraAccent)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(assessment.recoveryScore.map(String.init) ?? "—")
+                        .font(.system(size: 56, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraText)
+                    Text("/ 100")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("置信度")
+                            .font(.caption2)
+                            .foregroundStyle(Color.inraTertiaryText)
+                        Text(assessment.confidence.label)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+                if let score = assessment.recoveryScore {
+                    ProgressView(value: Double(score), total: 100)
+                        .tint(Color.inraAccent)
+                }
+                Text(assessment.guidance)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("更新于 \(assessment.computedAt.formatted(date: .omitted, time: .shortened))")
+                    .font(.caption2)
+                    .foregroundStyle(Color.inraTertiaryText)
+            }
+        }
+    }
+}
+
+// MARK: - Body battery
+
+struct BodyBatteryDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    private var assessment: RecoveryAssessment { model.recovery }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Label("身体电量", systemImage: "battery.75")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Spacer(minLength: 8)
+                            Text("实验性估算")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.inraTertiaryText)
+                        }
+
+                        if let current = assessment.bodyBatteryCurrent {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text("\(current)")
+                                    .font(.system(size: 56, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.inraText)
+                                Text("/ 100")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Color.inraSecondaryText)
+                                Spacer(minLength: 8)
+                                if let morning = assessment.bodyBatteryMorning {
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text("晨间起点")
+                                            .font(.caption)
+                                            .foregroundStyle(Color.inraSecondaryText)
+                                        Text("\(morning)")
+                                            .font(.system(size: 24, weight: .semibold, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(Color.inraText)
+                                    }
+                                }
+                            }
+                            ProgressView(value: Double(current), total: 100)
+                                .tint(Color.inraAccent)
+                            if let morning = assessment.bodyBatteryMorning {
+                                Text("晨间 \(morning) → 当前 \(current)")
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
+                        } else {
+                            Text("还没有可用的身体电量估算")
+                                .font(.system(size: 24, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Text("需要恢复分、昨夜睡眠和起床时间才能给出估算。下拉刷新后再看看。")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+
+                if assessment.bodyBatteryCurrent != nil {
+                    InraCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            InraSectionTitle(title: "今日消耗", caption: "从晨间起点到当前估算")
+                            ModuleDetailRow(
+                                title: "清醒时长",
+                                value: assessment.batteryAwakeHours.map { String(format: "%.1f 小时", $0) } ?? "—"
+                            )
+                            ModuleDetailRow(
+                                title: "今日步数",
+                                value: assessment.batterySteps.map { "\(Int($0.rounded())) 步" } ?? "—"
+                            )
+                            ModuleDetailRow(
+                                title: "今日训练",
+                                value: "\(Int(assessment.batteryTodayTSS.rounded())) TSS"
+                            )
+                            if let morning = assessment.bodyBatteryMorning,
+                               let current = assessment.bodyBatteryCurrent {
+                                ModuleDetailRow(title: "今日消耗", value: "\(max(0, morning - current)) 分")
+                            }
+                        }
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        InraSectionTitle(title: "估算方式", caption: "实验性 v0")
+                        Text("晨间 = 恢复分 × 0.65 + 睡眠分 × 0.35（限制在 5–95）。当前 = 晨间 − min(55, 清醒小时 × 2 + 今日步数 × 0.002 + 今日 TSS × 0.2)。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("只是粗略估算；白天的休息回充还没有计入，也不是 Garmin Body Battery。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("身体电量")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Fatigue
+
+struct FatigueDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        let assessment = model.recovery
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("疲劳估算")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Text("实验性")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.inraTertiaryText)
+                            Spacer(minLength: 8)
+                            Text(assessment.fatigueLabel)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(assessment.fatigueScore == nil ? Color.inraTertiaryText : Color.inraAccent)
+                        }
+
+                        if let score = assessment.fatigueScore {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text("\(score)")
+                                    .font(.system(size: 40, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.inraText)
+                                Text("/ 100")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
+                            ProgressView(value: Double(score), total: 100)
+                                .tint(Color(red: 0.95, green: 0.56, blue: 0.26))
+                            Text(score >= 50 ? "今天可优先考虑恢复" : "当前疲劳负担不高")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        } else {
+                            Text("— · 数据还不够")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+
+                        Text("晨间疲劳 50% · 近 24 小时训练负荷 30% · HRV 相对基线下降 20%。按可用项归一化；权重覆盖不足 50% 时不给分。数值越高越疲劳。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        InraFactorLine(
+                            title: "晨间疲劳",
+                            detail: model.todayCheckIn.map { "\($0.fatigue) / 5" } ?? "今天还没有打卡",
+                            score: assessment.fatigueSubjectiveComponent
+                        )
+                        InraFactorLine(
+                            title: "近 24 小时训练负荷",
+                            detail: "\(Int(assessment.loadLast24hTSS.rounded())) TSS",
+                            score: assessment.fatigueLoadComponent
+                        )
+                        InraFactorLine(
+                            title: "HRV 下降",
+                            detail: assessment.fatigueHRVDropComponent == nil
+                                ? "基线不足或没有近期样本"
+                                : "\(Int(((assessment.fatigueHRVDropComponent ?? 0) * 100).rounded()))%",
+                            score: assessment.fatigueHRVDropComponent
+                        )
+                    }
+                }
+
+                InraCard {
+                    Text("它和恢复分是两个不同的视角：疲劳高代表消耗/压力更大；恢复分还考虑睡眠和静息心率。两者都是估算值，不作为诊断依据。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("疲劳")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Training load
+
+struct TrainingLoadDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    private var assessment: RecoveryAssessment { model.recovery }
+    private var recentRides: [RideSummary] { inraRecentRides(model.rides) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        InraSectionTitle(title: "近 7 天训练负荷", caption: "已同步到 Inra 的 iGPSPORT 骑行")
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(Int(assessment.load7dTSS.rounded()))")
+                                .font(.system(size: 54, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text("TSS")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        HStack(alignment: .top, spacing: 12) {
+                            loadMetric(title: "最近 24 小时", value: "\(Int(assessment.loadLast24hTSS.rounded()))", unit: "TSS")
+                            loadMetric(title: "今日", value: "\(Int(assessment.todayLoadTSS.rounded()))", unit: "TSS")
+                            loadMetric(
+                                title: "恢复分修正",
+                                value: assessment.loadPenalty > 0 ? "−\(String(format: "%.1f", assessment.loadPenalty))" : "0",
+                                unit: "分"
+                            )
+                        }
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("训练负荷如何影响恢复")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("最近 24 小时已同步骑行的 TSS：\(Int(assessment.loadLast24hTSS.rounded())) → 扣 \(String(format: "%.1f", assessment.loadPenalty)) 分")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Color.inraText)
+                        Text("每 120 TSS 约扣 8 分，最多扣 8 分。只使用已经同步到 Inra 的 iGPSPORT 骑行；M3 会用正式的 CTL / ATL / TSB 改进这里。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                if recentRides.isEmpty {
+                    CapacityEmptyDetailCard(message: "近 7 天还没有已同步的骑行。")
+                } else {
+                    CapacityRideListCard(
+                        title: "近 7 天骑行",
+                        caption: "点按查看每次骑行详情",
+                        rides: recentRides,
+                        value: { ride in ride.tss.map { String(format: "%.0f TSS", $0) } ?? "—" }
+                    )
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("训练负荷")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func loadMetric(title: String, value: String, unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(Color.inraSecondaryText)
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value)
+                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.inraText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                Text(unit)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - HRV / resting heart rate / sleep
+
+private enum HealthMetricDetailKind {
+    case hrv
+    case restingHeartRate
+    case sleep
+
+    var title: String {
+        switch self {
+        case .hrv: return "HRV"
+        case .restingHeartRate: return "静息心率"
+        case .sleep: return "昨夜睡眠"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .hrv: return "waveform.path.ecg"
+        case .restingHeartRate: return "heart.fill"
+        case .sleep: return "moon.stars.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .hrv: return Color.inraAccent
+        default: return Color.inraAccentSecondary
+        }
+    }
+
+    var chartCaption: String {
+        switch self {
+        case .hrv: return "每日中位数 · ms"
+        case .restingHeartRate: return "每日中位数 · 次/分"
+        case .sleep: return "睡眠时长 · 小时"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .hrv:
+            return "HRV 不是越高越好，它需要和你自己的 60 天基线比较。这里用每天的中位数减少偶发读数的影响；缺失的日期不补点、不连线。"
+        case .restingHeartRate:
+            return "静息心率相对自己的基线更有意义。这里展示每日中位数与 60 天基线；缺失的日期不补点、不连线。"
+        case .sleep:
+            return "睡眠时长来自 Apple Watch 的睡眠阶段记录。缺失的日期不补点、不连线；参考时长只是一个通用参考，不是你的个人目标。"
+        }
+    }
+}
+
+struct HRVDetailView: View {
+    var body: some View {
+        HealthMetricDetailScreen(kind: .hrv)
+    }
+}
+
+struct RestingHeartRateDetailView: View {
+    var body: some View {
+        HealthMetricDetailScreen(kind: .restingHeartRate)
+    }
+}
+
+struct SleepDetailView: View {
+    var body: some View {
+        HealthMetricDetailScreen(kind: .sleep)
+    }
+}
+
+private struct HealthMetricDetailScreen: View {
+    @EnvironmentObject private var model: InraAppModel
+    let kind: HealthMetricDetailKind
+    @State private var range: TrendRange = .month
+
+    private var assessment: RecoveryAssessment { model.recovery }
+
+    private var allPoints: [TrendPoint] {
+        switch kind {
+        case .hrv: return model.trendData.hrv
+        case .restingHeartRate: return model.trendData.restingHR
+        case .sleep: return model.trendData.sleepHours
+        }
+    }
+
+    private var points: [TrendPoint] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let start = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: today) ?? today
+        return allPoints.filter { $0.date >= start }
+    }
+
+    private var baseline: Double? {
+        switch kind {
+        case .hrv: return assessment.hrvBaselineMedian
+        case .restingHeartRate: return assessment.restingHRBaseline
+        case .sleep: return nil
+        }
+    }
+
+    private var primaryValue: String {
+        switch kind {
+        case .hrv:
+            return assessment.hrvRecentMedian.map { String(format: "%.1f", $0) } ?? "—"
+        case .restingHeartRate:
+            return InraFormat.bpm(assessment.restingHR)
+        case .sleep:
+            return assessment.lastNightSleepSeconds.map { String(format: "%.1f", $0 / 3600) } ?? "—"
+        }
+    }
+
+    private var primaryUnit: String {
+        switch kind {
+        case .hrv: return "ms"
+        case .restingHeartRate: return "次/分"
+        case .sleep: return "小时"
+        }
+    }
+
+    private var primaryCaption: String {
+        switch kind {
+        case .hrv: return "近 7 天中位数"
+        case .restingHeartRate: return "最近一次读数"
+        case .sleep: return "昨夜睡眠"
+        }
+    }
+
+    private var status: String? {
+        switch kind {
+        case .hrv:
+            return assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
+        case .restingHeartRate:
+            return assessment.restingHRPosition == .insufficient ? nil : assessment.restingHRPosition.label
+        case .sleep:
+            return nil
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                heroCard
+                Picker("范围", selection: $range) {
+                    ForEach(TrendRange.allCases) { range in
+                        Text(range.title).tag(range)
+                    }
+                }
+                .pickerStyle(.segmented)
+                chartCard
+                InraCard {
+                    Text(kind.explanation)
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle(kind.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var heroCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: kind.icon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(kind.tint)
+                        .frame(width: 34, height: 34)
+                        .background(kind.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(kind.title)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("来自 APPLE 健康")
+                            .font(.caption2)
+                            .foregroundStyle(Color.inraTertiaryText)
+                    }
+                    Spacer(minLength: 8)
+                    if let status {
+                        Text(status)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.inraField, in: Capsule())
+                    }
+                }
+
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(primaryValue)
+                        .font(.system(size: 50, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraText)
+                    Text(primaryUnit)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                    Spacer(minLength: 8)
+                    Text(primaryCaption)
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+
+                detailRows
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var detailRows: some View {
+        switch kind {
+        case .hrv:
+            ModuleDetailRow(
+                title: "60 天基线",
+                value: assessment.hrvBaselineMedian.map { String(format: "%.1f ms", $0) } ?? "—"
+            )
+            ModuleDetailRow(
+                title: "近期 vs 基线",
+                value: {
+                    if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
+                        return String(format: "%+.0f%%", (ratio - 1) * 100)
+                    }
+                    return "—"
+                }()
+            )
+            ModuleDetailRow(
+                title: "有效日",
+                value: "近 7 天 \(assessment.hrvRecentDays) 天 · 基线 \(assessment.hrvBaselineDays) 天"
+            )
+            ModuleDetailRow(
+                title: "最近一次读数",
+                value: model.health.hrv.map { "\(String(format: "%.1f", $0.value)) ms · \(InraFormat.shortDate($0.date))" } ?? "—"
+            )
+        case .restingHeartRate:
+            ModuleDetailRow(
+                title: "60 天基线",
+                value: assessment.restingHRBaseline.map { String(format: "%.1f 次/分", $0) } ?? "—"
+            )
+            ModuleDetailRow(
+                title: "较基线",
+                value: assessment.restingHRDelta.map { String(format: "%+.1f 次/分", $0) } ?? "—"
+            )
+            ModuleDetailRow(title: "基线有效日", value: "\(assessment.restingHRBaselineDays) 天")
+            ModuleDetailRow(
+                title: "最近一次读数",
+                value: model.health.restingHeartRate.map { "\(InraFormat.bpm($0.value)) 次/分 · \(InraFormat.shortDate($0.date))" } ?? "—"
+            )
+        case .sleep:
+            ModuleDetailRow(
+                title: "昨夜睡眠",
+                value: assessment.lastNightSleepSeconds.map { "\(Int(($0 / 60).rounded())) 分钟" } ?? "—"
+            )
+            ModuleDetailRow(
+                title: "起床时间",
+                value: assessment.wakeTime.map { $0.formatted(date: .omitted, time: .shortened) } ?? "—"
+            )
+            ModuleDetailRow(
+                title: "参考时长",
+                value: "\(String(format: "%.0f", assessment.sleepReferenceHours)) 小时"
+            )
+        }
+    }
+
+    private var chartCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    InraSectionTitle(title: "\(kind.title)趋势", caption: kind.chartCaption)
+                    Spacer(minLength: 8)
+                    Text("\(points.count) 天有数据")
+                        .font(.caption2)
+                        .foregroundStyle(Color.inraTertiaryText)
+                }
+                if points.isEmpty {
+                    Text("这段时间还没有数据。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 150)
+                } else {
+                    chart
+                        .frame(height: 190)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var chart: some View {
+        if kind == .sleep {
+            TrendSleepChart(points: points, range: range)
+                .accessibilityLabel("睡眠时长趋势，\(points.count) 天有数据")
+        } else {
+            TrendLineChart(points: points, baseline: baseline, color: kind.tint, range: range)
+                .accessibilityLabel("\(kind.title)趋势，\(points.count) 天有数据")
+        }
+    }
+}
+
+// MARK: - Morning check-in
+
+struct MorningCheckInDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+    @State private var showSheet = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let checkIn = model.todayCheckIn {
+                    InraCard {
+                        VStack(alignment: .leading, spacing: 14) {
+                            InraSectionTitle(
+                                title: "今日晨间感受",
+                                caption: "更新于 \(checkIn.updatedAt.formatted(date: .omitted, time: .shortened))"
+                            )
+                            CheckInDetailValueRow(title: "精力", value: checkIn.energy)
+                            CheckInDetailValueRow(title: "疲劳", value: checkIn.fatigue)
+                            CheckInDetailValueRow(title: "酸痛", value: checkIn.soreness)
+                            CheckInDetailValueRow(title: "压力", value: checkIn.stress)
+                        }
+                    }
+                    Button {
+                        showSheet = true
+                    } label: {
+                        Label("修改晨间感受", systemImage: "square.and.pencil")
+                    }
+                    .buttonStyle(InraGradientButtonStyle())
+                } else {
+                    InraCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            InraSectionTitle(title: "晨间打卡", caption: "还没有记录")
+                            Text("凭第一感觉记录今天的起点，没有对错，也可以跳过。")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Button {
+                        showSheet = true
+                    } label: {
+                        Label("记录晨间感受", systemImage: "plus.circle.fill")
+                    }
+                    .buttonStyle(InraGradientButtonStyle())
+                }
+
+                InraCard {
+                    Text("晨间感受只会影响恢复估算中的「晨间感受」一项（15%）与疲劳估算中的「晨间疲劳」一项；保存打卡不会改动 Apple 健康里的任何数据。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("晨间感受")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showSheet) {
+            MorningCheckInSheet(prefill: model.todayCheckIn)
+                .environmentObject(model)
+        }
+    }
+}
+
+private struct CheckInDetailValueRow: View {
+    let title: String
+    let value: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.inraText)
+                Spacer(minLength: 8)
+                Text("\(value) / 5")
+                    .font(.footnote.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+            ProgressView(value: Double(value), total: 5)
+                .tint(Color.inraAccent)
+        }
+    }
+}
+
+// MARK: - Steps
+
+struct StepsDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Label("今日步数", systemImage: "figure.walk")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Spacer(minLength: 8)
+                            Text("Apple 健康")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.inraTertiaryText)
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—")
+                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                                .minimumScaleFactor(0.6)
+                                .lineLimit(1)
+                            Text("步")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Text("今天累计 · 来自 Apple 健康")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("步数在 Inra 里的用途")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("今天的步数是身体电量当前估算的消耗项之一，会与清醒时长、今日 TSS 一起作用。Inra 目前只读取今天累计的步数，不补造历史趋势。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("今日步数")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Apple健身
+
+struct AppleWorkoutDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let workout = model.health.latestWorkout {
+                    InraCard {
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack(alignment: .center, spacing: 12) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(Color.inraAccentSecondary.opacity(0.13))
+                                        .frame(width: 44, height: 44)
+                                    Image(systemName: "figure.highintensity.intervaltraining")
+                                        .font(.system(size: 18, weight: .medium))
+                                        .foregroundStyle(Color.inraAccentSecondary)
+                                }
+                                .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Apple 健身")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(Color.inraSecondaryText)
+                                    Text(workout.title)
+                                        .font(.system(size: 24, weight: .semibold))
+                                        .foregroundStyle(Color.inraText)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            ModuleDetailRow(title: "时间", value: InraFormat.shortDate(workout.start))
+                            ModuleDetailRow(title: "时长", value: InraFormat.compactDuration(workout.durationSec))
+                            ModuleDetailRow(
+                                title: "活动热量",
+                                value: workout.calories.map { "\(Int($0.rounded())) kcal" } ?? "—"
+                            )
+                        }
+                    }
+                } else {
+                    CapacityEmptyDetailCard(message: "还没有 Apple 健身训练。Apple Watch 或其他 App 写入 Apple 健康的训练，最近一次会显示在这里。")
+                }
+
+                InraCard {
+                    Text("这里显示 Apple 健康里最近的一次训练。Inra 只读取并展示这条记录，不会修改 Apple 健康里的原始数据。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("Apple 健身")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Capacity detail pages
+
+struct CyclingCapacityDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        let rides = model.rides
+        let recent = inraRecentRides(rides)
+        let totalDistance = rides.compactMap(\.distanceM).reduce(0, +)
+        let totalDuration = rides.compactMap(\.durationSec).reduce(0, +)
+        let recentTSS = recent.compactMap(\.tss).reduce(0, +)
+        let longest = rides.compactMap(\.distanceM).max()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("累计里程")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Text(String(format: "%.1f", totalDistance / 1000.0))
+                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text("km")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Text("已同步 \(rides.count) 次骑行")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        InraSectionTitle(title: "训练累积", caption: "已同步骑行汇总")
+                        ModuleDetailRow(title: "累计时间", value: InraFormat.compactDuration(totalDuration))
+                        ModuleDetailRow(title: "最近 7 天负荷", value: "\(Int(recentTSS.rounded())) TSS")
+                        ModuleDetailRow(title: "单次最长", value: InraFormat.distance(longest))
+                        ModuleDetailRow(title: "最近 7 天骑行", value: "\(recent.count) 次")
+                    }
+                }
+
+                if rides.isEmpty {
+                    CapacityEmptyDetailCard(message: "还没有足够的骑行。在 iGPSPORT 同步骑行后，这里会出现你的体能轮廓。")
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("体能的轮廓")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("这里先汇总已同步骑行里的里程、时长、TSS 和功率。FTP、峰值功率曲线以及 CTL / ATL / TSB，会在后续版本里用更完整的骑行历史来计算。")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("骑行体能")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct RecentRidesCountDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        let recent = inraRecentRides(model.rides)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("最近 7 天骑行")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(recent.count)")
+                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text("次")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Text("最近 7 天已同步的骑行次数")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+                if recent.isEmpty {
+                    CapacityEmptyDetailCard(message: "最近 7 天还没有已同步的骑行。")
+                } else {
+                    CapacityRideListCard(
+                        title: "最近 7 天",
+                        caption: "点按查看每次骑行详情",
+                        rides: recent,
+                        value: { ride in InraFormat.compactDuration(ride.durationSec) }
+                    )
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("最近 7 天骑行")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct RecentDistanceDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        let recent = inraRecentRides(model.rides)
+        let distance = recent.compactMap(\.distanceM).reduce(0, +)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("最近 7 天里程")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(String(format: "%.1f", distance / 1000.0))
+                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text("km")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Text("最近 7 天已同步骑行累计")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+                if recent.isEmpty {
+                    CapacityEmptyDetailCard(message: "最近 7 天还没有已同步的骑行。")
+                } else {
+                    CapacityRideListCard(
+                        title: "里程明细",
+                        caption: "最近 7 天已同步骑行",
+                        rides: recent,
+                        value: { ride in InraFormat.distance(ride.distanceM) }
+                    )
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("最近 7 天里程")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct BestAveragePowerDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    private var sortedRides: [RideSummary] {
+        model.rides
+            .filter { $0.avgPower != nil }
+            .sorted { ($0.avgPower ?? 0) > ($1.avgPower ?? 0) }
+    }
+
+    var body: some View {
+        let top = sortedRides.first
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("最高平均功率")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        Text(InraFormat.watts(top?.avgPower))
+                            .font(.system(size: 52, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                        if let top {
+                            Text("\(top.displayTitle) · \(InraFormat.shortDate(top.startAt))")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Text("已同步骑行中的单次最高值")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+                if sortedRides.isEmpty {
+                    CapacityEmptyDetailCard(message: "已同步的骑行里还没有平均功率数据。")
+                } else {
+                    CapacityRideListCard(
+                        title: "平均功率排行",
+                        caption: "按平均功率从高到低",
+                        rides: Array(sortedRides.prefix(5)),
+                        value: { ride in InraFormat.watts(ride.avgPower) }
+                    )
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("最高平均功率")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct BestNormalizedPowerDetailView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    private var sortedRides: [RideSummary] {
+        model.rides
+            .filter { $0.normalizedPower != nil }
+            .sorted { ($0.normalizedPower ?? 0) > ($1.normalizedPower ?? 0) }
+    }
+
+    var body: some View {
+        let top = sortedRides.first
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("最高标准化功率")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        Text(InraFormat.watts(top?.normalizedPower))
+                            .font(.system(size: 52, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                        if let top {
+                            Text("\(top.displayTitle) · \(InraFormat.shortDate(top.startAt))")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Text("已同步骑行中的单次最高值")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+                if sortedRides.isEmpty {
+                    CapacityEmptyDetailCard(message: "已同步的骑行里还没有标准化功率数据。")
+                } else {
+                    CapacityRideListCard(
+                        title: "标准化功率排行",
+                        caption: "按标准化功率从高到低",
+                        rides: Array(sortedRides.prefix(5)),
+                        value: { ride in InraFormat.watts(ride.normalizedPower) }
+                    )
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle("最高标准化功率")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
