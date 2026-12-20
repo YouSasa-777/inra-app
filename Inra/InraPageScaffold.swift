@@ -18,6 +18,7 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
     let title: String
     let onRefresh: (() async -> Void)?
     let showsActions: Bool
+    let neutralBackground: Bool
     let actions: Actions
     let content: Content
 
@@ -28,12 +29,14 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
         title: String,
         onRefresh: (() async -> Void)? = nil,
         showsActions: Bool = true,
+        neutralBackground: Bool = false,
         @ViewBuilder actions: () -> Actions,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.onRefresh = onRefresh
         self.showsActions = showsActions
+        self.neutralBackground = neutralBackground
         self.actions = actions()
         self.content = content()
     }
@@ -58,7 +61,11 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
             let centerY = startCenterY + (endCenterY - startCenterY) * eased
 
             ZStack(alignment: .topLeading) {
-                InraAmbientBackground()
+                if neutralBackground {
+                    Color(uiColor: .systemGroupedBackground)
+                } else {
+                    InraAmbientBackground()
+                }
 
                 refreshableIfNeeded(
                     observingScroll(
@@ -84,13 +91,15 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
 
                 // Seamless frosted gradient: full width, no capsule edge, and
                 // a soft fall-off that blends into the scrolling content.
-                InraFrostedGradientBackground()
+                InraFrostedGradientBackground(
+                    canvas: neutralBackground ? Color(uiColor: .systemGroupedBackground) : Color.inraCanvas
+                )
                     .frame(width: width, height: topInset + 84)
                     .opacity(eased)
                     .allowsHitTesting(false)
 
                 Text(title)
-                    .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                    .font(.system(size: fontSize, weight: .bold))
                     .foregroundStyle(Color.inraText)
                     .lineLimit(1)
                     .fixedSize()
@@ -181,12 +190,14 @@ extension InraPageScaffold where Actions == EmptyView {
     init(
         title: String,
         onRefresh: (() async -> Void)? = nil,
+        neutralBackground: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.init(
             title: title,
             onRefresh: onRefresh,
             showsActions: false,
+            neutralBackground: neutralBackground,
             actions: { EmptyView() },
             content: content
         )
@@ -198,6 +209,7 @@ extension InraPageScaffold where Actions == EmptyView {
 /// gradient both fade continuously into the content below.
 private struct InraFrostedGradientBackground: View {
     @Environment(\.colorScheme) private var colorScheme
+    let canvas: Color
 
     var body: some View {
         ZStack {
@@ -206,9 +218,9 @@ private struct InraFrostedGradientBackground: View {
                 .opacity(colorScheme == .dark ? 0.82 : 0.66)
             LinearGradient(
                 colors: [
-                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.26 : 0.03),
-                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.08 : 0.01),
-                    Color.inraCanvas.opacity(0.0),
+                    canvas.opacity(colorScheme == .dark ? 0.26 : 0.03),
+                    canvas.opacity(colorScheme == .dark ? 0.08 : 0.01),
+                    canvas.opacity(0.0),
                 ],
                 startPoint: .top,
                 endPoint: .bottom

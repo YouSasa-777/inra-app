@@ -31,9 +31,9 @@ extension Color {
     static let inraField = Color.inraDynamic(light: 0xF3F0F7, dark: 0x211D2B)
     static let inraBackground = Color.inraDynamic(light: 0xF4F2F7, dark: 0x07060B)
     static let inraText = Color(uiColor: .label)
-    static let inraSecondaryText = Color.inraDynamic(light: 0x6C6476, dark: 0xA9A2B5)
-    static let inraTertiaryText = Color.inraDynamic(light: 0x9991A3, dark: 0x787182)
-    static let inraSeparator = Color.inraDynamic(light: 0xEAE6F0, dark: 0x2B2635)
+    static let inraSecondaryText = Color.inraDynamic(light: 0x6C6C70, dark: 0x98989F)
+    static let inraTertiaryText = Color.inraDynamic(light: 0x8E8E93, dark: 0x6C6C70)
+    static let inraSeparator = Color.inraDynamic(light: 0xE5E5EA, dark: 0x2C2C2E)
 
     static let inraHeroBase = Color(red: 0.042, green: 0.034, blue: 0.060)
     static let inraRoseLight = Color(red: 0.98, green: 0.20, blue: 0.40)

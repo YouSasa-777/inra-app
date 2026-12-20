@@ -33,7 +33,8 @@ struct SummaryView: View {
         NavigationStack {
             InraPageScaffold(
                 title: "摘要",
-                onRefresh: { await model.refreshAll() }
+                onRefresh: { await model.refreshAll() },
+                neutralBackground: true
             ) {
                 VStack(alignment: .leading, spacing: 16) {
                     InraEyebrow(text: dateLineWithUpdateTime)
@@ -342,10 +343,6 @@ struct SummaryTileBackground: View {
         case .standard:
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(Color.inraModuleCard)
-                .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Color.inraModuleStroke.opacity(0.75), lineWidth: 0.6)
-                }
                 .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         case .hero:
             GeometryReader { proxy in

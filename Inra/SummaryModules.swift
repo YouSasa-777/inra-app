@@ -456,10 +456,10 @@ private struct SummarySizedModuleContent: View {
     private func header(fullTitle: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Image(systemName: snapshot.icon)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(snapshot.tint)
             Text(fullTitle ? snapshot.title : snapshot.shortTitle)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -467,17 +467,17 @@ private struct SummarySizedModuleContent: View {
         }
     }
 
-    private func valueLine(base: CGFloat, alignment: HorizontalAlignment = .leading) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
+    private func valueLine(base: CGFloat, unitSize: CGFloat = 13) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
             Text(snapshot.value)
-                .font(.system(size: base, weight: .semibold, design: .rounded))
+                .font(.system(size: base, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
             if !snapshot.unit.isEmpty {
                 Text(snapshot.unit)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: unitSize, weight: .regular))
                     .foregroundStyle(Color.inraSecondaryText)
                     .lineLimit(1)
             }
@@ -486,7 +486,7 @@ private struct SummarySizedModuleContent: View {
 
     private func contextText(lineLimit: Int) -> some View {
         Text(snapshot.context)
-            .font(.system(size: 10.5))
+            .font(.system(size: 11.5))
             .foregroundStyle(Color.inraSecondaryText)
             .lineLimit(lineLimit)
             .fixedSize(horizontal: false, vertical: true)
@@ -496,12 +496,12 @@ private struct SummarySizedModuleContent: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(snapshot.chartTitle)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color.inraText)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Text(snapshot.chartMeta)
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(Color.inraTertiaryText)
                     .lineLimit(1)
             }
@@ -517,7 +517,7 @@ private struct SummarySizedModuleContent: View {
                 Spacer(minLength: 4)
                 Text(snapshot.chartEnd)
             }
-            .font(.system(size: 9))
+            .font(.system(size: 10.5))
             .foregroundStyle(Color.inraTertiaryText)
         }
     }
@@ -535,13 +535,13 @@ private struct SummarySizedModuleContent: View {
     private var tiny: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(snapshot.title)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(Color.inraSecondaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
             Spacer(minLength: 2)
             Text(snapshot.value)
-                .font(.system(size: 30, weight: .semibold, design: .rounded))
+                .font(.system(size: 30, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
@@ -556,15 +556,15 @@ private struct SummarySizedModuleContent: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 Image(systemName: snapshot.icon)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(snapshot.tint)
                 Text(snapshot.shortTitle)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color.inraSecondaryText)
                     .lineLimit(1)
             }
             Spacer(minLength: 2)
-            valueLine(base: 26)
+            valueLine(base: 25, unitSize: 10.5)
             Spacer(minLength: 2)
             SummaryArcGauge(progress: snapshot.gauge, tint: snapshot.tint)
                 .frame(height: 46)
@@ -577,17 +577,17 @@ private struct SummarySizedModuleContent: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: snapshot.icon)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(snapshot.tint)
                     Text(fullTitle ? snapshot.title : snapshot.shortTitle)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
                 if showsContext, !snapshot.context.isEmpty {
                     Text(snapshot.context)
-                        .font(.system(size: 10))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(Color.inraSecondaryText)
                         .lineLimit(1)
                 }
@@ -719,7 +719,7 @@ private struct SummarySizedModuleContent: View {
                     Spacer(minLength: 4)
                     Text(snapshot.chartEnd)
                 }
-                .font(.system(size: 8.5))
+                .font(.system(size: 10.5))
                 .foregroundStyle(Color.inraTertiaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -780,12 +780,12 @@ private struct SummaryFactGrid: View {
             ForEach(Array(facts.prefix(4).enumerated()), id: \.offset) { _, fact in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(fact.title)
-                        .font(.system(size: 9.5, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Color.inraTertiaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Text(fact.value)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -809,12 +809,12 @@ private struct SummaryFactList: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(fact.title)
-                        .font(.system(size: 10))
+                        .font(.system(size: 12))
                         .foregroundStyle(Color.inraSecondaryText)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(fact.value)
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -899,7 +899,10 @@ struct SummaryBodyBatteryDayChart: View {
                         )
                         area.fill(
                             LinearGradient(
-                                colors: [tint.opacity(0.15), tint.opacity(0.015)],
+                                colors: [
+                                    Color.inraSecondaryText.opacity(0.13),
+                                    Color.inraSecondaryText.opacity(0.012)
+                                ],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -912,8 +915,8 @@ struct SummaryBodyBatteryDayChart: View {
                             daySpan: daySpan
                         )
                         .stroke(
-                            tint,
-                            style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+                            Color.inraSecondaryText.opacity(0.86),
+                            style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
                         )
                     }
 
@@ -926,9 +929,9 @@ struct SummaryBodyBatteryDayChart: View {
                             daySpan: daySpan
                         )
                         .stroke(
-                            tint.opacity(0.82),
+                            Color.inraSecondaryText.opacity(0.46),
                             style: StrokeStyle(
-                                lineWidth: 1.8,
+                                lineWidth: 1.6,
                                 lineCap: .round,
                                 lineJoin: .round,
                                 dash: [5, 4]
@@ -946,7 +949,7 @@ struct SummaryBodyBatteryDayChart: View {
                         )
                         Circle()
                             .fill(tint)
-                            .frame(width: 5, height: 5)
+                            .frame(width: 6, height: 6)
                             .position(point)
                     }
                 }
@@ -958,7 +961,7 @@ struct SummaryBodyBatteryDayChart: View {
                 Spacer(minLength: 2)
                 Text("24")
             }
-            .font(.system(size: 8.5))
+            .font(.system(size: 10))
             .foregroundStyle(Color.inraTertiaryText)
         }
         .accessibilityElement(children: .ignore)
@@ -1058,7 +1061,10 @@ struct SummarySparkline: View {
                         path.move(to: CGPoint(x: 0, y: y))
                         path.addLine(to: CGPoint(x: width, y: y))
                     }
-                    .stroke(tint.opacity(0.32), style: StrokeStyle(lineWidth: 0.7, dash: [3, 3]))
+                    .stroke(
+                        Color.inraTertiaryText.opacity(0.42),
+                        style: StrokeStyle(lineWidth: 0.7, dash: [3, 3])
+                    )
                 }
 
                 ForEach(Array(groups.enumerated()), id: \.offset) { _, entry in
@@ -1078,18 +1084,27 @@ struct SummarySparkline: View {
                             }
                         }
                         .stroke(
-                            tint.opacity(0.9),
+                            Color.inraSecondaryText.opacity(0.78),
                             style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
                         )
                     } else if let point = group.first {
                         Circle()
-                            .fill(tint.opacity(0.9))
+                            .fill(Color.inraSecondaryText.opacity(0.78))
                             .frame(width: 4, height: 4)
                             .position(
                                 x: width / 2,
                                 y: height * (1 - CGFloat((point.value - minimum) / span))
-                            )
+                        )
                     }
+                }
+
+                if let lastGroup = groups.last?.value, let lastPoint = lastGroup.last {
+                    let x = lastGroup.count > 1 ? width : width / 2
+                    let y = height * (1 - CGFloat((lastPoint.value - minimum) / span))
+                    Circle()
+                        .fill(tint)
+                        .frame(width: 5, height: 5)
+                        .position(x: x, y: y)
                 }
             }
         }
