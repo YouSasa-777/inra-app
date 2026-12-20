@@ -16,6 +16,7 @@ const MODULES = {
     badge: "较可信",
     context: "今天的估算",
     contextShort: "较充足",
+    barFraction: 0.90,
     facts: [["HRV 水平", "94 / 100"], ["静息心率", "100 / 100"], ["昨夜睡眠", "92 / 100"], ["晨间感受", "65 / 100"]],
     series: [82, 79, 86, 83, 88, 86, 90],
     chartMin: 70,
@@ -38,6 +39,7 @@ const MODULES = {
     badge: "高于基线",
     context: "+22% vs 60 天基线",
     contextShort: "+22% 基线",
+    barFraction: 0.626,
     facts: [["60 天基线", "51.3 ms"], ["近期 vs 基线", "+22%"], ["有效日", "7 天"], ["最近读数", "82.6 ms"]],
     series: HRV_SERIES,
     chartMin: 30,
@@ -60,6 +62,7 @@ const MODULES = {
     badge: "实验性",
     context: "晨间 91 → 现在 88",
     contextShort: "−3 今日",
+    barFraction: 0.88,
     facts: [["晨间起点", "91"], ["清醒", "1.6 小时"], ["今日步数", "92"], ["今日训练", "0 TSS"]],
     series: [52, 56, 61, 67, 73, 79, 84, 88, 91, 90.6, 90, 89.4, 88.9, 88.4, 88],
     chartMin: 0,
@@ -82,6 +85,7 @@ const MODULES = {
     badge: "低于基线",
     context: "−5.5 vs 60 天基线",
     contextShort: "−5.5 基线",
+    barFraction: 0.53,
     facts: [["60 天基线", "58.5"], ["较基线", "−5.5"], ["最近读数", "09:24"], ["有效日", "7 天"]],
     series: [59, 58, 57, 58, 56, 55, 53],
     chartMin: 45,
@@ -104,6 +108,7 @@ const MODULES = {
     badge: "昨夜",
     context: "7 小时 21 分",
     contextShort: "7h21m",
+    barFraction: 0.925,
     facts: [["昨夜睡眠", "7h 21m"], ["参考时长", "8 小时"], ["来源", "Apple Watch"]],
     series: [6.9, 7.1, 6.4, 7.8, 7.0, 7.6, 7.4],
     chartMin: 5,
@@ -126,6 +131,7 @@ const MODULES = {
     badge: "低",
     context: "实验性估算",
     contextShort: "低",
+    barFraction: 0.27,
     facts: [["晨间疲劳", "3 / 5"], ["近 24h 负荷", "0 TSS"], ["HRV 基线", "+22%"], ["类型", "实验性 v0"]],
     series: [20, 26, 24, 31, 28, 25, 27],
     chartMin: 0,
@@ -148,6 +154,7 @@ const MODULES = {
     badge: "今天",
     context: "今天累计",
     contextShort: "今天",
+    barFraction: 0.092,
     facts: [["今天累计", "92 步"], ["来源", "Apple 健康"], ["最近更新", "09:52"]],
     series: [64, 88, 72, 110, 84, 96, 92],
     chartMin: 0,
@@ -170,6 +177,7 @@ const MODULES = {
     badge: "近 7 天",
     context: "最近 24h 0 TSS",
     contextShort: "7 天",
+    barFraction: 0.5975,
     facts: [["近 7 天", "239 TSS"], ["最近 24h", "0 TSS"], ["近 7 天骑行", "4 次"], ["今日", "0 TSS"]],
     series: [0, 52, 44, 0, 78, 65, 0],
     chartMin: 0,
@@ -192,6 +200,7 @@ const MODULES = {
     badge: "已记录",
     context: "精力 3 · 疲劳 2",
     contextShort: "已记录",
+    barFraction: 0.65,
     facts: [["精力", "3 / 5"], ["疲劳", "2 / 5"], ["酸痛", "1 / 5"], ["压力", "2 / 5"]],
     series: [60, 62, 58, 66, 59, 63, 65],
     chartMin: 40,
@@ -350,7 +359,7 @@ function renderModule(entry, index) {
     return "<button " + base + ">" +
       '<span class="m12-head">' + icon(module.icon) + escapeHTML(module.short) + "</span>" +
       '<span class="m12-value" style="font-size:' + valueFont(module.value, 29) + 'px"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
-      '<span class="m12-context">' + escapeHTML(module.contextShort) + "</span></button>";
+      '<span class="m12-bar" aria-hidden="true"><i style="width:' + Math.round(module.barFraction * 100) + '%"></i></span></button>';
   }
   if (size.width === 2 && size.height === 2) {
     return "<button " + base + ">" +
