@@ -61,32 +61,25 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
                 InraAmbientBackground()
 
                 refreshableIfNeeded(
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Color.clear
-                                .frame(height: topInset + 92)
-                            content
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background {
-                            GeometryReader { contentProxy in
-                                Color.clear.preference(
-                                    key: InraPageScrollOffsetKey.self,
-                                    value: contentProxy.frame(in: .named("inraPageScroll")).minY
-                                )
+                    observingScroll(
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Color.clear
+                                    .frame(height: topInset + 92)
+                                content
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background {
+                                GeometryReader { contentProxy in
+                                    Color.clear.preference(
+                                        key: InraPageScrollOffsetKey.self,
+                                        value: contentProxy.frame(in: .named("inraPageScroll")).minY
+                                    )
+                                }
                             }
                         }
-                    }
-                    .coordinateSpace(name: "inraPageScroll")
-                    .onPreferenceChange(InraPageScrollOffsetKey.self) { value in
-                        if initialContentOffset == nil {
-                            initialContentOffset = value
-                        }
-                        let updated = max(0, (initialContentOffset ?? value) - value)
-                        if abs(updated - scrollDistance) > 0.05 {
-                            scrollDistance = updated
-                        }
-                    }
+                        .coordinateSpace(name: "inraPageScroll")
+                    )
                 )
 
                 // A soft frosted veil falls away below the header. It only
@@ -159,6 +152,39 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
             }
         } else {
             view
+        }
+    }
+
+    @ViewBuilder
+    private func observingScroll<ScrollContent: View>(_ view: ScrollContent) -> some View {
+        if #available(iOS 26.0, *) {
+            view
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { _, newValue in
+                    updateScrollDistance(max(0, newValue))
+                }
+                .scrollEdgeEffectHidden(true, for: .top)
+        } else if #available(iOS 18.0, *) {
+            view
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { _, newValue in
+                    updateScrollDistance(max(0, newValue))
+                }
+        } else {
+            view.onPreferenceChange(InraPageScrollOffsetKey.self) { value in
+                if initialContentOffset == nil {
+                    initialContentOffset = value
+                }
+                updateScrollDistance(max(0, (initialContentOffset ?? value) - value))
+            }
+        }
+    }
+
+    private func updateScrollDistance(_ updated: CGFloat) {
+        if abs(updated - scrollDistance) > 0.05 {
+            scrollDistance = updated
         }
     }
 
