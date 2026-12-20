@@ -133,10 +133,11 @@ private struct ThemeWatercolorArt: View {
             let index = InraThemeColor.allCases.firstIndex(of: theme) ?? 0
             let mirrored = index % 2 == 1
             let blobs = [
-                ThemeWatercolorBlob(color: colors[1], x: 0.76, y: 0.26, width: 0.94, height: 1.12, blur: 24, opacity: 0.88),
-                ThemeWatercolorBlob(color: colors[2], x: 0.48, y: 0.80, width: 1.04, height: 0.82, blur: 25, opacity: 0.82),
-                ThemeWatercolorBlob(color: colors[3], x: 0.94, y: 0.74, width: 0.64, height: 0.98, blur: 22, opacity: 0.80),
-                ThemeWatercolorBlob(color: colors[4], x: 0.23, y: 0.16, width: 0.58, height: 0.80, blur: 27, opacity: 0.54)
+                ThemeWatercolorBlob(color: colors[1], x: 0.77, y: 0.18, width: 0.64, height: 0.86, blur: 18, opacity: 0.96),
+                ThemeWatercolorBlob(color: colors[2], x: 0.62, y: 0.56, width: 0.56, height: 0.78, blur: 19, opacity: 0.88),
+                ThemeWatercolorBlob(color: colors[3], x: 0.86, y: 0.90, width: 0.50, height: 0.64, blur: 17, opacity: 0.90),
+                ThemeWatercolorBlob(color: colors[4], x: 0.34, y: 0.82, width: 0.42, height: 0.50, blur: 20, opacity: 0.58),
+                ThemeWatercolorBlob(color: colors[1], x: 0.44, y: 0.22, width: 0.38, height: 0.44, blur: 22, opacity: 0.36)
             ]
 
             ZStack {
@@ -166,7 +167,7 @@ private struct ThemeWatercolorArt: View {
                 }
 
                 RadialGradient(
-                    colors: [Color.white.opacity(0.56), Color.white.opacity(0.18), Color.white.opacity(0)],
+                    colors: [Color.white.opacity(0.36), Color.white.opacity(0.10), Color.white.opacity(0)],
                     center: UnitPoint(x: 0.18, y: 0.28),
                     startRadius: 0,
                     endRadius: max(w, h) * 0.72
@@ -190,9 +191,9 @@ private struct ThemeWatercolorCard: View {
 
             LinearGradient(
                 stops: [
-                    .init(color: Color.white.opacity(0.72), location: 0),
-                    .init(color: Color.white.opacity(0.34), location: 0.46),
-                    .init(color: Color.white.opacity(0.02), location: 1)
+                    .init(color: Color.white.opacity(0.60), location: 0),
+                    .init(color: Color.white.opacity(0.16), location: 0.46),
+                    .init(color: Color.white.opacity(0), location: 1)
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
