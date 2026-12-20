@@ -48,7 +48,7 @@ struct SummaryModuleBody: View {
                 value: score.map(String.init) ?? "—",
                 unit: score == nil ? "" : "/100",
                 badge: badge,
-                context: assessment.guidance,
+                context: "",
                 gauge: score.map { Double($0) / 100.0 },
                 facts: Array(facts)
             )
@@ -130,12 +130,6 @@ struct SummaryModuleBody: View {
         case .sleep:
             let points = Array(trend.sleepHours.suffix(30))
             let seconds = assessment.lastNightSleepSeconds
-            let caption: String
-            if let seconds {
-                caption = "昨夜 · \(Int((seconds / 60).rounded())) 分钟，按 8 小时参考"
-            } else {
-                caption = "等待昨夜睡眠数据"
-            }
             var facts: [SummaryFact] = []
             if let seconds {
                 facts.append(SummaryFact(title: "昨夜睡眠", value: InraFormat.duration(seconds)))
@@ -150,7 +144,7 @@ struct SummaryModuleBody: View {
                 value: seconds.map { String(format: "%.1f", $0 / 3600.0) } ?? "—",
                 unit: "小时",
                 badge: "昨夜",
-                context: caption,
+                context: "",
                 gauge: seconds.map { min(max($0 / (8 * 3600.0), 0), 1) },
                 points: points,
                 baseline: 8,
@@ -214,7 +208,7 @@ struct SummaryModuleBody: View {
                 value: score.map(String.init) ?? "—",
                 unit: score == nil ? "" : "/100",
                 badge: score == nil ? "待观察" : assessment.fatigueLabel,
-                context: "数值越高越疲劳 · 实验性估算",
+                context: "",
                 gauge: score.map { Double($0) / 100.0 },
                 facts: facts
             )
@@ -235,7 +229,7 @@ struct SummaryModuleBody: View {
                 value: steps.map { "\(Int($0.rounded()))" } ?? "—",
                 unit: steps == nil ? "" : "步",
                 badge: "今天",
-                context: "来自 Apple 健康",
+                context: "",
                 gauge: steps.map { min(max($0 / 1000.0, 0), 1) },
                 facts: facts
             )
@@ -262,7 +256,7 @@ struct SummaryModuleBody: View {
                 value: "\(Int(assessment.load7dTSS.rounded()))",
                 unit: "TSS",
                 badge: "近 7 天",
-                context: "最近 24h \(Int(assessment.loadLast24hTSS.rounded())) TSS · 今日 \(Int(assessment.todayLoadTSS.rounded())) TSS",
+                context: "近 7 天 · 最近 24h \(Int(assessment.loadLast24hTSS.rounded())) TSS · 今日 \(Int(assessment.todayLoadTSS.rounded())) TSS",
                 gauge: min(max(assessment.load7dTSS / 400.0, 0), 1),
                 points: points,
                 facts: facts,
@@ -331,7 +325,7 @@ struct SummaryModuleBody: View {
                 value: value,
                 unit: value == "—" ? "" : "km",
                 badge: summaryShortDate(ride.startAt),
-                context: ride.displayTitle,
+                context: "\(summaryShortDate(ride.startAt)) · \(ride.displayTitle)",
                 gauge: ride.durationSec.map { min(max($0 / 3600.0, 0), 1) },
                 facts: facts
             )
@@ -366,7 +360,7 @@ struct SummaryModuleBody: View {
                 value: InraFormat.compactDuration(workout.durationSec),
                 unit: "",
                 badge: summaryShortDate(workout.start),
-                context: workout.title,
+                context: "\(summaryShortDate(workout.start)) · \(workout.title)",
                 gauge: min(max(workout.durationSec / 3600.0, 0), 1),
                 facts: facts
             )
@@ -486,13 +480,6 @@ private struct SummarySizedModuleContent: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Spacer(minLength: 4)
-            if let badge = snapshot.badge, !badge.isEmpty {
-                Text(badge)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
         }
     }
 
