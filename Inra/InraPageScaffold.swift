@@ -85,7 +85,7 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
                 // Seamless frosted gradient: full width, no capsule edge, and
                 // a soft fall-off that blends into the scrolling content.
                 InraFrostedGradientBackground()
-                    .frame(width: width, height: topInset + 96)
+                    .frame(width: width, height: topInset + 84)
                     .opacity(eased)
                     .allowsHitTesting(false)
 
@@ -203,10 +203,11 @@ private struct InraFrostedGradientBackground: View {
         ZStack {
             Rectangle()
                 .fill(.ultraThinMaterial)
+                .opacity(colorScheme == .dark ? 0.82 : 0.66)
             LinearGradient(
                 colors: [
-                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.50 : 0.42),
-                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.20 : 0.16),
+                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.26 : 0.03),
+                    Color.inraCanvas.opacity(colorScheme == .dark ? 0.08 : 0.01),
                     Color.inraCanvas.opacity(0.0),
                 ],
                 startPoint: .top,
@@ -217,9 +218,10 @@ private struct InraFrostedGradientBackground: View {
             LinearGradient(
                 stops: [
                     .init(color: .black, location: 0.0),
-                    .init(color: .black, location: 0.56),
-                    .init(color: .black.opacity(0.80), location: 0.75),
-                    .init(color: .black.opacity(0.30), location: 0.90),
+                    .init(color: .black, location: 0.40),
+                    .init(color: .black.opacity(0.78), location: 0.58),
+                    .init(color: .black.opacity(0.36), location: 0.78),
+                    .init(color: .black.opacity(0.08), location: 0.92),
                     .init(color: .clear, location: 1.0),
                 ],
                 startPoint: .top,
