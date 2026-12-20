@@ -6,7 +6,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            InraPageScaffold(title: "我的") {
                 VStack(alignment: .leading, spacing: 18) {
                     InraEyebrow(text: "个人")
                         .padding(.horizontal, 2)
@@ -26,8 +26,6 @@ struct SettingsView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 40)
             }
-            .background(InraAmbientBackground())
-            .navigationTitle("我的")
         }
     }
 

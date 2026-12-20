@@ -31,7 +31,34 @@ struct SummaryView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            InraPageScaffold(
+                title: "摘要",
+                onRefresh: { await model.refreshAll() },
+                actions: {
+                    Button {
+                        showModulesSheet = true
+                    } label: {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .tint(Color.inraAccent)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("管理摘要模块")
+
+                    Button {
+                        Task { await model.refreshAll() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .tint(Color.inraAccent)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+                    .disabled(model.isSyncing)
+                    .accessibilityLabel("刷新健康数据并同步骑行")
+                }
+            ) {
                 VStack(alignment: .leading, spacing: 16) {
                     InraEyebrow(text: dateLineWithUpdateTime)
                         .padding(.horizontal, 2)
@@ -66,33 +93,6 @@ struct SummaryView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-            }
-            .background(InraAmbientBackground())
-            .navigationTitle("摘要")
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showModulesSheet = true
-                    } label: {
-                        Image(systemName: "square.grid.2x2")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                    .tint(Color.inraAccent)
-                    .accessibilityLabel("管理摘要模块")
-
-                    Button {
-                        Task { await model.refreshAll() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                    .tint(Color.inraAccent)
-                    .disabled(model.isSyncing)
-                    .accessibilityLabel("刷新健康数据并同步骑行")
-                }
-            }
-            .refreshable {
-                await model.refreshAll()
             }
             .sheet(isPresented: $showCheckInSheet) {
                 MorningCheckInSheet(prefill: model.todayCheckIn)

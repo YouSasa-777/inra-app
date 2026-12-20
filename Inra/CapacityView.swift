@@ -5,7 +5,10 @@ struct CapacityView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            InraPageScaffold(
+                title: "体能",
+                onRefresh: { await model.syncNow() }
+            ) {
                 VStack(alignment: .leading, spacing: 18) {
                     InraEyebrow(text: "训练积累")
                         .padding(.horizontal, 2)
@@ -76,11 +79,6 @@ struct CapacityView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-            }
-            .background(InraAmbientBackground())
-            .navigationTitle("体能")
-            .refreshable {
-                await model.syncNow()
             }
         }
     }

@@ -5,7 +5,22 @@ struct BodyView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            InraPageScaffold(
+                title: "身体",
+                onRefresh: { await model.refreshHealth(requestAuth: true) },
+                actions: {
+                    Button {
+                        Task { await model.refreshHealth(requestAuth: true) }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .tint(Color.inraAccent)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("刷新 Apple 健康")
+                }
+            ) {
                 VStack(alignment: .leading, spacing: 18) {
                     InraEyebrow(text: "来自 APPLE 健康")
                         .padding(.horizontal, 2)
@@ -88,23 +103,6 @@ struct BodyView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-            }
-            .background(InraAmbientBackground())
-            .navigationTitle("身体")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Task { await model.refreshHealth(requestAuth: true) }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                    .tint(Color.inraAccent)
-                    .accessibilityLabel("刷新 Apple 健康")
-                }
-            }
-            .refreshable {
-                await model.refreshHealth(requestAuth: true)
             }
         }
     }

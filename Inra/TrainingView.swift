@@ -5,7 +5,27 @@ struct TrainingView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            InraPageScaffold(
+                title: "运动",
+                onRefresh: { await model.syncNow() },
+                actions: {
+                    Button {
+                        Task { await model.syncNow() }
+                    } label: {
+                        if model.isSyncing {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 15, weight: .semibold))
+                        }
+                    }
+                    .tint(Color.inraAccent)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+                    .disabled(model.isSyncing || !model.hasIGPSPORTCredentials)
+                    .accessibilityLabel("同步 iGPSPORT")
+                }
+            ) {
                 VStack(alignment: .leading, spacing: 16) {
                     if !model.hasIGPSPORTCredentials {
                         IGPSPORTLoginCard()
@@ -48,28 +68,6 @@ struct TrainingView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-            }
-            .background(InraAmbientBackground())
-            .navigationTitle("运动")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Task { await model.syncNow() }
-                    } label: {
-                        if model.isSyncing {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.system(size: 15, weight: .semibold))
-                        }
-                    }
-                    .tint(Color.inraAccent)
-                    .disabled(model.isSyncing || !model.hasIGPSPORTCredentials)
-                    .accessibilityLabel("同步 iGPSPORT")
-                }
-            }
-            .refreshable {
-                await model.syncNow()
             }
         }
     }
