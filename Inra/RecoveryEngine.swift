@@ -98,6 +98,9 @@ struct RecoveryAssessment: Equatable {
     var hrvRecentDays: Int = 0
     var hrvBaselineDays: Int = 0
     var hrvPosition: MetricPosition = .insufficient
+    var hrvBaselineLow: Double?
+    var hrvBaselineHigh: Double?
+    var hrvBelowBaselineStreak: Int = 0
 
     var restingHR: Double?
     var restingHRDate: Date?
@@ -145,6 +148,15 @@ struct RecoveryAssessment: Equatable {
 }
 
 extension RecoveryAssessment {
+
+    /// The personal usual range for the smoothed HRV trend. It is the central
+    /// 80% (P10–P90) of the preceding 60 days' seven-day rolling medians.
+    var hrvBaselineRange: ClosedRange<Double>? {
+        guard let hrvBaselineLow, let hrvBaselineHigh, hrvBaselineHigh > hrvBaselineLow else {
+            return nil
+        }
+        return hrvBaselineLow...hrvBaselineHigh
+    }
 
     /// A modelled day curve for the experimental Body Battery v0 estimate.
     ///
@@ -276,6 +288,52 @@ enum RecoveryEngine {
         assessment.hrvBaselineDays = hrvBaseline.count
         assessment.hrvRecentMedian = median(Array(hrvRecent.values))
         assessment.hrvBaselineMedian = median(Array(hrvBaseline.values))
+
+        // The personal usual range uses the same seven-day rolling median that
+        // the HRV chart draws. P10–P90 of the preceding 60 days keeps the band
+        // from being defined by a couple of unusually high or low nights.
+        if assessment.hrvBaselineDays >= minimumBaselineDays {
+            let rollingStart = calendar.date(byAdding: .day, value: -6, to: baselineStart) ?? baselineStart
+            let dailyForRolling = dailyMedians(
+                hrvSamples,
+                from: rollingStart,
+                to: now.addingTimeInterval(1),
+                calendar: calendar
+            )
+            let rollout = RecoveryTrendData(hrv: segmented(dailyForRolling.map { ($0.key, $0.value) }))
+            let rolling = rollout.hrvRollingMedian
+            let baselineRolling = rolling
+                .filter { $0.date >= baselineStart && $0.date < recentStart }
+                .map(\.value)
+
+            if baselineRolling.count >= minimumBaselineDays,
+               let low = percentile(baselineRolling, 0.10),
+               let high = percentile(baselineRolling, 0.90),
+               high > low {
+                assessment.hrvBaselineLow = low
+                assessment.hrvBaselineHigh = high
+
+                let recentRolling = rolling
+                    .filter { $0.date >= recentStart }
+                    .sorted { $0.date < $1.date }
+                var streak = 0
+                var nextDate: Date?
+                for point in recentRolling.reversed() {
+                    guard point.value < low else { break }
+                    if let nextDate {
+                        let gap = calendar.dateComponents(
+                            [.day],
+                            from: calendar.startOfDay(for: point.date),
+                            to: calendar.startOfDay(for: nextDate)
+                        ).day ?? 0
+                        if gap != 1 { break }
+                    }
+                    streak += 1
+                    nextDate = point.date
+                }
+                assessment.hrvBelowBaselineStreak = streak
+            }
+        }
 
         if let recent = assessment.hrvRecentMedian,
            let baseline = assessment.hrvBaselineMedian,
@@ -682,6 +740,16 @@ enum RecoveryEngine {
         let count = sorted.count
         if count % 2 == 1 { return sorted[count / 2] }
         return (sorted[count / 2 - 1] + sorted[count / 2]) / 2.0
+    }
+
+    private static func percentile(_ values: [Double], _ fraction: Double) -> Double? {
+        guard !values.isEmpty else { return nil }
+        let sorted = values.sorted()
+        let position = Double(sorted.count - 1) * min(max(fraction, 0), 1)
+        let lower = Int(position.rounded(.down))
+        let upper = min(lower + 1, sorted.count - 1)
+        let weight = position - Double(lower)
+        return sorted[lower] + (sorted[upper] - sorted[lower]) * weight
     }
 
     private static func clamp(_ value: Double, lower: Double, upper: Double) -> Double {

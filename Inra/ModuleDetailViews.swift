@@ -495,7 +495,7 @@ private enum HealthMetricDetailKind {
     var explanation: String {
         switch self {
         case .hrv:
-            return "HRV 不是越高越好，它需要和你自己的 60 天基线比较。先把每天的中位数作为一天的值，再画 7 天滚动中位数——这样单日的波动不会把近期趋势画成锯齿。缺失的日期不补点、不连线。"
+            return "HRV 不是越高越好，它需要和你自己的基线比较。先把每天的中位数作为一天的值，再画 7 天滚动中位数，避免单日波动把趋势画成锯齿。浅色区间是此前 60 天同一滚动值的 P10–P90 个人基线范围；只有连续 2 天低于下沿才标记为低于个人基线。缺失的日期不补点、不连线。"
         case .restingHeartRate:
             return "静息心率相对自己的基线更有意义。这里展示每日中位数与 60 天基线；缺失的日期不补点、不连线。"
         case .sleep:
@@ -582,6 +582,7 @@ private struct HealthMetricDetailScreen: View {
     private var status: String? {
         switch kind {
         case .hrv:
+            if assessment.hrvBelowBaselineStreak >= 2 { return "低于个人基线" }
             return assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
         case .restingHeartRate:
             return assessment.restingHRPosition == .insufficient ? nil : assessment.restingHRPosition.label
@@ -669,8 +670,10 @@ private struct HealthMetricDetailScreen: View {
         switch kind {
         case .hrv:
             ModuleDetailRow(
-                title: "60 天基线",
-                value: assessment.hrvBaselineMedian.map { String(format: "%.1f ms", $0) } ?? "—"
+                title: "个人基线区间",
+                value: assessment.hrvBaselineRange.map {
+                    String(format: "%.1f–%.1f ms", $0.lowerBound, $0.upperBound)
+                } ?? "—"
             )
             ModuleDetailRow(
                 title: "近期 vs 基线",
@@ -680,6 +683,12 @@ private struct HealthMetricDetailScreen: View {
                     }
                     return "—"
                 }()
+            )
+            ModuleDetailRow(
+                title: "低于基线",
+                value: assessment.hrvBaselineRange == nil
+                    ? "—"
+                    : (assessment.hrvBelowBaselineStreak > 0 ? "连续 \(assessment.hrvBelowBaselineStreak) 天" : "未出现")
             )
             ModuleDetailRow(
                 title: "有效日",
@@ -748,7 +757,13 @@ private struct HealthMetricDetailScreen: View {
             TrendSleepChart(points: points, range: range)
                 .accessibilityLabel("睡眠时长趋势，\(points.count) 天有数据")
         } else {
-            TrendLineChart(points: points, baseline: baseline, color: kind.tint, range: range)
+            TrendLineChart(
+                points: points,
+                baseline: baseline,
+                color: kind.tint,
+                range: range,
+                baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil
+            )
                 .accessibilityLabel("\(kind.title)趋势，\(points.count) 天有数据")
         }
     }

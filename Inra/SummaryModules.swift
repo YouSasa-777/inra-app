@@ -58,19 +58,43 @@ struct SummaryModuleBody: View {
         case .hrv:
             let points = Array(trend.hrvRollingMedian.suffix(30))
             let baseline = assessment.hrvBaselineMedian
+            let baselineRange = assessment.hrvBaselineRange
             let status: String? = assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
+            let ratioText: String? = {
+                guard let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient else { return nil }
+                return String(format: "%+.0f%%", (ratio - 1) * 100)
+            }()
             let caption: String
-            if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
+            if let baselineRange, let latest = points.last?.value {
+                if assessment.hrvBelowBaselineStreak >= 2 {
+                    caption = "连续 \(assessment.hrvBelowBaselineStreak) 天低于个人基线"
+                } else if latest < baselineRange.lowerBound {
+                    caption = "低于个人基线 · 观察中"
+                } else if latest > baselineRange.upperBound {
+                    caption = ratioText.map { "\($0) · 高于个人基线区间" } ?? "高于个人基线区间"
+                } else {
+                    caption = ratioText.map { "\($0) · 在个人基线区间内" } ?? "在个人基线区间内"
+                }
+            } else if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
                 caption = "\(String(format: "%+.0f", (ratio - 1) * 100))% · 对比此前 60 天基线"
             } else if let baseline {
                 caption = "60 天基线 \(String(format: "%.1f", baseline)) ms · 还需 \(max(0, 14 - assessment.hrvBaselineDays)) 个有效日"
             } else {
                 caption = "等待更多 HRV 样本"
             }
+            let rangeText: String
+            if let baselineRange {
+                rangeText = String(format: "%.1f–%.1f ms", baselineRange.lowerBound, baselineRange.upperBound)
+            } else {
+                rangeText = "—"
+            }
             let facts = [
-                SummaryFact(title: "60 天基线", value: baseline.map { String(format: "%.1f ms", $0) } ?? "—"),
+                SummaryFact(title: "个人基线区间", value: rangeText),
                 SummaryFact(title: "近期 vs 基线", value: assessment.hrvRatio.map { String(format: "%+.0f%%", ($0 - 1) * 100) } ?? "—"),
-                SummaryFact(title: "有效日", value: "\(assessment.hrvRecentDays) 天"),
+                SummaryFact(
+                    title: "低于基线",
+                    value: baselineRange == nil ? "—" : (assessment.hrvBelowBaselineStreak > 0 ? "连续 \(assessment.hrvBelowBaselineStreak) 天" : "未出现")
+                ),
                 SummaryFact(title: "基线有效日", value: "\(assessment.hrvBaselineDays) 天")
             ]
             return SummaryModuleSnapshot(
@@ -85,6 +109,7 @@ struct SummaryModuleBody: View {
                 gauge: assessment.hrvRecentMedian.map { min(max($0 / 100.0, 0), 1) },
                 points: points,
                 baseline: baseline,
+                baselineRange: baselineRange,
                 facts: facts,
                 chartTitle: "HRV 趋势",
                 chartMeta: "7 天滚动",
@@ -398,6 +423,7 @@ private struct SummaryModuleSnapshot {
     var points: [TrendPoint] = []
     var forecastPoints: [TrendPoint] = []
     var baseline: Double? = nil
+    var baselineRange: ClosedRange<Double>? = nil
     var facts: [SummaryFact] = []
     var chartTitle: String = ""
     var chartMeta: String = ""
@@ -523,11 +549,12 @@ private struct SummarySizedModuleContent: View {
                     .foregroundStyle(Color.inraTertiaryText)
                     .lineLimit(1)
             }
-            SummarySparkline(
-                points: snapshot.points,
-                baseline: snapshot.baseline,
-                tint: snapshot.tint,
-                lineWidth: lineWidth
+    SummarySparkline(
+        points: snapshot.points,
+        baseline: snapshot.baseline,
+        tint: snapshot.tint,
+        lineWidth: lineWidth,
+        baselineRange: snapshot.baselineRange
             )
             .frame(height: height)
             HStack {
@@ -637,10 +664,11 @@ private struct SummarySizedModuleContent: View {
                     contextText(lineLimit: 3)
                 }
                 Spacer(minLength: 2)
-                SummarySparkline(
-                    points: snapshot.points,
-                    baseline: snapshot.baseline,
-                    tint: snapshot.tint
+    SummarySparkline(
+        points: snapshot.points,
+        baseline: snapshot.baseline,
+        tint: snapshot.tint,
+        baselineRange: snapshot.baselineRange
                 )
                 .frame(height: 35)
                 .padding(.top, 2)
@@ -731,11 +759,12 @@ private struct SummarySizedModuleContent: View {
             .frame(width: 126, alignment: .topLeading)
 
             VStack(alignment: .leading, spacing: 2) {
-                SummarySparkline(
-                    points: snapshot.points,
-                    baseline: snapshot.baseline,
-                    tint: snapshot.tint,
-                    lineWidth: 2.0
+    SummarySparkline(
+        points: snapshot.points,
+        baseline: snapshot.baseline,
+        tint: snapshot.tint,
+        lineWidth: 2.0,
+        baselineRange: snapshot.baselineRange
                 )
                 .frame(maxHeight: .infinity)
                 HStack {
@@ -1113,18 +1142,30 @@ struct SummarySparkline: View {
     let baseline: Double?
     let tint: Color
     var lineWidth: CGFloat = 1.7
+    var baselineRange: ClosedRange<Double>? = nil
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            let allValues = points.map(\.value) + (baseline.map { [$0] } ?? [])
+            let allValues = points.map(\.value)
+                + (baseline.map { [$0] } ?? [])
+                + (baselineRange.map { [$0.lowerBound, $0.upperBound] } ?? [])
             let minimum = allValues.min() ?? 0
             let maximum = allValues.max() ?? 1
             let span = max(maximum - minimum, 0.0001)
             let groups = Dictionary(grouping: points, by: \.segment).sorted { $0.key < $1.key }
 
             ZStack {
+                if let baselineRange, baselineRange.upperBound > baselineRange.lowerBound {
+                    let upperY = height * (1 - CGFloat((baselineRange.upperBound - minimum) / span))
+                    let lowerY = height * (1 - CGFloat((baselineRange.lowerBound - minimum) / span))
+                    Rectangle()
+                        .fill(tint.opacity(0.13))
+                        .frame(width: width, height: max(1, lowerY - upperY))
+                        .position(x: width / 2, y: (upperY + lowerY) / 2)
+                }
+
                 if let baseline {
                     let y = height * (1 - CGFloat((baseline - minimum) / span))
                     Path { path in

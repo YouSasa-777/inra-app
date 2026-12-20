@@ -658,7 +658,8 @@ struct RecoveryTrendsView: View {
                     points: filtered(model.trendData.hrvRollingMedian),
                     color: Color.inraAccent,
                     baseline: model.recovery.hrvBaselineMedian,
-                    baselineLabel: "60 天基线"
+                    baselineLabel: "60 天基线",
+                    baselineRange: model.recovery.hrvBaselineRange
                 )
 
                 lineCard(
@@ -701,7 +702,8 @@ struct RecoveryTrendsView: View {
         points: [TrendPoint],
         color: Color,
         baseline: Double?,
-        baselineLabel: String
+        baselineLabel: String,
+        baselineRange: ClosedRange<Double>? = nil
     ) -> some View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -730,7 +732,8 @@ struct RecoveryTrendsView: View {
                         points: points,
                         baseline: baseline,
                         color: color,
-                        range: range
+                        range: range,
+                        baselineRange: baselineRange
                     )
                     .frame(height: 180)
                     .accessibilityLabel("\(title)趋势，\(points.count) 天有数据")
@@ -780,6 +783,7 @@ struct TrendLineChart: View {
     let baseline: Double?
     let color: Color
     let range: TrendRange
+    var baselineRange: ClosedRange<Double>? = nil
 
     var body: some View {
         Canvas { context, size in
@@ -788,7 +792,9 @@ struct TrendLineChart: View {
             let domainStart = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: today) ?? today
             let domainEnd = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
             let plot = CGRect(x: 34, y: 8, width: max(20, size.width - 42), height: max(20, size.height - 32))
-            let allValues = points.map(\.value) + (baseline.map { [$0] } ?? [])
+            let allValues = points.map(\.value)
+                + (baseline.map { [$0] } ?? [])
+                + (baselineRange.map { [$0.lowerBound, $0.upperBound] } ?? [])
             guard let minimum = allValues.min(), let maximum = allValues.max() else { return }
             let rawSpan = max(maximum - minimum, 0.1)
             let low = minimum - rawSpan * 0.12
@@ -821,6 +827,19 @@ struct TrendLineChart: View {
                     at: CGPoint(x: plot.minX - 5, y: yy),
                     anchor: .trailing
                 )
+            }
+
+            if let baselineRange, baselineRange.upperBound > baselineRange.lowerBound {
+                let top = y(baselineRange.upperBound)
+                let bottom = y(baselineRange.lowerBound)
+                var band = Path()
+                band.addRect(CGRect(
+                    x: plot.minX,
+                    y: top,
+                    width: plot.width,
+                    height: max(1, bottom - top)
+                ))
+                context.fill(band, with: .color(color.opacity(0.11)))
             }
 
             if let baseline {
