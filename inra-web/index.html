@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0b12">
+  <title>Inra · 网页版预览</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-bar">
+    <a class="site-brand" href="index.html"><span class="brand-mark">I</span><span>Inra <em>网页版 · 模块实验</em></span></a>
+    <span class="site-hint">长按模块进入编辑 · 点按查看详情</span>
+  </header>
+
+  <main class="stage">
+    <aside class="side">
+      <p class="eyebrow">INRA · WEB PREVIEW</p>
+      <h1>可调的摘要，<br>按尺寸分层。</h1>
+      <p class="lede">1×1 只保留数字；<br>2×4 展开成趋势。</p>
+      <ul class="howto">
+        <li>点按任意模块 → 查看自己的详情页</li>
+        <li>长按模块约半秒 → 进入编辑</li>
+        <li>编辑时点模块 → 改尺寸 / 上移下移</li>
+      </ul>
+      <p class="side-note">示例数据来自近期真机截图，只用于 UI 迭代。布局保存在本浏览器。</p>
+    </aside>
+
+    <div class="phone">
+      <div class="app" id="app">
+        <div class="status" aria-hidden="true">
+          <span>09:52</span>
+          <span class="status-right"><span class="status-bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="status-battery"></span></span>
+        </div>
+
+        <section class="view" id="summaryView" aria-label="摘要">
+          <header class="summary-head">
+            <div class="date-line"><span>12月20日 · 星期日</span><span>更新于 09:52</span></div>
+            <h1>摘要</h1>
+          </header>
+          <div class="edit-bar" id="editBar" hidden>
+            <span>编辑中 · 点按模块改尺寸</span>
+            <span class="edit-actions">
+              <button type="button" id="resetLayout">重置</button>
+              <button type="button" id="doneEditing">完成</button>
+            </span>
+          </div>
+          <div class="module-grid" id="moduleGrid" aria-label="摘要模块"></div>
+        </section>
+
+        <section class="view detail-view" id="detailView" aria-label="模块详情" hidden></section>
+
+        <nav class="tabbar" id="tabbar" aria-label="主导航">
+          <button type="button" class="tab is-active" data-tab="summary"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-sun"></use></svg><span>摘要</span></button>
+          <button type="button" class="tab" data-tab="body"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-wave"></use></svg><span>身体</span></button>
+          <button type="button" class="tab" data-tab="sport"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-bolt"></use></svg><span>运动</span></button>
+          <button type="button" class="tab" data-tab="capacity"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-bars"></use></svg><span>体能</span></button>
+          <button type="button" class="tab" data-tab="me"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-user"></use></svg><span>我的</span></button>
+        </nav>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="sheetRoot"></div>
+  <script src="app.js"></script>
+</body>
+</html>
