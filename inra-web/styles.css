@@ -133,8 +133,10 @@ body.editing .module.size-1x1::after { right: 6px; bottom: 6px; width: 5px; heig
 .m12-value { display: flex; align-items: baseline; gap: 2px; margin-top: 8px; color: var(--text); font-weight: 590; line-height: .88; letter-spacing: -.06em; white-space: nowrap; }
 .m12-value strong { font-weight: inherit; }
 .m12-value small { margin-left: 1px; color: var(--secondary); font-size: 8.5px; font-weight: 450; letter-spacing: 0; }
-.m12-bar { display: block; width: 100%; height: 3px; overflow: hidden; border-radius: 3px; background: rgba(247, 236, 246, .12); }
-.m12-bar i { display: block; height: 100%; min-width: 4px; max-width: 100%; border-radius: inherit; background: var(--accent); }
+.m12-gauge { display: block; width: 100%; height: 42px; flex: none; overflow: visible; }
+.m12-gauge path { fill: none; stroke-width: 3.2; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.m12-gauge .gauge-track { stroke: rgba(247, 236, 246, .12); }
+.m12-gauge .gauge-fill { stroke: var(--accent); }
 
 /* 2 × 2 — standard working module */
 .size-2x2 .m-head { min-height: 15px; }

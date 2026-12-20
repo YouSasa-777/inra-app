@@ -359,7 +359,7 @@ function renderModule(entry, index) {
     return "<button " + base + ">" +
       '<span class="m12-head">' + icon(module.icon) + escapeHTML(module.short) + "</span>" +
       '<span class="m12-value" style="font-size:' + valueFont(module.value, 36) + 'px"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
-      '<span class="m12-bar" aria-hidden="true"><i style="width:' + Math.round(module.barFraction * 100) + '%"></i></span></button>';
+      gaugeSVG(module) + "</button>";
   }
   if (size.width === 2 && size.height === 2) {
     return "<button " + base + ">" +
@@ -379,6 +379,26 @@ function renderModule(entry, index) {
     chartSVG(module, { width: 300, height: 110, dotRadius: 2.3 }) +
     '<span class="m24-chart-axis"><span>' + escapeHTML(module.chartStart) + "</span><span>" + escapeHTML(module.chartEnd) + "</span></span></span>" +
     '<span class="m24-facts">' + facts + "</span></button>";
+}
+
+function gaugeSVG(module) {
+  const cx = 30;
+  const cy = 27;
+  const radius = 24.5;
+  const start = 135;
+  const end = 405;
+  const point = function (angle) {
+    const radians = angle * Math.PI / 180;
+    return [cx + radius * Math.cos(radians), cy + radius * Math.sin(radians)];
+  };
+  const from = point(start);
+  const to = point(end);
+  const d = "M " + from[0].toFixed(2) + " " + from[1].toFixed(2) +
+    " A " + radius + " " + radius + " 0 1 1 " + to[0].toFixed(2) + " " + to[1].toFixed(2);
+  const percent = Math.max(0, Math.min(100, module.barFraction * 100));
+  return '<svg class="m12-gauge" viewBox="0 0 60 46" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+    '<path class="gauge-track" d="' + d + '" pathLength="100"></path>' +
+    '<path class="gauge-fill" d="' + d + '" pathLength="100" style="stroke-dasharray:' + percent.toFixed(1) + ' 100"></path></svg>';
 }
 
 function renderGrid() {
