@@ -696,6 +696,8 @@ private struct SummarySizedModuleContent: View {
     private var wide: some View {
         if snapshot.forecastPoints.count >= 2 {
             bodyBatteryWide
+        } else if snapshot.points.count >= 2 {
+            trendWide
         } else {
             regularWide
         }
@@ -720,6 +722,40 @@ private struct SummarySizedModuleContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    private var trendWide: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                header(fullTitle: true)
+                valueLine(base: 46)
+                    .padding(.top, 6)
+                if !snapshot.context.isEmpty {
+                    contextText(lineLimit: 3)
+                        .padding(.top, 3)
+                }
+            }
+            .frame(width: 126, alignment: .topLeading)
+
+            VStack(alignment: .leading, spacing: 2) {
+                SummarySparkline(
+                    points: snapshot.points,
+                    baseline: snapshot.baseline,
+                    tint: snapshot.tint,
+                    lineWidth: 2.0
+                )
+                .frame(maxHeight: .infinity)
+                HStack {
+                    Text(snapshot.chartStart)
+                    Spacer(minLength: 4)
+                    Text(snapshot.chartEnd)
+                }
+                .font(.system(size: 8.5))
+                .foregroundStyle(Color.inraTertiaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     private var regularWide: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
@@ -733,13 +769,7 @@ private struct SummarySizedModuleContent: View {
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
 
-            VStack(alignment: .leading, spacing: 0) {
-                if snapshot.points.count >= 2 {
-                    chartBlock(height: 64, lineWidth: 2.0)
-                } else if !snapshot.facts.isEmpty {
-                    SummaryFactGrid(facts: snapshot.facts)
-                }
-            }
+            SummaryFactList(facts: snapshot.facts)
             .frame(width: 142, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -792,6 +822,37 @@ private struct SummaryFactGrid: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+private struct SummaryFactList: View {
+    let facts: [SummaryFact]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(facts.prefix(4).enumerated()), id: \.offset) { index, fact in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Color.inraSeparator.opacity(0.75))
+                        .frame(height: 0.6)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(fact.title)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(fact.value)
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.inraText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .padding(.vertical, 6)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
