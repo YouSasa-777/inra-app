@@ -127,7 +127,7 @@ private struct ThemeWatercolorArt: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
 
             GeometryReader { proxy in
@@ -153,19 +153,20 @@ private struct ThemeWatercolorArt: View {
 
                     ForEach(Array(blobs.enumerated()), id: \.offset) { offset, blob in
                         let phase = Double(offset) * 1.57 + Double(index) * 0.83
-                        let angle = time * (0.24 + Double(offset) * 0.035 + Double(index % 2) * 0.05) + phase
+                        let angle = time * (0.55 + Double(offset) * 0.055 + Double(index % 2) * 0.07) + phase
                         let baseX = w * (mirrored ? 1 - blob.x : blob.x)
                         let baseY = h * blob.y
-                        let driftX = CGFloat(sin(angle)) * w * (0.052 + CGFloat(offset % 3) * 0.016)
-                        let driftY = CGFloat(cos(angle * 0.86 + 0.9)) * h * (0.062 + CGFloat((offset + 1) % 3) * 0.012)
-                        let scale = 1 + CGFloat(sin(angle * 0.73 + 0.6)) * 0.085
+                        let driftX = CGFloat(sin(angle)) * w * (0.082 + CGFloat(offset % 3) * 0.022)
+                        let driftY = CGFloat(cos(angle * 0.86 + 0.9)) * h * (0.072 + CGFloat((offset + 1) % 3) * 0.018)
+                        let scale = 1 + CGFloat(sin(angle * 0.73 + 0.6)) * 0.17
+                        let opacity = blob.opacity * (0.84 + 0.16 * sin(angle * 0.74 + 0.8))
 
                         Ellipse()
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        blob.color.opacity(blob.opacity),
-                                        blob.color.opacity(blob.opacity * 0.62),
+                                        blob.color.opacity(opacity),
+                                        blob.color.opacity(opacity * 0.62),
                                         blob.color.opacity(0)
                                     ],
                                     center: .center,
@@ -175,7 +176,7 @@ private struct ThemeWatercolorArt: View {
                             )
                             .frame(width: w * blob.width, height: h * blob.height)
                             .scaleEffect(scale)
-                            .rotationEffect(.degrees(sin(angle * 0.62) * 14))
+                            .rotationEffect(.degrees(sin(angle * 0.62) * 24))
                             .position(x: baseX + driftX, y: baseY + driftY)
                             .blur(radius: blob.blur)
                     }
