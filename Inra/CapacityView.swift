@@ -257,20 +257,7 @@ struct CapacityView: View {
             InraPageScaffold(
                 title: "体能",
                 onRefresh: { await model.syncNow() },
-                neutralBackground: true,
-                actions: {
-                    Button {
-                        showsSettings = true
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                            .frame(width: 34, height: 34)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("体能设置")
-                }
+                neutralBackground: true
             ) {
                 let analytics = TrainingLoadAnalytics.compute(
                     rides: model.rides,
@@ -303,10 +290,43 @@ struct CapacityView: View {
                 .padding(.top, 2)
                 .padding(.bottom, 42)
             }
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    showsSettings = true
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .padding(.horizontal, 4)
+                .frame(height: 38)
+                .background {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.26), lineWidth: 0.7)
+                        }
+                        .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 5)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("体能设置")
+                .padding(.trailing, 18)
+                .padding(.top, windowTopInset() + 9)
+            }
             .navigationDestination(isPresented: $showsSettings) {
                 TrainingLoadSettingsView()
             }
         }
+    }
+
+    @MainActor
+    private func windowTopInset() -> CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+        return window?.safeAreaInsets.top ?? 0
     }
 
     private func windowPoints(from all: [TrainingLoadPoint]) -> [TrainingLoadPoint] {
