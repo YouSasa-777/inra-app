@@ -1269,7 +1269,7 @@ struct TrainingLoadModelDetailView: View {
         switch focus {
         case .trainingLoad: return "CTL"
         case .fatigue: return "ATL"
-        default: return "Form"
+        default: return "TSB"
         }
     }
 
@@ -1280,7 +1280,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return "疲劳（ATL）是每日训练负荷的 7 天指数加权平均，反映近期训练压力。它变化快，疲劳高时不应只看长期体能。"
         default:
-            return "状态（Form）=（体能 − 疲劳）÷ 体能，用最近一周的疲劳相对于长期基础的比例表示。轻微为负通常是正常训练；低于 −30% 表示训练压力偏大。它描述训练负荷平衡，不是身体恢复评分。"
+            return "状态（TSB）= 体能 − 疲劳，表示近期训练压力相对长期基础的差距。ICU 也能把状态显示为百分比，但当体能还低（例如现在低于 60）时，百分比会放大波动；所以首屏使用更稳定的绝对 TSB。"
         }
     }
 
@@ -1289,7 +1289,7 @@ struct TrainingLoadModelDetailView: View {
         switch focus {
         case .trainingLoad: return String(format: "%.0f", latest.ctl)
         case .fatigue: return String(format: "%.0f", latest.atl)
-        default: return String(format: "%.0f%%", latest.formPercent)
+        default: return String(format: "%.0f", latest.tsb)
         }
     }
 
@@ -1300,7 +1300,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return "7 天 · 近期训练压力"
         default:
-            return "（体能 − 疲劳）÷ 体能 · 相对状态"
+            return "体能 − 疲劳 · 绝对 TSB"
         }
     }
 
@@ -1341,8 +1341,8 @@ struct TrainingLoadModelDetailView: View {
                     VStack(alignment: .leading, spacing: 11) {
                         ModuleDetailRow(title: "体能 CTL", value: latest.map { String(format: "%.1f", $0.ctl) } ?? "—")
                         ModuleDetailRow(title: "疲劳 ATL", value: latest.map { String(format: "%.1f", $0.atl) } ?? "—")
-                        ModuleDetailRow(title: "状态 Form", value: latest.map { String(format: "%.1f%%", $0.formPercent) } ?? "—")
-                        ModuleDetailRow(title: "TSB（绝对）", value: latest.map { String(format: "%.1f", $0.tsb) } ?? "—")
+                        ModuleDetailRow(title: "状态 TSB", value: latest.map { String(format: "%.1f", $0.tsb) } ?? "—")
+                        ModuleDetailRow(title: "Form %", value: latest.map { String(format: "%.1f%%", $0.formPercent) } ?? "—")
                         ModuleDetailRow(title: "坡度", value: latest.map { String(format: "%.2f", $0.rampRate) } ?? "—")
                     }
                 }
@@ -1358,7 +1358,6 @@ struct TrainingLoadModelDetailView: View {
                                 labelDigits: focus == .trainingLoad ? 0 : 0,
                                 showsZeroLine: true,
                                 height: 128,
-                                tickSuffix: focus == .form ? "%" : "",
                                 zones: focus == .form ? TrainingLoadAnalytics.formZoneBands : []
                             )
                         }
@@ -1399,7 +1398,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return [TrainingLoadSeries(id: "atl", values: points.map(\.atl), color: TrainingLoadPalette.fatigue, fillOpacity: 0.14)]
         default:
-            return [TrainingLoadSeries(id: "form", values: points.map(\.formPercent), color: Color.inraText.opacity(0.88), fillOpacity: 0)]
+            return [TrainingLoadSeries(id: "form", values: points.map(\.tsb), color: Color.inraText.opacity(0.88), fillOpacity: 0)]
         }
     }
 
@@ -1408,10 +1407,10 @@ struct TrainingLoadModelDetailView: View {
         switch focus {
         case .trainingLoad: values = points.map(\.ctl)
         case .fatigue: values = points.map(\.atl)
-        default: values = points.map(\.formPercent)
+        default: values = points.map(\.tsb)
         }
         if focus == .form { return trainingLoadFormDomain(values) }
-        let grid: Double = focus == .form ? 20 : (focus == .trainingLoad ? 5 : 10)
+        let grid: Double = focus == .trainingLoad ? 5 : 10
         let minimum = values.min() ?? 0
         let maximum = values.max() ?? 1
         var low = floor(minimum / grid) * grid

@@ -289,19 +289,19 @@ struct SummaryModuleBody: View {
         case .form:
             let ready = load.hasEnoughHistory
             let points = Array(load.points.suffix(42)).map {
-                TrendPoint(date: $0.date, value: $0.formPercent, segment: 0)
+                TrendPoint(date: $0.date, value: $0.tsb, segment: 0)
             }
-            let formPercent = load.latest?.formPercent
+            let tsb = load.latest?.tsb
             return SummaryModuleSnapshot(
                 title: "状态",
                 shortTitle: "状态",
                 icon: kind.icon,
                 tint: functional ? load.status.tint : Color.inraAccent,
-                value: ready ? formPercent.map { String(format: "%.0f", $0) } ?? "—" : "—",
-                unit: "%",
+                value: ready ? tsb.map { String(format: "%.0f", $0) } ?? "—" : "—",
+                unit: "",
                 badge: nil,
                 context: "",
-                gauge: ready ? formPercent.map { min(max(0.5 + $0 / 200.0, 0), 1) } : nil,
+                gauge: ready ? tsb.map { min(max(0.5 + $0 / 100.0, 0), 1) } : nil,
                 points: points,
                 chartTitle: "状态趋势",
                 chartMeta: "近 42 天",

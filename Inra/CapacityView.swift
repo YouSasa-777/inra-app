@@ -78,7 +78,10 @@ enum TrainingLoadStatus {
 ///
 /// - CTL (体能): exponentially weighted daily TSS with a 42-day time constant.
 /// - ATL (疲劳): the same with a 7-day time constant.
-/// - Form (状态): (CTL − ATL) / CTL as a percentage, with intervals.icu-style zones.
+/// - Form (状态): CTL − ATL in load points, with intervals.icu-style zones.
+///   The relative form% is kept on each point, but the main UI uses the
+///   absolute form because fitness is still low and the percentage amplifies
+///   it (intervals.icu itself warns about this below 50–60 fitness).
 /// - Ramp rate (坡度): the average daily change in CTL over the last seven days.
 struct TrainingLoadAnalytics {
     let points: [TrainingLoadPoint]
@@ -94,7 +97,7 @@ struct TrainingLoadAnalytics {
 
     var status: TrainingLoadStatus {
         guard hasEnoughHistory, let latest else { return .insufficient }
-        let form = latest.formPercent
+        let form = latest.tsb
         if form >= 20 { return .transition }
         if form >= 5 { return .fresh }
         if form >= -5 { return .grey }
@@ -187,11 +190,9 @@ private func trainingLoadDomain(
 func trainingLoadFormDomain(_ values: [Double]) -> ClosedRange<Double> {
     let minimum = values.min() ?? 0
     let maximum = values.max() ?? 0
-    // Fitness is still low early in a history, so form% can explode there.
-    // Keep the high-risk band readable and pin rare early outliers to the edge.
-    let low = max(-120, min(-60, floor(minimum / 20) * 20))
-    let high = max(20, ceil(maximum / 20) * 20)
-    if high <= low { return low...(low + 40) }
+    let low = max(-45, min(-30, floor(minimum / 10) * 10))
+    let high = max(20, ceil(maximum / 10) * 10)
+    if high <= low { return low...(low + 35) }
     return low...high
 }
 
@@ -242,7 +243,7 @@ struct CapacityView: View {
                         statusHeader(analytics)
                         metricStrip(analytics)
                         if ready, let latest = analytics.latest {
-                            formZoneBar(formPercent: latest.formPercent)
+                            formZoneBar(tsb: latest.tsb)
                         }
                         windowPicker
 
@@ -281,18 +282,11 @@ struct CapacityView: View {
     }
 
     private func statusHeader(_ analytics: TrainingLoadAnalytics) -> some View {
-        VStack(spacing: 6) {
-            Text(analytics.status.title)
-                .font(.system(size: 42, weight: .bold))
-                .foregroundStyle(analytics.status.tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Text(analytics.status.detail)
-                .font(.system(size: 13))
-                .foregroundStyle(Color.inraSecondaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        Text(analytics.status.title)
+            .font(.system(size: 42, weight: .bold))
+            .foregroundStyle(analytics.status.tint)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity)
         .padding(.top, 2)
         .padding(.bottom, 2)
@@ -315,7 +309,7 @@ struct CapacityView: View {
                 )
                 TrainingLoadMetricCell(
                     title: "状态",
-                    value: ready ? trainingLoadPercent(latest?.formPercent) : "—",
+                    value: ready ? trainingLoadValue(latest?.tsb, digits: 0) : "—",
                     accent: analytics.status.tint
                 )
                 TrainingLoadMetricCell(
@@ -329,8 +323,8 @@ struct CapacityView: View {
 
     /// The form scale is deliberately simpler than a chart: where the marker
     /// sits is the whole message. The white tick marks the middle of the
-    /// intervals.icu-style optimal training band (−30% to −5%).
-    private func formZoneBar(formPercent: Double) -> some View {
+    /// intervals.icu-style optimal training band (−30 to −5 load points).
+    private func formZoneBar(tsb: Double) -> some View {
         return GeometryReader { proxy in
             let inset: CGFloat = 12
             let trackWidth = max(1, proxy.size.width - inset * 2)
@@ -341,10 +335,11 @@ struct CapacityView: View {
                         LinearGradient(
                             stops: [
                                 .init(color: TrainingLoadPalette.highRisk, location: 0),
-                                .init(color: Color(uiColor: .systemOrange), location: 0.16),
-                                .init(color: Color(uiColor: .systemYellow), location: 0.42),
-                                .init(color: TrainingLoadPalette.optimal, location: 0.58),
-                                .init(color: TrainingLoadPalette.transition, location: 0.80),
+                                .init(color: Color(uiColor: .systemOrange), location: 0.13),
+                                .init(color: Color(uiColor: .systemYellow), location: 0.22),
+                                .init(color: TrainingLoadPalette.optimal, location: 0.38),
+                                .init(color: TrainingLoadPalette.optimal, location: 0.55),
+                                .init(color: TrainingLoadPalette.transition, location: 0.73),
                                 .init(color: TrainingLoadPalette.fresh, location: 1)
                             ],
                             startPoint: .leading,
@@ -367,19 +362,19 @@ struct CapacityView: View {
                             .strokeBorder(Color.white.opacity(0.95), lineWidth: 2.6)
                     }
                     .shadow(color: Color.black.opacity(0.28), radius: 3, y: 1)
-                    .position(x: formZoneX(formPercent, width: proxy.size.width), y: 14)
+                    .position(x: formZoneX(tsb, width: proxy.size.width), y: 14)
             }
         }
         .frame(height: 28)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("训练状态位置，\(trainingLoadPercent(formPercent))")
+        .accessibilityLabel("训练状态 TSB \(trainingLoadValue(tsb, digits: 0))")
     }
 
     private func formZoneX(_ value: Double, width: CGFloat) -> CGFloat {
         let inset: CGFloat = 12
         let trackWidth = max(1, width - inset * 2)
-        let clamped = min(max(value, -40), 20)
-        return inset + trackWidth * CGFloat((clamped + 40) / 60)
+        let clamped = min(max(value, -45), 25)
+        return inset + trackWidth * CGFloat((clamped + 45) / 70)
     }
 
     private var windowPicker: some View {
@@ -433,12 +428,7 @@ struct CapacityView: View {
     private func charts(analytics: TrainingLoadAnalytics, points: [TrainingLoadPoint]) -> some View {
         let rampDomain = trainingLoadDomain(points.map(\.rampRate), grid: 0.5, includeZero: true)
         let rampTicks = Array(stride(from: rampDomain.lowerBound, through: rampDomain.upperBound + 0.0001, by: 0.5))
-        let formDomain = trainingLoadFormDomain(points.map(\.formPercent))
-        let formTicks = [
-            formDomain.lowerBound,
-            (formDomain.lowerBound + formDomain.upperBound) / 2,
-            formDomain.upperBound
-        ]
+        let formDomain = trainingLoadFormDomain(points.map(\.tsb))
 
         VStack(alignment: .leading, spacing: 23) {
             chartHeading("坡度", accent: TrainingLoadPalette.ramp)
@@ -497,7 +487,7 @@ struct CapacityView: View {
                 series: [
                     TrainingLoadSeries(
                         id: "form",
-                        values: points.map(\.formPercent),
+                        values: points.map(\.tsb),
                         color: Color.inraText.opacity(0.88),
                         fillOpacity: 0
                     )
@@ -506,9 +496,7 @@ struct CapacityView: View {
                 labelDigits: 0,
                 showsZeroLine: true,
                 height: 118,
-                tickSuffix: "%",
-                zones: TrainingLoadAnalytics.formZoneBands,
-                tickValues: formTicks
+                zones: TrainingLoadAnalytics.formZoneBands
             )
         }
     }
@@ -561,11 +549,6 @@ struct CapacityView: View {
 private func trainingLoadValue(_ value: Double?, digits: Int) -> String {
     guard let value, value.isFinite else { return "—" }
     return String(format: "%.\(digits)f", value)
-}
-
-private func trainingLoadPercent(_ value: Double?) -> String {
-    guard let value, value.isFinite else { return "—" }
-    return String(format: "%.0f%%", value)
 }
 
 private struct TrainingLoadMetricCell: View {
