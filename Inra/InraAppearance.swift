@@ -429,3 +429,103 @@ enum InraGlowTheme: String, CaseIterable, Identifiable {
         return colors.map { Color(uiColor: $0) }
     }
 }
+
+// MARK: - Custom appearance: hex colors, swatches, and background storage
+
+extension UIColor {
+    convenience init?(inraHex string: String) {
+        let cleaned = string.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard cleaned.count == 6, let value = UInt32(cleaned, radix: 16) else { return nil }
+        self.init(hex: value)
+    }
+
+    var inraHexString: String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return "#FFFFFF" }
+        func channel(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", channel(r), channel(g), channel(b))
+    }
+}
+
+extension String {
+    var inraNormalizedHex: String? {
+        let cleaned = trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard cleaned.count == 6, UInt32(cleaned, radix: 16) != nil else { return nil }
+        return "#" + cleaned.uppercased()
+    }
+}
+
+enum InraColorPalette {
+    /// Apple system colors plus a small neutral / pastel set for quick picks.
+    static let swatches: [String] = [
+        "#FF453A", "#FF9F0A", "#FFD60A", "#30D158", "#63E6E2", "#40C8E0",
+        "#64D2FF", "#0A84FF", "#5E5CE6", "#BF5AF2", "#FF375F", "#AC8E68",
+        "#FFFFFF", "#F2F2F7", "#C7C7CC", "#8E8E93", "#48484A", "#1C1C1E",
+        "#151517", "#050506", "#B8D8F5", "#DCD1F4", "#F1D2C4", "#CDE8D0"
+    ]
+
+    static let recentKey = "inra.color_picker_recent.v1"
+
+    static func loadRecent() -> [String] {
+        (UserDefaults.standard.stringArray(forKey: recentKey) ?? []).compactMap { $0.inraNormalizedHex }
+    }
+
+    static func addRecent(_ hex: String) {
+        guard let normalized = hex.inraNormalizedHex else { return }
+        var values = loadRecent()
+        values.removeAll { $0 == normalized }
+        values.insert(normalized, at: 0)
+        UserDefaults.standard.set(Array(values.prefix(24)), forKey: recentKey)
+    }
+}
+
+enum InraBackgroundStorage {
+    static let topGlowEnabledKey = "inra.background.top_glow_enabled.v1"
+    static let topGlowModeKey = "inra.background.top_glow_mode.v1"
+    static let topGlowSingleColorKey = "inra.background.top_glow_single.v1"
+    static let topGlowColorAKey = "inra.background.top_glow_a.v1"
+    static let topGlowColorBKey = "inra.background.top_glow_b.v1"
+    static let topGlowSpeedKey = "inra.background.top_glow_speed.v1"
+    static let mainColorKey = "inra.background.main_color.v1"
+    static let imageTokenKey = "inra.background.image_token.v1"
+
+    static let defaultTopSingle = "#40C8E0"
+    static let defaultTopA = "#40C8E0"
+    static let defaultTopB = "#BF5AF2"
+    static let defaultSpeed: Double = 0.35
+    static let defaultMainLight = "#F2F2F7"
+    static let defaultMainDark = "#151517"
+
+    static func defaultMainHex(for scheme: ColorScheme) -> String {
+        scheme == .dark ? defaultMainDark : defaultMainLight
+    }
+}
+
+enum InraCustomBackgroundImageStore {
+    private static var fileURL: URL {
+        let fileManager = FileManager.default
+        let directory = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory.appendingPathComponent("inra-custom-background.jpg")
+    }
+
+    static func save(_ image: UIImage) -> Bool {
+        guard let data = image.jpegData(compressionQuality: 0.9) else { return false }
+        do {
+            try data.write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    static func load() -> UIImage? {
+        UIImage(contentsOfFile: fileURL.path)
+    }
+
+    static func remove() {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+}

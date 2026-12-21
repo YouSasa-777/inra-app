@@ -192,66 +192,17 @@ struct AppSettingsView: View {
         List {
             Section("外观") {
                 NavigationLink {
-                    AppearanceModeSettingsView()
+                    AppearanceSettingsView()
                 } label: {
                     AppSettingsRow(
-                        icon: "circle.lefthalf.filled",
+                        icon: "paintbrush.fill",
                         tint: Color.inraAccent,
-                        title: "显示模式",
-                        subtitle: model.appearanceMode.name
-                    )
-                }
-                .listRowBackground(Color.inraCard)
-
-                NavigationLink {
-                    GlowSettingsView()
-                } label: {
-                    AppSettingsRow(
-                        icon: "sun.haze.fill",
-                        tint: Color.inraAccent,
-                        title: "背景光晕",
-                        subtitle: model.glowTheme.name
-                    )
-                }
-                .listRowBackground(Color.inraCard)
-
-                NavigationLink {
-                    ThemeColorSettingsView()
-                } label: {
-                    AppSettingsRow(
-                        icon: "paintpalette.fill",
-                        tint: Color.inraAccent,
-                        title: "主题颜色",
-                        subtitle: "主题色 / 功能色"
-                    )
-                }
-                .listRowBackground(Color.inraCard)
-
-                NavigationLink {
-                    NavigationBarSettingsView()
-                } label: {
-                    AppSettingsRow(
-                        icon: "rectangle.bottomthird.inset.filled",
-                        tint: Color.inraAccent,
-                        title: "导航栏",
-                        subtitle: "选择底部显示的标签"
-                    )
-                }
-                .listRowBackground(Color.inraCard)
-
-                NavigationLink {
-                    AppIconSettingsView()
-                } label: {
-                    AppSettingsRow(
-                        icon: "app.badge.fill",
-                        tint: Color.inraAccent,
-                        title: "图标",
-                        subtitle: "选择主屏幕上的 Inra 图标"
+                        title: "外观",
+                        subtitle: "显示模式 · 背景 · 主题与模块颜色"
                     )
                 }
                 .listRowBackground(Color.inraCard)
             }
-
             Section("Apple 健康") {
                 HStack(spacing: 12) {
                     ZStack {

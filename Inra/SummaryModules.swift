@@ -40,7 +40,11 @@ struct SummaryModuleBody: View {
     @Binding var trendWindowDays: Int?
 
     var body: some View {
-        SummarySizedModuleContent(snapshot: makeSnapshot(), size: size)
+        var snapshot = makeSnapshot()
+        if let customTint = model.customModuleColor(for: kind) {
+            snapshot.tint = customTint
+        }
+        return SummarySizedModuleContent(snapshot: snapshot, size: size)
     }
 
     private func makeSnapshot() -> SummaryModuleSnapshot {
@@ -447,7 +451,7 @@ private struct SummaryModuleSnapshot {
     let title: String
     let shortTitle: String
     let icon: String
-    let tint: Color
+    var tint: Color
     let value: String
     let unit: String
     var badge: String? = nil

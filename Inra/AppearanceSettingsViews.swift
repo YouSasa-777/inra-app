@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct ThemeColorSettingsView: View {
     @EnvironmentObject private var model: InraAppModel
@@ -537,5 +538,685 @@ struct AppIconSettingsView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Appearance hub
+
+struct AppearanceSettingsView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        List {
+            Section("外观") {
+                NavigationLink {
+                    AppearanceModeSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "circle.lefthalf.filled",
+                        tint: Color.inraAccent,
+                        title: "显示模式",
+                        subtitle: model.appearanceMode.name
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
+                    ThemeColorSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "paintpalette.fill",
+                        tint: Color.inraAccent,
+                        title: "主题颜色",
+                        subtitle: "主题色 / 功能色"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
+                    ModuleColorSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "square.grid.2x2.fill",
+                        tint: Color.inraAccent,
+                        title: "模块颜色",
+                        subtitle: "分别设置每个摘要模块的颜色"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
+                    BackgroundSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "rectangle.fill",
+                        tint: Color.inraAccent,
+                        title: "背景",
+                        subtitle: "顶部光晕 · 主色 · 自定义图片"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+            }
+
+            Section("界面") {
+                NavigationLink {
+                    NavigationBarSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "rectangle.bottomthird.inset.filled",
+                        tint: Color.inraAccent,
+                        title: "导航栏",
+                        subtitle: "选择底部显示的标签"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
+                    AppIconSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "app.badge.fill",
+                        tint: Color.inraAccent,
+                        title: "图标",
+                        subtitle: "选择主屏幕上的 Inra 图标"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("外观")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Module colors
+
+struct ModuleColorSettingsView: View {
+    @EnvironmentObject private var model: InraAppModel
+    @State private var editingKind: SummaryModuleKind?
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(SummaryModuleKind.allCases) { kind in
+                    Button {
+                        editingKind = kind
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: kind.icon)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(currentTint(for: kind))
+                                .frame(width: 26)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(kind.title)
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundStyle(Color.inraText)
+                                Text(model.moduleColorHex(for: kind) == nil ? "默认颜色" : "自定义颜色")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
+                            Spacer(minLength: 8)
+                            Circle()
+                                .fill(currentTint(for: kind))
+                                .frame(width: 28, height: 28)
+                                .overlay {
+                                    Circle().strokeBorder(Color.inraModuleStroke.opacity(0.8), lineWidth: 0.8)
+                                }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.inraCard)
+                }
+            } header: {
+                Text("模块颜色")
+            } footer: {
+                Text("点任一模块打开调色盘：可从系统色盘选色、点色块，或输入色号添加颜色。自定义颜色优先于默认功能色与主题配色；删除或全部恢复默认后回到原来的自动配色。")
+            }
+
+            if !model.moduleColors.isEmpty {
+                Section {
+                    Button("全部恢复默认", role: .destructive) {
+                        model.resetModuleColors()
+                    }
+                    .listRowBackground(Color.inraCard)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("模块颜色")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editingKind) { kind in
+            InraColorPickerSheet(
+                title: "\(kind.title) · 模块颜色",
+                initialHex: currentHex(for: kind)
+            ) { hex in
+                model.setModuleColor(hex, for: kind)
+                InraHaptics.impact(.light, intensity: 0.7)
+            }
+        }
+    }
+
+    private func currentTint(for kind: SummaryModuleKind) -> Color {
+        if let custom = model.customModuleColor(for: kind) { return custom }
+        if model.colorMode == .theme { return Color.inraAccent }
+        switch kind {
+        case .recovery:
+            return InraModulePalette.recovery(model.recovery.recoveryScore)
+        case .bodyBattery:
+            return InraModulePalette.bodyBattery(model.recovery.bodyBatteryCurrent ?? model.recovery.bodyBatteryMorning)
+        case .fatigue: return InraModulePalette.orange
+        case .hrv: return InraModulePalette.teal
+        case .restingHR: return InraModulePalette.red
+        case .sleep: return InraModulePalette.purple
+        case .steps: return InraModulePalette.green
+        case .checkIn: return InraModulePalette.yellow
+        case .recentRide, .appleWorkout: return InraModulePalette.pink
+        case .trainingLoad: return InraModulePalette.blue
+        case .form:
+            let load = TrainingLoadAnalytics.compute(
+                rides: model.rides,
+                now: Date(),
+                formDisplay: model.trainingLoadFormDisplay
+            )
+            return load.status.tint
+        }
+    }
+
+    private func currentHex(for kind: SummaryModuleKind) -> String {
+        if let saved = model.moduleColorHex(for: kind) { return saved }
+        let uiColor = UIColor(currentTint(for: kind))
+            .resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        return uiColor.inraHexString
+    }
+}
+
+// MARK: - Background
+
+struct BackgroundSettingsView: View {
+    @EnvironmentObject private var model: InraAppModel
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(InraBackgroundStorage.mainColorKey) private var mainColorHex = ""
+    @AppStorage(InraBackgroundStorage.imageTokenKey) private var imageToken = ""
+    @AppStorage(InraBackgroundStorage.topGlowEnabledKey) private var topGlowEnabled = true
+    @AppStorage(InraBackgroundStorage.topGlowModeKey) private var topGlowModeRaw = "dual"
+    @AppStorage(InraBackgroundStorage.topGlowSpeedKey) private var topGlowSpeed = InraBackgroundStorage.defaultSpeed
+    @State private var showMainPicker = false
+    @State private var showPhotoPicker = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoError: String?
+
+    private var mainHex: String {
+        mainColorHex.inraNormalizedHex ?? InraBackgroundStorage.defaultMainHex(for: colorScheme)
+    }
+
+    private var mainColor: Color {
+        Color(uiColor: UIColor(inraHex: mainHex) ?? .white)
+    }
+
+    private var topGlowSummary: String {
+        guard topGlowEnabled else { return "已关闭" }
+        let mode = topGlowModeRaw == "single" ? "单色" : "双色"
+        let speed = Int((topGlowSpeed * 100).rounded())
+        return "\(mode) · 流动速度 \(speed)%"
+    }
+
+    var body: some View {
+        List {
+            Section {
+                NavigationLink {
+                    TopGlowSettingsView()
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "sun.haze.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.inraAccent)
+                            .frame(width: 26)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("顶部光晕")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Color.inraText)
+                            Text(topGlowSummary)
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Spacer(minLength: 8)
+                    }
+                }
+                .listRowBackground(Color.inraCard)
+
+                Button {
+                    showMainPicker = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "paintpalette.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.inraAccent)
+                            .frame(width: 26)
+                        Text("主色")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Color.inraText)
+                        Spacer(minLength: 8)
+                        Circle()
+                            .fill(mainColor)
+                            .frame(width: 32, height: 32)
+                            .overlay {
+                                Circle().strokeBorder(Color.inraModuleStroke.opacity(0.9), lineWidth: 1)
+                            }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Color.inraCard)
+            } header: {
+                Text("背景")
+            } footer: {
+                Text("「主色」没有二级页面：点这一行会直接展开调色盘。顶部光晕会从顶部向下淡出，露出主色或自定义图片。")
+            }
+
+            Section("自定义图片") {
+                if let image = InraCustomBackgroundImageStore.load(), !imageToken.isEmpty {
+                    HStack(spacing: 12) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 64, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("已使用自定义图片")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(Color.inraText)
+                            Text("图片只保存在这台设备")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Spacer(minLength: 6)
+                        Button("更换") { showPhotoPicker = true }
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.inraAccent)
+                    }
+                    .listRowBackground(Color.inraCard)
+                    Button("移除自定义图片", role: .destructive) {
+                        removeCustomImage()
+                    }
+                    .listRowBackground(Color.inraCard)
+                } else {
+                    Button {
+                        showPhotoPicker = true
+                    } label: {
+                        Label("上传图片", systemImage: "photo.badge.plus")
+                            .foregroundStyle(Color.inraAccent)
+                    }
+                    .listRowBackground(Color.inraCard)
+                }
+                if let photoError {
+                    Text(photoError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .listRowBackground(Color.inraCard)
+                }
+            } footer: {
+                Text("上传一张图片作为底部与主色背景；顶部光晕仍会按上方开关叠加。图片不会离开本机。")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("背景")
+        .navigationBarTitleDisplayMode(.inline)
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, selected in
+            guard let selected else { return }
+            Task { @MainActor in
+                do {
+                    guard let data = try await selected.loadTransferable(type: Data.self),
+                          let image = UIImage(data: data),
+                          InraCustomBackgroundImageStore.save(image) else {
+                        photoError = "无法读取或保存这张图片"
+                        photoItem = nil
+                        return
+                    }
+                    photoError = nil
+                    imageToken = UUID().uuidString
+                } catch {
+                    photoError = "读取图片失败：\(error.localizedDescription)"
+                }
+                photoItem = nil
+            }
+        }
+        .sheet(isPresented: $showMainPicker) {
+            InraColorPickerSheet(title: "主色", initialHex: mainHex) { hex in
+                mainColorHex = hex
+                InraHaptics.impact(.light, intensity: 0.7)
+            }
+        }
+    }
+
+    private func removeCustomImage() {
+        InraCustomBackgroundImageStore.remove()
+        imageToken = ""
+        photoItem = nil
+        photoError = nil
+    }
+}
+
+// MARK: - Top glow
+
+struct TopGlowSettingsView: View {
+    @AppStorage(InraBackgroundStorage.topGlowEnabledKey) private var enabled = true
+    @AppStorage(InraBackgroundStorage.topGlowModeKey) private var modeRaw = "dual"
+    @AppStorage(InraBackgroundStorage.topGlowSingleColorKey) private var singleHex = InraBackgroundStorage.defaultTopSingle
+    @AppStorage(InraBackgroundStorage.topGlowColorAKey) private var colorAHex = InraBackgroundStorage.defaultTopA
+    @AppStorage(InraBackgroundStorage.topGlowColorBKey) private var colorBHex = InraBackgroundStorage.defaultTopB
+    @AppStorage(InraBackgroundStorage.topGlowSpeedKey) private var speed = InraBackgroundStorage.defaultSpeed
+    @State private var editingColor: TopGlowColor?
+
+    private enum TopGlowColor: String, Identifiable {
+        case single, first, second
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .single: return "单色"
+            case .first: return "第一颜色"
+            case .second: return "第二颜色"
+            }
+        }
+    }
+
+    private var selectedMode: Binding<String> {
+        Binding(get: { modeRaw == "single" ? "single" : "dual" }, set: { modeRaw = $0 })
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("顶部光晕", isOn: $enabled)
+                    .tint(Color.inraAccent)
+            } footer: {
+                Text("关闭后，背景只剩主色或自定义图片。")
+            }
+
+            Section("模式") {
+                Picker("模式", selection: selectedMode) {
+                    Text("单色").tag("single")
+                    Text("双色").tag("dual")
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.inraCard)
+            }
+            .disabled(!enabled)
+
+            Section(modeRaw == "single" ? "单色" : "双色") {
+                if modeRaw == "single" {
+                    colorRow(title: "颜色", hex: singleHex, target: .single)
+                } else {
+                    colorRow(title: "左色", hex: colorAHex, target: .first)
+                    colorRow(title: "右色", hex: colorBHex, target: .second)
+                }
+            } footer: {
+                Text("点色圆打开调色盘：可用系统色盘、常用色块，或输入色号添加颜色。")
+            }
+            .disabled(!enabled)
+
+            Section("流动速度") {
+                HStack(spacing: 10) {
+                    Image(systemName: "tortoise.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                    Slider(value: $speed, in: 0...1, step: 0.01)
+                        .tint(Color.inraAccent)
+                        .accessibilityLabel("顶部光晕流动速度")
+                    Image(systemName: "hare.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+                .listRowBackground(Color.inraCard)
+            } footer: {
+                Text("速度从左侧的静止，到右侧的较快流动；光色会在顶部缓慢地来回流动。")
+            }
+            .disabled(!enabled)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("顶部光晕")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editingColor) { target in
+            InraColorPickerSheet(title: target.title, initialHex: hex(for: target)) { hex in
+                switch target {
+                case .single: singleHex = hex
+                case .first: colorAHex = hex
+                case .second: colorBHex = hex
+                }
+                InraHaptics.impact(.light, intensity: 0.7)
+            }
+        }
+    }
+
+    private func colorRow(title: String, hex: String, target: TopGlowColor) -> some View {
+        Button {
+            editingColor = target
+        } label: {
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Color.inraText)
+                Spacer(minLength: 8)
+                Circle()
+                    .fill(color(hex, fallback: 0x40C8E0))
+                    .frame(width: 32, height: 32)
+                    .overlay {
+                        Circle().strokeBorder(Color.inraModuleStroke.opacity(0.9), lineWidth: 1)
+                    }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.inraCard)
+    }
+
+    private func color(_ hex: String, fallback: UInt32) -> Color {
+        Color(uiColor: UIColor(inraHex: hex) ?? UIColor(hex: fallback))
+    }
+
+    private func hex(for target: TopGlowColor) -> String {
+        switch target {
+        case .single: return singleHex.inraNormalizedHex ?? InraBackgroundStorage.defaultTopSingle
+        case .first: return colorAHex.inraNormalizedHex ?? InraBackgroundStorage.defaultTopA
+        case .second: return colorBHex.inraNormalizedHex ?? InraBackgroundStorage.defaultTopB
+        }
+    }
+}
+
+// MARK: - Shared color picker (wheel + swatches + hex)
+
+struct InraColorPickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    let onSelect: (String) -> Void
+
+    @State private var draftColor: Color
+    @State private var hexText: String
+    @State private var recentColors: [String]
+    @State private var invalidHex = false
+
+    init(title: String, initialHex: String, onSelect: @escaping (String) -> Void) {
+        let normalized = initialHex.inraNormalizedHex ?? "#FFFFFF"
+        self.title = title
+        self.onSelect = onSelect
+        _draftColor = State(initialValue: Color(uiColor: UIColor(inraHex: normalized) ?? UIColor(hex: 0xFFFFFF)))
+        _hexText = State(initialValue: normalized)
+        _recentColors = State(initialValue: InraColorPalette.loadRecent())
+    }
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 14) {
+                        Circle()
+                            .fill(draftColor)
+                            .frame(width: 54, height: 54)
+                            .overlay {
+                                Circle().strokeBorder(Color.inraModuleStroke.opacity(0.9), lineWidth: 1)
+                            }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("当前颜色")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                            Text(hexText)
+                                .font(.system(.body, design: .monospaced))
+                                .foregroundStyle(Color.inraText)
+                        }
+                    }
+                    .padding(.horizontal, 2)
+
+                    colorPanel {
+                        ColorPicker("在系统色盘里选择", selection: Binding(
+                            get: { draftColor },
+                            set: { newColor in
+                                draftColor = newColor
+                                hexText = UIColor(newColor).inraHexString
+                                invalidHex = false
+                            }
+                        ), supportsOpacity: false)
+                    }
+
+                    swatchSection(title: "常用色块", hexes: InraColorPalette.swatches)
+
+                    if !recentColors.isEmpty {
+                        swatchSection(title: "最近使用 / 自定义色块", hexes: recentColors)
+                    }
+
+                    colorPanel {
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text("用色号添加颜色")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            HStack(spacing: 9) {
+                                TextField("#RRGGBB", text: $hexText)
+                                    .font(.system(.body, design: .monospaced))
+                                    .textInputAutocapitalization(.characters)
+                                    .autocorrectionDisabled()
+                                    .submitLabel(.done)
+                                    .onSubmit { applyHex(addToRecent: true) }
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 42)
+                                    .background(Color.inraField, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                Button("添加") {
+                                    applyHex(addToRecent: true)
+                                }
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.inraAccent)
+                                .padding(.horizontal, 12)
+                                .frame(height: 42)
+                                .background(Color.inraField, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            if invalidHex {
+                                Text("请输入 6 位十六进制色号，例如 #30D158。")
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 28)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(InraAmbientBackground())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("使用") {
+                        applyCurrentAndDismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private func colorPanel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.inraCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func swatchSection(title: String, hexes: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.inraText)
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(hexes, id: \.self) { hex in
+                    Button {
+                        setHex(hex)
+                    } label: {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color(uiColor: UIColor(inraHex: hex) ?? .gray))
+                            .frame(height: 34)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(
+                                        hex == hexText ? Color.inraText.opacity(0.9) : Color.inraModuleStroke.opacity(0.55),
+                                        lineWidth: hex == hexText ? 2.5 : 0.7
+                                    )
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("色块 \(hex)")
+                }
+            }
+        }
+        .padding(14)
+        .background(Color.inraCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func setHex(_ hex: String) {
+        guard let normalized = hex.inraNormalizedHex else { return }
+        hexText = normalized
+        draftColor = Color(uiColor: UIColor(inraHex: normalized) ?? .white)
+        invalidHex = false
+    }
+
+    private func applyHex(addToRecent: Bool) {
+        guard let normalized = hexText.inraNormalizedHex else {
+            invalidHex = true
+            return
+        }
+        setHex(normalized)
+        if addToRecent {
+            InraColorPalette.addRecent(normalized)
+            recentColors = InraColorPalette.loadRecent()
+            InraHaptics.impact(.light, intensity: 0.6)
+        }
+    }
+
+    private func applyCurrentAndDismiss() {
+        guard let normalized = hexText.inraNormalizedHex else {
+            invalidHex = true
+            return
+        }
+        InraColorPalette.addRecent(normalized)
+        recentColors = InraColorPalette.loadRecent()
+        onSelect(normalized)
+        dismiss()
     }
 }

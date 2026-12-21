@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import UIKit
 
@@ -40,27 +41,88 @@ extension Color {
     static let inraVioletLight = Color(red: 0.44, green: 0.25, blue: 0.97)
 }
 
-/// Apple Health-style tinted header: contrasting system colors across the top
-/// that melt into neutral gray below. The palette is selected in Settings.
+/// Customizable background: a main color or image, plus an optional flowing
+/// Apple Health-style top glow that melts into the base.
 struct InraAmbientBackground: View {
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(InraGlowTheme.storageKey) private var glowThemeRaw = InraGlowTheme.mist.rawValue
-    @AppStorage(InraGlowTheme.intensityKey) private var glowIntensity = InraGlowTheme.defaultIntensity
+    @AppStorage(InraBackgroundStorage.topGlowEnabledKey) private var topGlowEnabled = true
+    @AppStorage(InraBackgroundStorage.topGlowModeKey) private var topGlowModeRaw = "dual"
+    @AppStorage(InraBackgroundStorage.topGlowSingleColorKey) private var singleGlowHex = InraBackgroundStorage.defaultTopSingle
+    @AppStorage(InraBackgroundStorage.topGlowColorAKey) private var topGlowAHex = InraBackgroundStorage.defaultTopA
+    @AppStorage(InraBackgroundStorage.topGlowColorBKey) private var topGlowBHex = InraBackgroundStorage.defaultTopB
+    @AppStorage(InraBackgroundStorage.topGlowSpeedKey) private var topGlowSpeed = InraBackgroundStorage.defaultSpeed
+    @AppStorage(InraBackgroundStorage.mainColorKey) private var mainColorHex = ""
+    @AppStorage(InraBackgroundStorage.imageTokenKey) private var imageToken = ""
 
     var body: some View {
         GeometryReader { proxy in
-            let theme = InraGlowTheme(rawValue: glowThemeRaw) ?? .mist
-            let colors = theme.gradientColors(for: colorScheme)
             let bandHeight = min(max(proxy.size.height * 0.46, 300), 430)
+            let fallbackMain = UIColor(hex: colorScheme == .dark ? 0x151517 : 0xF2F2F7)
+            let mainColor = Color(uiColor: UIColor(inraHex: mainColorHex) ?? fallbackMain)
+            let singleColor = Color(uiColor: UIColor(inraHex: singleGlowHex) ?? UIColor(hex: 0x40C8E0))
+            let colorA = Color(uiColor: UIColor(inraHex: topGlowAHex) ?? UIColor(hex: 0x40C8E0))
+            let colorB = Color(uiColor: UIColor(inraHex: topGlowBHex) ?? UIColor(hex: 0xBF5AF2))
+            let glowColors = topGlowModeRaw == "single" ? [singleColor] : [colorA, colorB]
 
             ZStack(alignment: .top) {
-                theme.baseColor(for: colorScheme)
-                LinearGradient(
-                    colors: colors,
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: proxy.size.width, height: bandHeight)
+                mainColor
+
+                if !imageToken.isEmpty, let image = InraCustomBackgroundImageStore.load() {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                        .overlay(Color.black.opacity(colorScheme == .dark ? 0.26 : 0.10))
+                }
+
+                if topGlowEnabled {
+                    InraAnimatedTopGlow(colors: glowColors, speed: topGlowSpeed, height: bandHeight)
+                        .opacity(colorScheme == .dark ? 1.0 : 0.72)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+private struct InraAnimatedTopGlow: View {
+    let colors: [Color]
+    let speed: Double
+    let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if reduceMotion || speed <= 0.001 {
+            InraTopGlowBand(colors: colors, phase: 0, height: height)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { timeline in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                let phase = sin(time * (0.25 + speed * 0.9))
+                InraTopGlowBand(colors: colors, phase: phase, height: height)
+            }
+        }
+    }
+}
+
+struct InraTopGlowBand: View {
+    let colors: [Color]
+    let phase: Double
+    let height: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let flowColors: [Color] = colors.count == 1
+                ? [colors[0].opacity(0.62), colors[0], colors[0].opacity(0.62)]
+                : [colors[0], colors[1], colors[0]]
+
+            LinearGradient(colors: flowColors, startPoint: .leading, endPoint: .trailing)
+                .frame(width: width * 1.9, height: height)
+                .offset(x: -width * 0.45 + CGFloat(phase) * width * 0.28)
+                .frame(width: width, height: height, alignment: .leading)
+                .clipped()
                 .mask {
                     LinearGradient(
                         stops: [
@@ -74,12 +136,8 @@ struct InraAmbientBackground: View {
                         endPoint: .bottom
                     )
                 }
-                .opacity(glowIntensity)
-                .frame(maxHeight: .infinity, alignment: .top)
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .ignoresSafeArea()
+        .frame(height: height)
     }
 }
 
