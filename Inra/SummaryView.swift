@@ -36,8 +36,18 @@ struct SummaryView: View {
                 onRefresh: { await model.refreshAll() }
             ) {
                 VStack(alignment: .leading, spacing: 16) {
-                    InraEyebrow(text: dateLineWithUpdateTime)
-                        .padding(.horizontal, 2)
+                    HStack(alignment: .center, spacing: 10) {
+                        InraEyebrow(text: dateLineWithUpdateTime)
+                            .padding(.horizontal, 2)
+                        Spacer(minLength: 8)
+                        NavigationLink {
+                            AppearanceSettingsView()
+                        } label: {
+                            SummaryAppearanceButton()
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("外观设置")
+                    }
 
                     if visibleModules.isEmpty {
                         emptyDashboard
@@ -69,17 +79,6 @@ struct SummaryView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-            }
-            .overlay(alignment: .topTrailing) {
-                NavigationLink {
-                    AppearanceSettingsView()
-                } label: {
-                    SummaryAppearanceButton()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("外观设置")
-                .padding(.top, 9)
-                .padding(.trailing, 18)
             }
             .sheet(isPresented: $showCheckInSheet) {
                 MorningCheckInSheet(prefill: model.todayCheckIn)
