@@ -120,11 +120,11 @@ struct TrainingLoadAnalytics {
     }
 
     static let formZoneBands: [TrainingLoadZoneBand] = [
-        TrainingLoadZoneBand(id: "highRisk", range: -1_000...(-30), color: TrainingLoadPalette.highRisk, opacity: 0.20),
-        TrainingLoadZoneBand(id: "optimal", range: (-30)...(-10), color: TrainingLoadPalette.optimal, opacity: 0.15),
-        TrainingLoadZoneBand(id: "grey", range: (-10)...5, color: TrainingLoadPalette.grey, opacity: 0.14),
-        TrainingLoadZoneBand(id: "fresh", range: 5...25, color: TrainingLoadPalette.fresh, opacity: 0.16),
-        TrainingLoadZoneBand(id: "transition", range: 25...1_000, color: TrainingLoadPalette.transition, opacity: 0.16)
+        TrainingLoadZoneBand(id: "highRisk", range: -1_000...(-30), color: TrainingLoadPalette.highRisk, opacity: 0.30),
+        TrainingLoadZoneBand(id: "optimal", range: (-30)...(-10), color: TrainingLoadPalette.optimal, opacity: 0.24),
+        TrainingLoadZoneBand(id: "grey", range: (-10)...5, color: TrainingLoadPalette.grey, opacity: 0.18),
+        TrainingLoadZoneBand(id: "fresh", range: 5...25, color: TrainingLoadPalette.fresh, opacity: 0.24),
+        TrainingLoadZoneBand(id: "transition", range: 25...1_000, color: TrainingLoadPalette.transition, opacity: 0.22)
     ]
 
     static func compute(
@@ -482,15 +482,15 @@ struct CapacityView: View {
     }
 
     private func chartHeading(_ title: String, accent: Color) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             Circle()
                 .fill(accent)
                 .frame(width: 7, height: 7)
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.inraSecondaryText)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.inraText)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -505,76 +505,87 @@ struct CapacityView: View {
             formDomain.upperBound
         ].filter { formDomain.contains($0) }
 
-        VStack(alignment: .leading, spacing: 23) {
-            chartHeading("坡度", accent: TrainingLoadPalette.ramp)
-            TrainingLoadChart(
-                points: points,
-                series: [
-                    TrainingLoadSeries(
-                        id: "ramp",
-                        values: points.map(\.rampRate),
-                        color: TrainingLoadPalette.ramp,
-                        fillOpacity: 0.14
+        VStack(alignment: .leading, spacing: 14) {
+            InraCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    chartHeading("坡度", accent: TrainingLoadPalette.ramp)
+                    TrainingLoadChart(
+                        points: points,
+                        series: [
+                            TrainingLoadSeries(
+                                id: "ramp",
+                                values: points.map(\.rampRate),
+                                color: TrainingLoadPalette.ramp,
+                                fillOpacity: 0.14
+                            )
+                        ],
+                        yDomain: rampDomain,
+                        labelDigits: 1,
+                        showsZeroLine: true,
+                        height: 102,
+                        tickValues: rampTicks
                     )
-                ],
-                yDomain: rampDomain,
-                labelDigits: 1,
-                showsZeroLine: true,
-                height: 102,
-                tickValues: rampTicks
-            )
-
-            HStack(spacing: 16) {
-                legendDot("体能", color: TrainingLoadPalette.fitness)
-                legendDot("疲劳", color: TrainingLoadPalette.fatigue)
+                }
             }
-            .frame(maxWidth: .infinity)
 
-            TrainingLoadChart(
-                points: points,
-                series: [
-                    TrainingLoadSeries(
-                        id: "fatigue",
-                        values: points.map(\.atl),
-                        color: TrainingLoadPalette.fatigue,
-                        fillOpacity: 0.18
-                    ),
-                    TrainingLoadSeries(
-                        id: "fitness",
-                        values: points.map(\.ctl),
-                        color: TrainingLoadPalette.fitness,
-                        fillOpacity: 0.15
+            InraCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 16) {
+                        legendDot("体能", color: TrainingLoadPalette.fitness)
+                        legendDot("疲劳", color: TrainingLoadPalette.fatigue)
+                        Spacer(minLength: 0)
+                    }
+                    TrainingLoadChart(
+                        points: points,
+                        series: [
+                            TrainingLoadSeries(
+                                id: "fatigue",
+                                values: points.map(\.atl),
+                                color: TrainingLoadPalette.fatigue,
+                                fillOpacity: 0.18
+                            ),
+                            TrainingLoadSeries(
+                                id: "fitness",
+                                values: points.map(\.ctl),
+                                color: TrainingLoadPalette.fitness,
+                                fillOpacity: 0.15
+                            )
+                        ],
+                        yDomain: trainingLoadDomain(
+                            points.flatMap { [$0.ctl, $0.atl] },
+                            grid: 5,
+                            includeZero: false
+                        ),
+                        labelDigits: 0,
+                        showsZeroLine: false,
+                        height: 132
                     )
-                ],
-                yDomain: trainingLoadDomain(
-                    points.flatMap { [$0.ctl, $0.atl] },
-                    grid: 5,
-                    includeZero: false
-                ),
-                labelDigits: 0,
-                showsZeroLine: false,
-                height: 132
-            )
+                }
+            }
 
-            chartHeading("状态", accent: Color.inraText.opacity(0.75))
-            TrainingLoadChart(
-                points: points,
-                series: [
-                    TrainingLoadSeries(
-                        id: "form",
-                        values: formValues,
-                        color: Color.inraText.opacity(0.88),
-                        fillOpacity: 0
+            InraCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    chartHeading("状态", accent: analytics.status.tint)
+                    TrainingLoadChart(
+                        points: points,
+                        series: [
+                            TrainingLoadSeries(
+                                id: "form",
+                                values: formValues,
+                                color: Color.inraText.opacity(0.88),
+                                fillOpacity: 0
+                            )
+                        ],
+                        yDomain: formDomain,
+                        labelDigits: 0,
+                        showsZeroLine: true,
+                        height: 118,
+                        tickSuffix: analytics.isPercent ? "%" : "",
+                        zones: TrainingLoadAnalytics.formZoneBands,
+                        tickValues: Array(Set(formTicks)).sorted()
                     )
-                ],
-                yDomain: formDomain,
-                labelDigits: 0,
-                showsZeroLine: true,
-                height: 118,
-                tickSuffix: analytics.isPercent ? "%" : "",
-                zones: TrainingLoadAnalytics.formZoneBands,
-                tickValues: Array(Set(formTicks)).sorted()
-            )
+                }
+            }
         }
     }
 
@@ -727,11 +738,34 @@ struct TrainingLoadChart: View {
                             areaPath(line.values, plotWidth: plotWidth, height: chartHeight)
                                 .fill(line.color.opacity(line.fillOpacity))
                         }
-                        linePath(line.values, plotWidth: plotWidth, height: chartHeight)
-                            .stroke(
-                                line.color,
-                                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                            )
+                        if zones.isEmpty {
+                            linePath(line.values, plotWidth: plotWidth, height: chartHeight)
+                                .stroke(
+                                    line.color,
+                                    style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+                                )
+                        } else {
+                            ForEach(0..<max(0, min(line.values.count, count) - 1), id: \.self) { index in
+                                let first = line.values[index]
+                                let second = line.values[index + 1]
+                                let midpoint = (first + second) / 2
+                                let segment = Path { path in
+                                    path.move(to: CGPoint(
+                                        x: xPosition(index, count: count, plotWidth: plotWidth),
+                                        y: plotY(first, height: chartHeight)
+                                    ))
+                                    path.addLine(to: CGPoint(
+                                        x: xPosition(index + 1, count: count, plotWidth: plotWidth),
+                                        y: plotY(second, height: chartHeight)
+                                    ))
+                                }
+                                segment
+                                    .stroke(
+                                        zoneColor(for: midpoint) ?? line.color,
+                                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+                                    )
+                            }
+                        }
                     }
                 }
             }
@@ -752,6 +786,10 @@ struct TrainingLoadChart: View {
 
     private func xPosition(_ index: Int, count: Int, plotWidth: CGFloat) -> CGFloat {
         count > 1 ? plotWidth * CGFloat(index) / CGFloat(count - 1) : plotWidth / 2
+    }
+
+    private func zoneColor(for value: Double) -> Color? {
+        zones.first { $0.range.contains(value) }?.color
     }
 
     private func plotY(_ value: Double, height: CGFloat) -> CGFloat {
