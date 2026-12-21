@@ -196,6 +196,134 @@ private struct ThemeWatercolorArt: View {
     }
 }
 
+// MARK: - Glow settings
+
+struct GlowSettingsView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        List {
+            Section {
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 10),
+                        GridItem(.flexible(), spacing: 10)
+                    ],
+                    spacing: 10
+                ) {
+                    ForEach(InraGlowTheme.allCases) { theme in
+                        Button {
+                            select(theme)
+                        } label: {
+                            GlowThemeTile(theme: theme, isSelected: model.glowTheme == theme)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(theme.name)，\(theme.subtitle)\(model.glowTheme == theme ? "，当前选择" : "")")
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            } header: {
+                Text("光晕颜色")
+            } footer: {
+                Text("光晕使用 Apple 系统语义色；浅色与深色模式会自动取各自的明暗版本。只改变背景，不影响数据、摘要和主题色。")
+            }
+
+            Section {
+                HStack(spacing: 12) {
+                    Image(systemName: "sun.max.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.inraAccent)
+                    Slider(
+                        value: Binding(
+                            get: { model.glowIntensity },
+                            set: { model.setGlowIntensity($0) }
+                        ),
+                        in: 0.30...1.0,
+                        step: 0.01
+                    )
+                    .tint(Color.inraAccent)
+                    .accessibilityLabel("光晕强度")
+                    Text("\(Int((model.glowIntensity * 100).rounded()))%")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .frame(width: 38, alignment: .trailing)
+                }
+                .listRowBackground(Color.inraCard)
+
+                Toggle(isOn: Binding(
+                    get: { model.glowMotionEnabled },
+                    set: { model.setGlowMotionEnabled($0) }
+                )) {
+                    Label("缓慢流动", systemImage: "wind")
+                }
+                .tint(Color.inraAccent)
+                .listRowBackground(Color.inraCard)
+            } header: {
+                Text("光晕强度")
+            } footer: {
+                Text("流动是幅度很小的缓慢漂移；开启「减少动态效果」后会自动静止。")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("背景光晕")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func select(_ theme: InraGlowTheme) {
+        guard theme != model.glowTheme else { return }
+        model.setGlowTheme(theme)
+        InraHaptics.impact(.light, intensity: 0.7)
+    }
+}
+
+private struct GlowThemeTile: View {
+    let theme: InraGlowTheme
+    let isSelected: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            GeometryReader { proxy in
+                let blobs = theme.blobs(for: colorScheme)
+                ZStack {
+                    theme.baseColor(for: colorScheme)
+                    ForEach(Array(blobs.enumerated()), id: \.offset) { _, blob in
+                        Circle()
+                            .fill(blob.color.opacity(min(1, blob.opacity * 1.5)))
+                            .frame(width: proxy.size.width * blob.diameter, height: proxy.size.width * blob.diameter)
+                            .blur(radius: 22)
+                            .position(x: proxy.size.width * blob.x, y: proxy.size.height * blob.y)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+            }
+            .frame(height: 70)
+
+            Text(theme.name)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.inraText)
+            Text(theme.subtitle)
+                .font(.caption2)
+                .foregroundStyle(Color.inraSecondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(10)
+        .background {
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
+                .fill(Color.inraModuleCard)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
+                .strokeBorder(isSelected ? Color.inraAccent : Color.inraModuleStroke.opacity(0.65), lineWidth: isSelected ? 2 : 0.7)
+        }
+    }
+}
+
 private struct ThemeWatercolorCard: View {
     let theme: InraThemeColor
     let isSelected: Bool

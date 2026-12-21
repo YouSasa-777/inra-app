@@ -62,6 +62,9 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var themeColor: InraThemeColor = InraThemeColor.current
     @Published private(set) var colorMode: InraColorMode = InraColorMode.current
     @Published private(set) var appearanceMode: InraAppearanceMode = InraAppearanceMode.current
+    @Published private(set) var glowTheme: InraGlowTheme = InraGlowTheme.current
+    @Published private(set) var glowIntensity: Double = InraGlowTheme.intensity
+    @Published private(set) var glowMotionEnabled: Bool = InraGlowTheme.motionEnabled
     @Published private(set) var trainingLoadFormDisplay: TrainingLoadFormDisplay = TrainingLoadFormDisplay.current
     @Published private(set) var trainingAnalysisEnabled: Bool = UserDefaults.standard.bool(forKey: "inra.training_load_analysis_enabled.v1")
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
@@ -376,6 +379,25 @@ final class InraAppModel: ObservableObject {
         guard mode != appearanceMode else { return }
         InraAppearanceMode.persist(mode)
         appearanceMode = mode
+    }
+
+    func setGlowTheme(_ theme: InraGlowTheme) {
+        guard theme != glowTheme else { return }
+        InraGlowTheme.persist(theme)
+        glowTheme = theme
+    }
+
+    func setGlowIntensity(_ intensity: Double) {
+        let clamped = min(max(intensity, 0.30), 1.0)
+        guard abs(clamped - glowIntensity) > 0.0001 else { return }
+        InraGlowTheme.persistIntensity(clamped)
+        glowIntensity = clamped
+    }
+
+    func setGlowMotionEnabled(_ enabled: Bool) {
+        guard enabled != glowMotionEnabled else { return }
+        InraGlowTheme.persistMotion(enabled)
+        glowMotionEnabled = enabled
     }
 
     func setTrainingLoadFormDisplay(_ display: TrainingLoadFormDisplay) {

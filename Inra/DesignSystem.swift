@@ -40,26 +40,50 @@ extension Color {
     static let inraVioletLight = Color(red: 0.44, green: 0.25, blue: 0.97)
 }
 
-/// The quiet, luminous background shared by every main screen.
+/// The luminous glow field shared by every main screen. The palette is
+/// selectable in Settings → Background Glow; colors remain Apple system colors.
 struct InraAmbientBackground: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(InraGlowTheme.storageKey) private var glowThemeRaw = InraGlowTheme.mist.rawValue
+    @AppStorage(InraGlowTheme.intensityKey) private var glowIntensity = InraGlowTheme.defaultIntensity
+    @AppStorage(InraGlowTheme.motionKey) private var glowMotionEnabled = true
+    @State private var glowDrift = false
 
     var body: some View {
         GeometryReader { proxy in
+            let theme = InraGlowTheme(rawValue: glowThemeRaw) ?? .mist
+            let blobs = theme.blobs(for: colorScheme)
+            let longestSide = max(proxy.size.width, proxy.size.height)
+            let animates = glowMotionEnabled && !reduceMotion
+
             ZStack {
-                Color.inraCanvas
-                Circle()
-                    .fill(Color.inraRoseLight.opacity(colorScheme == .dark ? 0.15 : 0.10))
-                    .frame(width: 430, height: 430)
-                    .blur(radius: 105)
-                    .position(x: 30, y: -110)
-                Circle()
-                    .fill(Color.inraVioletLight.opacity(colorScheme == .dark ? 0.14 : 0.065))
-                    .frame(width: 460, height: 460)
-                    .blur(radius: 115)
-                    .position(x: proxy.size.width - 45, y: -70)
+                theme.baseColor(for: colorScheme)
+                ZStack {
+                    ForEach(Array(blobs.enumerated()), id: \.offset) { index, blob in
+                        let direction: CGFloat = index.isMultiple(of: 2) ? 1 : -1
+                        let shift = glowDrift ? blob.drift : -blob.drift
+                        Circle()
+                            .fill(blob.color.opacity(blob.opacity))
+                            .frame(width: longestSide * blob.diameter, height: longestSide * blob.diameter)
+                            .blur(radius: blob.blur)
+                            .position(
+                                x: proxy.size.width * (blob.x + direction * shift),
+                                y: proxy.size.height * (blob.y + direction * shift * 0.7)
+                            )
+                    }
+                }
+                .opacity(glowIntensity)
+                .animation(
+                    animates ? .easeInOut(duration: 17).repeatForever(autoreverses: true) : nil,
+                    value: glowDrift
+                )
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
+            .onAppear { glowDrift = animates }
+            .onChange(of: animates) { _, newValue in
+                glowDrift = newValue
+            }
         }
         .ignoresSafeArea()
     }

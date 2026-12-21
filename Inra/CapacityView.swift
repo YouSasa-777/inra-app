@@ -255,8 +255,7 @@ struct CapacityView: View {
         NavigationStack {
             InraPageScaffold(
                 title: "体能",
-                onRefresh: { await model.syncNow() },
-                neutralBackground: true
+                onRefresh: { await model.syncNow() }
             ) {
                 let analytics = TrainingLoadAnalytics.compute(
                     rides: model.rides,

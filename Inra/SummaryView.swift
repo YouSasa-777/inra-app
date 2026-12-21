@@ -33,8 +33,7 @@ struct SummaryView: View {
         NavigationStack {
             InraPageScaffold(
                 title: "摘要",
-                onRefresh: { await model.refreshAll() },
-                neutralBackground: true
+                onRefresh: { await model.refreshAll() }
             ) {
                 VStack(alignment: .leading, spacing: 16) {
                     InraEyebrow(text: dateLineWithUpdateTime)
@@ -205,7 +204,7 @@ struct SummaryModuleTile: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            let cornerRadius = min(28, max(18, min(width, height) * 0.22))
+            let cornerRadius = min(34, max(22, min(width, height) * 0.24))
             let cornerInset = cornerRadius * (1 - 1 / sqrt(2))
             let padding: CGFloat = config.size.width == 1
                 ? 9
@@ -257,6 +256,7 @@ struct SummaryModuleTile: View {
                 y: isBeingDragged ? 12 : 0
             )
             .animation(.spring(response: 0.24, dampingFraction: 0.86), value: isBeingDragged)
+            .environment(\.colorScheme, .dark)
         }
     }
 
@@ -412,8 +412,40 @@ struct SummaryTileBackground: View {
         switch style {
         case .standard:
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(Color.inraModuleCard)
-                .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0x1B1B20),
+                            Color(hex: 0x08080A),
+                            Color(hex: 0x020203)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                colors: [Color.white.opacity(0.10), Color.clear],
+                                center: .topLeading,
+                                startRadius: 0,
+                                endRadius: 150
+                            )
+                        )
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.22), Color.white.opacity(0.045)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.8
+                        )
+                }
+                .shadow(color: Color.black.opacity(0.24), radius: 16, x: 0, y: 8)
         case .hero:
             GeometryReader { proxy in
                 ZStack {

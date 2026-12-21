@@ -204,6 +204,18 @@ struct AppSettingsView: View {
                 .listRowBackground(Color.inraCard)
 
                 NavigationLink {
+                    GlowSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "sun.haze.fill",
+                        tint: Color.inraAccent,
+                        title: "背景光晕",
+                        subtitle: model.glowTheme.name
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
                     ThemeColorSettingsView()
                 } label: {
                     AppSettingsRow(

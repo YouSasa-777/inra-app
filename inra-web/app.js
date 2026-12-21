@@ -13,7 +13,6 @@ const MODULES = {
     icon: "i-heart",
     value: "90",
     unit: "/100",
-    badge: "较可信",
     context: "今天的估算",
     contextShort: "较充足",
     barFraction: 0.90,
@@ -36,7 +35,6 @@ const MODULES = {
     icon: "i-wave",
     value: "62.6",
     unit: "ms",
-    badge: "高于基线",
     context: "+22% vs 60 天基线",
     contextShort: "+22% 基线",
     barFraction: 0.626,
@@ -59,7 +57,6 @@ const MODULES = {
     icon: "i-battery",
     value: "88",
     unit: "/100",
-    badge: "实验性",
     context: "晨间 91 → 现在 88",
     contextShort: "−3 今日",
     barFraction: 0.88,
@@ -82,7 +79,6 @@ const MODULES = {
     icon: "i-heart",
     value: "53",
     unit: "次/分",
-    badge: "低于基线",
     context: "−5.5 vs 60 天基线",
     contextShort: "−5.5 基线",
     barFraction: 0.53,
@@ -105,7 +101,6 @@ const MODULES = {
     icon: "i-moon",
     value: "7.4",
     unit: "小时",
-    badge: "昨夜",
     context: "7 小时 21 分",
     contextShort: "7h21m",
     barFraction: 0.925,
@@ -128,7 +123,6 @@ const MODULES = {
     icon: "i-bolt",
     value: "27",
     unit: "/100",
-    badge: "低",
     context: "实验性估算",
     contextShort: "低",
     barFraction: 0.27,
@@ -151,7 +145,6 @@ const MODULES = {
     icon: "i-walk",
     value: "92",
     unit: "步",
-    badge: "今天",
     context: "今天累计",
     contextShort: "今天",
     barFraction: 0.092,
@@ -174,7 +167,6 @@ const MODULES = {
     icon: "i-bars",
     value: "239",
     unit: "TSS",
-    badge: "近 7 天",
     context: "最近 24h 0 TSS",
     contextShort: "7 天",
     barFraction: 0.5975,
@@ -197,7 +189,6 @@ const MODULES = {
     icon: "i-sun",
     value: "65",
     unit: "/100",
-    badge: "已记录",
     context: "精力 3 · 疲劳 2",
     contextShort: "已记录",
     barFraction: 0.65,
@@ -274,41 +265,41 @@ const GLOW_PRESETS = {
     name: "晨雾",
     note: "银灰雾光 · 冰蓝 / 蜜桃",
     tone: "light",
-    base: "#d8dadd",
-    colors: ["#b9e7ff", "#ffd2c7", "#e7d7ff", "#fff2bc"],
-    accent: "#5046a3"
+    base: "#e7e7eb",
+    colors: ["#b8d8f5", "#f1d2c4", "#dcd1f4", "#cfe6d2"],
+    accent: "#5856d6"
   },
   aurora: {
     name: "极光",
     note: "深空 · 青绿 / 紫电",
     tone: "dark",
-    base: "#080b14",
-    colors: ["#12f1cc", "#4d8dff", "#b469ff", "#ff6ca8"],
-    accent: "#a4e8ff"
+    base: "#080b12",
+    colors: ["#40c8e0", "#0a84ff", "#5e5ce6", "#bf5af2"],
+    accent: "#64d2ff"
   },
   dusk: {
     name: "暮色",
     note: "暖灰 · 杏橙 / 玫瑰",
     tone: "light",
-    base: "#e8dcd5",
-    colors: ["#ffc18f", "#ffd9b5", "#dba6ff", "#ff9dbf"],
-    accent: "#8d3f5a"
+    base: "#ebe1dc",
+    colors: ["#f0c4a8", "#f3d2c5", "#d9c2ec", "#eec0d0"],
+    accent: "#5856d6"
   },
   tide: {
     name: "海盐",
     note: "冷雾 · 海青 / 晴空",
     tone: "light",
-    base: "#d5e2e0",
-    colors: ["#83ebd4", "#a9d7ff", "#f3e5b0", "#d6c4ff"],
-    accent: "#206b70"
+    base: "#e0e9e7",
+    colors: ["#b5dfd9", "#b9d5ed", "#d8e3be", "#c9c8e8"],
+    accent: "#007aff"
   },
   ember: {
     name: "余烬",
     note: "夜幕 · 炽橙 / 洋红",
     tone: "dark",
     base: "#100b0c",
-    colors: ["#ff653a", "#ffb44c", "#ff4f86", "#9a52ff"],
-    accent: "#ffbc8b"
+    colors: ["#ff9f0a", "#ff453a", "#ff375f", "#ffd60a"],
+    accent: "#ff9f0a"
   }
 };
 
@@ -362,9 +353,9 @@ function glowPalette() {
       name: "自定义",
       note: "你的光晕",
       tone: glowState.customTone,
-      base: light ? "#d9dbde" : "#080b12",
+      base: light ? "#e7e7eb" : "#080b12",
       colors: glowState.customColors.slice(),
-      accent: light ? "#5046a3" : "#a4e8ff"
+      accent: light ? "#5856d6" : "#64d2ff"
     };
   }
   return GLOW_PRESETS[glowState.preset] || GLOW_PRESETS.mist;
@@ -629,7 +620,7 @@ function renderModule(entry, index) {
   }
   if (size.width === 2 && size.height === 2) {
     return "<button " + base + ">" +
-      '<span class="m-head"><span class="m-title"><span class="live-dot" aria-hidden="true"></span>' + icon(module.icon) + escapeHTML(module.short) + '</span><span class="m-badge">' + escapeHTML(module.badge) + "</span></span>" +
+      '<span class="m-head"><span class="m-title"><span class="live-dot" aria-hidden="true"></span>' + icon(module.icon) + escapeHTML(module.short) + "</span></span>" +
       '<span class="m-value"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
       '<span class="m-context">' + escapeHTML(module.context) + "</span>" +
       '<span class="m-mini-chart">' + chartSVG(module, { width: 300, height: 70, dotRadius: 2.2 }) + "</span></button>";
@@ -638,7 +629,7 @@ function renderModule(entry, index) {
     return '<span class="m24-fact"><small>' + escapeHTML(fact[0]) + "</small><strong>" + escapeHTML(fact[1]) + "</strong></span>";
   }).join("");
   return "<button " + base + ">" +
-    '<span class="m-head"><span class="m-title"><span class="live-dot" aria-hidden="true"></span>' + icon(module.icon) + escapeHTML(module.name) + '</span><span class="m-badge">' + escapeHTML(module.badge) + "</span></span>" +
+    '<span class="m-head"><span class="m-title"><span class="live-dot" aria-hidden="true"></span>' + icon(module.icon) + escapeHTML(module.name) + "</span></span>" +
     '<span class="m-value"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
     '<span class="m-context">' + escapeHTML(module.context) + "</span>" +
     '<span class="m24-chart"><span class="m24-chart-head"><strong>' + escapeHTML(module.chartTitle) + "</strong><span>" + escapeHTML(module.chartMeta) + "</span></span>" +
@@ -689,7 +680,7 @@ function openDetail(kind) {
   detailView.innerHTML =
     '<div class="detail-top"><button type="button" class="detail-back" aria-label="返回摘要">' + icon("i-back") + "</button>" +
     '<span class="detail-title">' + escapeHTML(module.name) + '</span><span class="detail-spacer"></span></div>' +
-    '<div class="detail-body"><div class="detail-eyebrow"><span>' + escapeHTML(module.detailSource) + '</span><span class="detail-badge">' + escapeHTML(module.badge) + "</span></div>" +
+    '<div class="detail-body"><div class="detail-eyebrow"><span>' + escapeHTML(module.detailSource) + "</span></div>" +
     '<div class="detail-score"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></div>" +
     '<div class="detail-context">' + escapeHTML(module.context) + "</div>" +
     '<div class="detail-facts">' + module.facts.map(function (fact) {

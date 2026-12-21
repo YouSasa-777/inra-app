@@ -337,3 +337,135 @@ enum TrainingLoadFormDisplay: String, CaseIterable, Identifiable {
         UserDefaults.standard.set(display.rawValue, forKey: storageKey)
     }
 }
+
+// MARK: - Background glow (live-island surface)
+
+struct InraGlowBlob {
+    let color: Color
+    let opacity: Double
+    let diameter: CGFloat
+    let x: CGFloat
+    let y: CGFloat
+    let drift: CGFloat
+    let blur: CGFloat
+}
+
+/// Background glow palettes for the black live-island cards. Every theme has
+/// a light and a dark base, and the colored light comes from Apple's system
+/// semantic colors so it stays consistent with the rest of iOS.
+enum InraGlowTheme: String, CaseIterable, Identifiable {
+    case mist
+    case aurora
+    case dusk
+    case tide
+    case ember
+
+    static let storageKey = "inra.glow_theme.v1"
+    static let intensityKey = "inra.glow_intensity.v1"
+    static let motionKey = "inra.glow_motion.v1"
+    static let defaultIntensity: Double = 0.78
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .mist: return "晨雾"
+        case .aurora: return "极光"
+        case .dusk: return "暮色"
+        case .tide: return "海盐"
+        case .ember: return "余烬"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .mist: return "银灰雾光 · 冰蓝与蜜桃"
+        case .aurora: return "深空 · 青绿与紫电"
+        case .dusk: return "暖灰 · 杏橙与玫瑰"
+        case .tide: return "冷雾 · 海青与晴空"
+        case .ember: return "夜幕 · 炽橙与洋红"
+        }
+    }
+
+    static var current: InraGlowTheme {
+        InraGlowTheme(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .mist
+    }
+
+    static var intensity: Double {
+        guard UserDefaults.standard.object(forKey: intensityKey) != nil else { return defaultIntensity }
+        return min(max(UserDefaults.standard.double(forKey: intensityKey), 0.30), 1.0)
+    }
+
+    static var motionEnabled: Bool {
+        guard UserDefaults.standard.object(forKey: motionKey) != nil else { return true }
+        return UserDefaults.standard.bool(forKey: motionKey)
+    }
+
+    static func persist(_ theme: InraGlowTheme) {
+        UserDefaults.standard.set(theme.rawValue, forKey: storageKey)
+    }
+
+    static func persistIntensity(_ value: Double) {
+        UserDefaults.standard.set(min(max(value, 0.30), 1.0), forKey: intensityKey)
+    }
+
+    static func persistMotion(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: motionKey)
+    }
+
+    func baseColor(for scheme: ColorScheme) -> Color {
+        switch self {
+        case .mist:
+            return Color.inraDynamic(light: 0xE9E9ED, dark: 0x080A0E)
+        case .aurora:
+            return Color.inraDynamic(light: 0xE9EEF3, dark: 0x070B12)
+        case .dusk:
+            return Color.inraDynamic(light: 0xEDE3DD, dark: 0x110C0C)
+        case .tide:
+            return Color.inraDynamic(light: 0xE4ECEB, dark: 0x071013)
+        case .ember:
+            return Color.inraDynamic(light: 0xF2E8DE, dark: 0x120B08)
+        }
+    }
+
+    func blobs(for scheme: ColorScheme) -> [InraGlowBlob] {
+        let dark = scheme == .dark
+        let colors: [UIColor]
+        let alpha: (Double, Double, Double, Double)
+        switch self {
+        case .mist:
+            colors = [.systemBlue, .systemOrange, .systemPurple, .systemGreen]
+            alpha = dark ? (0.34, 0.20, 0.30, 0.25) : (0.30, 0.22, 0.24, 0.20)
+        case .aurora:
+            colors = [.systemTeal, .systemBlue, .systemIndigo, .systemPurple]
+            alpha = dark ? (0.38, 0.32, 0.32, 0.30) : (0.28, 0.24, 0.22, 0.22)
+        case .dusk:
+            colors = [.systemOrange, .systemPink, .systemPurple, .systemYellow]
+            alpha = dark ? (0.36, 0.24, 0.30, 0.18) : (0.28, 0.22, 0.22, 0.20)
+        case .tide:
+            colors = [.systemTeal, .systemBlue, .systemMint, .systemIndigo]
+            alpha = dark ? (0.34, 0.30, 0.24, 0.28) : (0.28, 0.24, 0.22, 0.20)
+        case .ember:
+            colors = [.systemOrange, .systemRed, .systemPink, .systemYellow]
+            alpha = dark ? (0.38, 0.26, 0.28, 0.18) : (0.30, 0.22, 0.22, 0.18)
+        }
+        let frames: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (1.00, 0.14, 0.06, 0.045, 120),
+            (0.72, 0.90, 0.20, 0.035, 100),
+            (0.92, 0.18, 0.88, 0.040, 115),
+            (0.82, 0.89, 0.84, 0.045, 110),
+        ]
+        return colors.enumerated().map { index, color in
+            let frame = frames[index]
+            return InraGlowBlob(
+                color: Color(uiColor: color),
+                opacity: [alpha.0, alpha.1, alpha.2, alpha.3][index],
+                diameter: frame.0,
+                x: frame.1,
+                y: frame.2,
+                drift: frame.3,
+                blur: frame.4
+            )
+        }
+    }
+}
