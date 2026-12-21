@@ -18,46 +18,58 @@ enum TrainingLoadPalette {
     static let fitness = Color(uiColor: .systemBlue)
     static let fatigue = Color(uiColor: .systemPurple)
     static let ramp = Color(uiColor: .systemGreen)
-    static let highLoad = Color(uiColor: .systemRed)
-    static let strained = Color(uiColor: .systemOrange)
-    static let balanced = Color(uiColor: .systemGreen)
+    static let highRisk = Color(uiColor: .systemRed)
+    static let optimal = Color(uiColor: .systemGreen)
+    static let grey = Color(uiColor: .systemGray)
     static let fresh = Color(uiColor: .systemBlue)
+    static let transition = Color(uiColor: .systemTeal)
+}
+
+struct TrainingLoadZoneBand: Identifiable {
+    let id: String
+    let range: ClosedRange<Double>
+    let color: Color
+    let opacity: Double
 }
 
 enum TrainingLoadStatus {
     case insufficient
-    case highLoad
-    case strained
-    case balanced
+    case highRisk
+    case optimal
+    case grey
     case fresh
+    case transition
 
     var title: String {
         switch self {
-        case .insufficient: return "数据还在积累"
-        case .highLoad: return "负荷过高"
-        case .strained: return "疲劳累积"
-        case .balanced: return "负荷平衡"
-        case .fresh: return "恢复良好"
+        case .insufficient: return "数据积累中"
+        case .highRisk: return "高风险"
+        case .optimal: return "最佳"
+        case .grey: return "平衡"
+        case .fresh: return "新鲜"
+        case .transition: return "过渡"
         }
     }
 
     var detail: String {
         switch self {
         case .insufficient: return "需要至少 14 天、3 次带 TSS 的骑行，体能和疲劳才更有参考意义。"
-        case .highLoad: return "近期训练压力明显高于长期基础，先安排恢复。"
-        case .strained: return "近期疲劳已经高于体能基础，可以降低强度或安排轻松活动。"
-        case .balanced: return "近期训练压力和长期基础大致匹配。"
-        case .fresh: return "近期训练压力低于长期基础，身体还有余量。"
+        case .highRisk: return "近期疲劳明显高于体能基础，下一堂课先别硬顶。"
+        case .optimal: return "训练压力还在身体能吸收的范围，按计划练就好。"
+        case .grey: return "负荷和恢复差不多打平，按自己的节奏来。"
+        case .fresh: return "疲劳已经退去，有余力的话可以安排质量课。"
+        case .transition: return "最近练得少，身体很轻，适合减量、备赛或休息。"
         }
     }
 
     var tint: Color {
         switch self {
         case .insufficient: return Color.inraSecondaryText
-        case .highLoad: return TrainingLoadPalette.highLoad
-        case .strained: return TrainingLoadPalette.strained
-        case .balanced: return TrainingLoadPalette.balanced
+        case .highRisk: return TrainingLoadPalette.highRisk
+        case .optimal: return TrainingLoadPalette.optimal
+        case .grey: return TrainingLoadPalette.grey
         case .fresh: return TrainingLoadPalette.fresh
+        case .transition: return TrainingLoadPalette.transition
         }
     }
 }
@@ -66,11 +78,8 @@ enum TrainingLoadStatus {
 ///
 /// - CTL (体能): exponentially weighted daily TSS with a 42-day time constant.
 /// - ATL (疲劳): the same with a 7-day time constant.
-/// - TSB (状态): CTL − ATL, displayed as the standard absolute TrainingPeaks-style form.
+/// - Form (状态): (CTL − ATL) / CTL as a percentage, with intervals.icu-style zones.
 /// - Ramp rate (坡度): the average daily change in CTL over the last seven days.
-///
-/// `formPercent` is also computed for diagnostics, but the UI uses absolute TSB
-/// because the percentage becomes extreme when only a few weeks of history exist.
 struct TrainingLoadAnalytics {
     let points: [TrainingLoadPoint]
     let tssRideCount: Int
@@ -85,11 +94,21 @@ struct TrainingLoadAnalytics {
 
     var status: TrainingLoadStatus {
         guard hasEnoughHistory, let latest else { return .insufficient }
-        if latest.tsb <= -30 { return .highLoad }
-        if latest.tsb <= -10 { return .strained }
-        if latest.tsb >= 5 { return .fresh }
-        return .balanced
+        let form = latest.formPercent
+        if form >= 20 { return .transition }
+        if form >= 5 { return .fresh }
+        if form >= -5 { return .grey }
+        if form >= -30 { return .optimal }
+        return .highRisk
     }
+
+    static let formZoneBands: [TrainingLoadZoneBand] = [
+        TrainingLoadZoneBand(id: "highRisk", range: -1_000...(-30), color: TrainingLoadPalette.highRisk, opacity: 0.20),
+        TrainingLoadZoneBand(id: "optimal", range: (-30)...(-5), color: TrainingLoadPalette.optimal, opacity: 0.15),
+        TrainingLoadZoneBand(id: "grey", range: (-5)...5, color: TrainingLoadPalette.grey, opacity: 0.14),
+        TrainingLoadZoneBand(id: "fresh", range: 5...20, color: TrainingLoadPalette.fresh, opacity: 0.16),
+        TrainingLoadZoneBand(id: "transition", range: 20...1_000, color: TrainingLoadPalette.transition, opacity: 0.16)
+    ]
 
     static func compute(rides: [RideSummary], now: Date = Date()) -> TrainingLoadAnalytics {
         let calendar = Calendar.current
@@ -186,125 +205,47 @@ struct CapacityView: View {
             InraPageScaffold(
                 title: "体能",
                 onRefresh: { await model.syncNow() },
-                neutralBackground: true
+                neutralBackground: true,
+                actions: {
+                    NavigationLink {
+                        TrainingLoadModelDetailView(focus: .form)
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                            .frame(width: 34, height: 34)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("训练负荷模型说明")
+                }
             ) {
                 let analytics = TrainingLoadAnalytics.compute(rides: model.rides, now: Date())
                 let points = windowPoints(from: analytics.points)
-                let latest = analytics.latest
                 let ready = analytics.hasEnoughHistory
 
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     if analytics.points.isEmpty {
                         emptyCard
                     } else {
+                        dateLine
                         statusHeader(analytics)
                         metricStrip(analytics)
+                        if ready, let latest = analytics.latest {
+                            formZoneBar(formPercent: latest.formPercent)
+                        }
                         windowPicker
 
                         if ready && points.count >= 2 {
-                            TrainingLoadChartCard(
-                                title: "坡度",
-                                caption: "近 7 天体能的日均变化"
-                            ) {
-                                TrainingLoadChart(
-                                    points: points,
-                                    series: [
-                                        TrainingLoadSeries(
-                                            id: "ramp",
-                                            values: points.map(\.rampRate),
-                                            color: TrainingLoadPalette.ramp,
-                                            fillOpacity: 0.10
-                                        )
-                                    ],
-                                    yDomain: trainingLoadDomain(points.map(\.rampRate), grid: 0.5, includeZero: true),
-                                    labelDigits: 1,
-                                    showsZeroLine: true,
-                                    height: 86
-                                )
-                            }
-
-                            TrainingLoadChartCard(title: "体能 / 疲劳", caption: nil) {
-                                TrainingLoadChart(
-                                    points: points,
-                                    series: [
-                                        TrainingLoadSeries(
-                                            id: "fatigue",
-                                            values: points.map(\.atl),
-                                            color: TrainingLoadPalette.fatigue,
-                                            fillOpacity: 0.16
-                                        ),
-                                        TrainingLoadSeries(
-                                            id: "fitness",
-                                            values: points.map(\.ctl),
-                                            color: TrainingLoadPalette.fitness,
-                                            fillOpacity: 0.12
-                                        )
-                                    ],
-                                    yDomain: trainingLoadDomain(
-                                        points.flatMap { [$0.ctl, $0.atl] },
-                                        grid: 10,
-                                        includeZero: true
-                                    ),
-                                    labelDigits: 0,
-                                    showsZeroLine: true,
-                                    height: 112
-                                )
-                                HStack(spacing: 14) {
-                                    legendDot("体能", color: TrainingLoadPalette.fitness)
-                                    legendDot("疲劳", color: TrainingLoadPalette.fatigue)
-                                }
-                                .padding(.top, 1)
-                            }
-
-                            TrainingLoadChartCard(title: "状态", caption: "体能 − 疲劳（TSB）") {
-                                TrainingLoadChart(
-                                    points: points,
-                                    series: [
-                                        TrainingLoadSeries(
-                                            id: "form",
-                                            values: points.map(\.tsb),
-                                            color: analytics.status.tint.opacity(0.95),
-                                            fillOpacity: 0
-                                        )
-                                    ],
-                                    yDomain: trainingLoadDomain(points.map(\.tsb), grid: 10, includeZero: true),
-                                    labelDigits: 0,
-                                    showsZeroLine: true,
-                                    height: 104
-                                )
-                            }
+                            charts(analytics: analytics, points: points)
                         } else {
                             insufficientCard(analytics)
                         }
-
-                        if let latest, ready {
-                            Text("体能 = 42 天 CTL · 疲劳 = 7 天 ATL · 状态 = 体能 − 疲劳 · 坡度 = 近 7 天体能日均变化。只使用已同步骑行中的 TSS。")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.inraSecondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, 2)
-                        }
-
-                        NavigationLink {
-                            CyclingCapacityDetailView()
-                        } label: {
-                            HStack {
-                                Text("查看累计骑行数据")
-                                    .font(.system(size: 14, weight: .medium))
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                            }
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 6)
-                        }
-                        .buttonStyle(.plain)
+                        footerLinks
                     }
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 4)
-                .padding(.bottom, 40)
+                .padding(.top, 2)
+                .padding(.bottom, 42)
             }
         }
     }
@@ -318,10 +259,20 @@ struct CapacityView: View {
         return all.filter { $0.date >= cutoff }
     }
 
+    private var dateLine: some View {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 · EEE"
+        return Text(formatter.string(from: Date()))
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Color.inraSecondaryText)
+            .frame(maxWidth: .infinity)
+    }
+
     private func statusHeader(_ analytics: TrainingLoadAnalytics) -> some View {
         VStack(spacing: 6) {
             Text(analytics.status.title)
-                .font(.system(size: 34, weight: .bold))
+                .font(.system(size: 42, weight: .bold))
                 .foregroundStyle(analytics.status.tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -353,7 +304,7 @@ struct CapacityView: View {
                 )
                 TrainingLoadMetricCell(
                     title: "状态",
-                    value: ready ? trainingLoadValue(latest?.tsb, digits: 0) : "—",
+                    value: ready ? trainingLoadPercent(latest?.formPercent) : "—",
                     accent: analytics.status.tint
                 )
                 TrainingLoadMetricCell(
@@ -365,8 +316,63 @@ struct CapacityView: View {
         }
     }
 
+    /// The form scale is deliberately simpler than a chart: where the marker
+    /// sits is the whole message. The white tick marks the middle of the
+    /// intervals.icu-style optimal training band (−30% to −5%).
+    private func formZoneBar(formPercent: Double) -> some View {
+        return GeometryReader { proxy in
+            let inset: CGFloat = 12
+            let trackWidth = max(1, proxy.size.width - inset * 2)
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: TrainingLoadPalette.highRisk, location: 0),
+                                .init(color: Color(uiColor: .systemOrange), location: 0.16),
+                                .init(color: Color(uiColor: .systemYellow), location: 0.42),
+                                .init(color: TrainingLoadPalette.optimal, location: 0.58),
+                                .init(color: TrainingLoadPalette.transition, location: 0.80),
+                                .init(color: TrainingLoadPalette.fresh, location: 1)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: trackWidth, height: 8)
+                    .position(x: proxy.size.width / 2, y: 14)
+
+                Capsule()
+                    .fill(Color.white.opacity(0.86))
+                    .frame(width: 2, height: 16)
+                    .position(x: formZoneX(-17.5, width: proxy.size.width), y: 14)
+
+                Circle()
+                    .fill(Color(uiColor: .systemBackground))
+                    .frame(width: 19, height: 19)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(Color.white.opacity(0.95), lineWidth: 2.6)
+                    }
+                    .shadow(color: Color.black.opacity(0.28), radius: 3, y: 1)
+                    .position(x: formZoneX(formPercent, width: proxy.size.width), y: 14)
+            }
+        }
+        .frame(height: 28)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("训练状态位置，\(trainingLoadPercent(formPercent))")
+    }
+
+    private func formZoneX(_ value: Double, width: CGFloat) -> CGFloat {
+        let inset: CGFloat = 12
+        let trackWidth = max(1, width - inset * 2)
+        let clamped = min(max(value, -40), 20)
+        return inset + trackWidth * CGFloat((clamped + 40) / 60)
+    }
+
     private var windowPicker: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             ForEach(windows, id: \.self) { days in
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
@@ -377,20 +383,16 @@ struct CapacityView: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(windowDays == days ? Color.inraText : Color.inraSecondaryText)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 9)
                         .background {
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(windowDays == days ? Color.white.opacity(0.11) : Color.clear)
+                            Capsule()
+                                .fill(windowDays == days ? Color.white.opacity(0.15) : Color.white.opacity(0.035))
                         }
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
-        .background {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(Color.inraModuleCard)
-        }
+        .padding(.horizontal, 2)
     }
 
     private func legendDot(_ title: String, color: Color) -> some View {
@@ -402,6 +404,107 @@ struct CapacityView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Color.inraSecondaryText)
         }
+    }
+
+    private func chartHeading(_ title: String, accent: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(accent)
+                .frame(width: 7, height: 7)
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.inraSecondaryText)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func charts(analytics: TrainingLoadAnalytics, points: [TrainingLoadPoint]) -> some View {
+        VStack(alignment: .leading, spacing: 23) {
+            chartHeading("坡度", accent: TrainingLoadPalette.ramp)
+            TrainingLoadChart(
+                points: points,
+                series: [
+                    TrainingLoadSeries(
+                        id: "ramp",
+                        values: points.map(\.rampRate),
+                        color: TrainingLoadPalette.ramp,
+                        fillOpacity: 0.14
+                    )
+                ],
+                yDomain: trainingLoadDomain(points.map(\.rampRate), grid: 0.5, includeZero: true),
+                labelDigits: 1,
+                showsZeroLine: true,
+                height: 102
+            )
+
+            HStack(spacing: 16) {
+                legendDot("体能", color: TrainingLoadPalette.fitness)
+                legendDot("疲劳", color: TrainingLoadPalette.fatigue)
+            }
+            .frame(maxWidth: .infinity)
+
+            TrainingLoadChart(
+                points: points,
+                series: [
+                    TrainingLoadSeries(
+                        id: "fatigue",
+                        values: points.map(\.atl),
+                        color: TrainingLoadPalette.fatigue,
+                        fillOpacity: 0.18
+                    ),
+                    TrainingLoadSeries(
+                        id: "fitness",
+                        values: points.map(\.ctl),
+                        color: TrainingLoadPalette.fitness,
+                        fillOpacity: 0.15
+                    )
+                ],
+                yDomain: trainingLoadDomain(
+                    points.flatMap { [$0.ctl, $0.atl] },
+                    grid: 5,
+                    includeZero: false
+                ),
+                labelDigits: 0,
+                showsZeroLine: false,
+                height: 132
+            )
+
+            chartHeading("状态", accent: Color.inraText.opacity(0.75))
+            TrainingLoadChart(
+                points: points,
+                series: [
+                    TrainingLoadSeries(
+                        id: "form",
+                        values: points.map(\.formPercent),
+                        color: Color.inraText.opacity(0.88),
+                        fillOpacity: 0
+                    )
+                ],
+                yDomain: trainingLoadDomain(points.map(\.formPercent), grid: 20, includeZero: true),
+                labelDigits: 0,
+                showsZeroLine: true,
+                height: 118,
+                tickSuffix: "%",
+                zones: TrainingLoadAnalytics.formZoneBands
+            )
+        }
+    }
+
+    private var footerLinks: some View {
+        NavigationLink {
+            CyclingCapacityDetailView()
+        } label: {
+            HStack(spacing: 6) {
+                Text("累计骑行数据")
+                    .font(.system(size: 13, weight: .medium))
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(Color.inraTertiaryText)
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyCard: some View {
@@ -436,6 +539,11 @@ struct CapacityView: View {
 private func trainingLoadValue(_ value: Double?, digits: Int) -> String {
     guard let value, value.isFinite else { return "—" }
     return String(format: "%.\(digits)f", value)
+}
+
+private func trainingLoadPercent(_ value: Double?) -> String {
+    guard let value, value.isFinite else { return "—" }
+    return String(format: "%.0f%%", value)
 }
 
 private struct TrainingLoadMetricCell: View {
@@ -478,6 +586,8 @@ struct TrainingLoadChart: View {
     let labelDigits: Int
     let showsZeroLine: Bool
     let height: CGFloat
+    var tickSuffix: String = ""
+    var zones: [TrainingLoadZoneBand] = []
 
     private var ticks: [Double] {
         let low = yDomain.lowerBound
@@ -490,10 +600,24 @@ struct TrainingLoadChart: View {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 let chartHeight = proxy.size.height
-                let plotWidth = max(1, width - 30)
+                let labelWidth: CGFloat = tickSuffix.isEmpty ? 28 : 40
+                let plotWidth = max(1, width - labelWidth - 2)
                 let count = points.count
 
                 ZStack(alignment: .topLeading) {
+                    ForEach(zones) { zone in
+                        let lower = max(zone.range.lowerBound, yDomain.lowerBound)
+                        let upper = min(zone.range.upperBound, yDomain.upperBound)
+                        if upper > lower {
+                            let top = plotY(upper, height: chartHeight)
+                            let bottom = plotY(lower, height: chartHeight)
+                            Rectangle()
+                                .fill(zone.color.opacity(zone.opacity))
+                                .frame(width: plotWidth, height: max(1, bottom - top))
+                                .position(x: plotWidth / 2, y: (top + bottom) / 2)
+                        }
+                    }
+
                     ForEach(ticks.indices, id: \.self) { index in
                         let tick = ticks[index]
                         let y = plotY(tick, height: chartHeight)
@@ -501,12 +625,12 @@ struct TrainingLoadChart: View {
                             .fill(Color.inraSeparator.opacity(0.55))
                             .frame(width: plotWidth, height: 0.6)
                             .position(x: plotWidth / 2, y: y)
-                        Text(String(format: "%.\(labelDigits)f", tick))
+                        Text(String(format: "%.\(labelDigits)f", tick) + tickSuffix)
                             .font(.system(size: 10))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraTertiaryText)
-                            .frame(width: 28, alignment: .trailing)
-                            .position(x: width - 14, y: y)
+                            .frame(width: labelWidth, alignment: .trailing)
+                            .position(x: width - labelWidth / 2, y: y)
                     }
 
                     if showsZeroLine,
