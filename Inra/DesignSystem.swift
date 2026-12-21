@@ -63,11 +63,12 @@ struct InraAmbientBackground: View {
             let colorA = Color(uiColor: UIColor(inraHex: topGlowAHex) ?? UIColor(hex: 0x40C8E0))
             let colorB = Color(uiColor: UIColor(inraHex: topGlowBHex) ?? UIColor(hex: 0xBF5AF2))
             let glowColors = topGlowModeRaw == "single" ? [singleColor] : [colorA, colorB]
+            let customImage = imageToken.isEmpty ? nil : InraCustomBackgroundImageStore.image(for: imageToken)
 
             ZStack(alignment: .top) {
                 mainColor
 
-                if !imageToken.isEmpty, let image = InraCustomBackgroundImageStore.load() {
+                if let image = customImage {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
@@ -77,7 +78,12 @@ struct InraAmbientBackground: View {
                 }
 
                 if topGlowEnabled {
-                    InraAnimatedTopGlow(colors: glowColors, speed: topGlowSpeed, height: bandHeight)
+                    InraAnimatedTopGlow(
+                        colors: glowColors,
+                        speed: topGlowSpeed,
+                        height: bandHeight,
+                        isPausedByImage: customImage != nil
+                    )
                         .opacity(colorScheme == .dark ? 1.0 : 0.72)
                 }
             }
@@ -91,13 +97,14 @@ private struct InraAnimatedTopGlow: View {
     let colors: [Color]
     let speed: Double
     let height: CGFloat
+    var isPausedByImage = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if reduceMotion || speed <= 0.001 {
+        if reduceMotion || speed <= 0.001 || isPausedByImage {
             InraTopGlowBand(colors: colors, phase: 0, height: height)
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 10.0)) { timeline in
                 let time = timeline.date.timeIntervalSinceReferenceDate
                 let phase = sin(time * (0.25 + speed * 0.9))
                 InraTopGlowBand(colors: colors, phase: phase, height: height)

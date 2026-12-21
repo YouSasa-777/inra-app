@@ -966,7 +966,7 @@ struct BackgroundSettingsView: View {
             }
 
             Section {
-                if let image = InraCustomBackgroundImageStore.load(), !imageToken.isEmpty {
+                if !imageToken.isEmpty, let image = InraCustomBackgroundImageStore.image(for: imageToken) {
                     HStack(spacing: 12) {
                         Image(uiImage: image)
                             .resizable()
@@ -1009,7 +1009,7 @@ struct BackgroundSettingsView: View {
             } header: {
                 Text("自定义图片")
             } footer: {
-                Text("上传一张图片作为底部与主色背景；顶部光晕仍会按上方开关叠加。图片不会离开本机。")
+                Text("上传一张图片作为底部与主色背景；顶部光晕仍会按上方开关叠加。使用图片时会暂停光晕流动、保存为适合屏幕的尺寸以保证流畅。图片不会离开本机。")
             }
         }
         .listStyle(.insetGrouped)
@@ -1024,13 +1024,13 @@ struct BackgroundSettingsView: View {
                 do {
                     guard let data = try await selected.loadTransferable(type: Data.self),
                           let image = UIImage(data: data),
-                          InraCustomBackgroundImageStore.save(image) else {
+                          let token = InraCustomBackgroundImageStore.save(image) else {
                         photoError = "无法读取或保存这张图片"
                         photoItem = nil
                         return
                     }
                     photoError = nil
-                    imageToken = UUID().uuidString
+                    imageToken = token
                 } catch {
                     photoError = "读取图片失败：\(error.localizedDescription)"
                 }
@@ -1129,7 +1129,7 @@ struct TopGlowSettingsView: View {
             } header: {
                 Text("流动速度")
             } footer: {
-                Text("速度从左侧的静止，到右侧的较快流动；光色会在顶部缓慢地来回流动。")
+                Text("速度从左侧的静止，到右侧的较快流动；光色会在顶部缓慢地来回流动。使用自定义图片时会自动暂停流动，移除图片后恢复。")
             }
             .disabled(!enabled)
         }

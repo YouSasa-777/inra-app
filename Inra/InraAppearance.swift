@@ -512,6 +512,9 @@ enum InraBackgroundStorage {
 }
 
 enum InraCustomBackgroundImageStore {
+    private static var cachedToken: String?
+    private static var cachedImage: UIImage?
+
     private static var fileURL: URL {
         let fileManager = FileManager.default
         let directory = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -519,21 +522,49 @@ enum InraCustomBackgroundImageStore {
         return directory.appendingPathComponent("inra-custom-background.jpg")
     }
 
-    static func save(_ image: UIImage) -> Bool {
-        guard let data = image.jpegData(compressionQuality: 0.9) else { return false }
-        do {
-            try data.write(to: fileURL, options: .atomic)
-            return true
-        } catch {
-            return false
+    /// Backgrounds are rendered behind every screen, so never keep a full
+    /// camera-resolution image around. Downscale once on import and keep the
+    /// decoded copy in memory instead of reading the file on each view update.
+    private static func preparedImage(_ image: UIImage, maxDimension: CGFloat = 1800) -> UIImage {
+        let longest = max(image.size.width, image.size.height)
+        guard longest > maxDimension else { return image }
+        let scale = maxDimension / longest
+        let target = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: target))
         }
     }
 
-    static func load() -> UIImage? {
-        UIImage(contentsOfFile: fileURL.path)
+    /// Returns the new image token on success.
+    static func save(_ image: UIImage) -> String? {
+        let prepared = preparedImage(image)
+        guard let data = prepared.jpegData(compressionQuality: 0.84) else { return nil }
+        do {
+            try data.write(to: fileURL, options: .atomic)
+            let token = UUID().uuidString
+            cachedToken = token
+            cachedImage = prepared
+            return token
+        } catch {
+            return nil
+        }
+    }
+
+    static func image(for token: String) -> UIImage? {
+        guard !token.isEmpty else { return nil }
+        if cachedToken == token, let cachedImage { return cachedImage }
+        guard let image = UIImage(contentsOfFile: fileURL.path) else { return nil }
+        cachedToken = token
+        cachedImage = image
+        return image
     }
 
     static func remove() {
         try? FileManager.default.removeItem(at: fileURL)
+        cachedToken = nil
+        cachedImage = nil
     }
 }
