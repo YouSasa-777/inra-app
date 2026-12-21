@@ -246,7 +246,6 @@ const appEl = document.getElementById("app");
 const editBar = document.getElementById("editBar");
 const toastEl = document.getElementById("toast");
 const sheetRoot = document.getElementById("sheetRoot");
-const topEdit = document.getElementById("topEdit");
 
 function icon(name, cls) {
   return '<svg class="' + (cls || "icon") + '" aria-hidden="true"><use href="icons.svg#' + name + '"></use></svg>';
@@ -693,7 +692,6 @@ function enterEdit() {
   editing = true;
   document.body.classList.add("editing");
   editBar.hidden = false;
-  topEdit.textContent = "完成";
   showSummary();
   renderGrid();
 }
@@ -702,7 +700,6 @@ function exitEdit() {
   editing = false;
   document.body.classList.remove("editing");
   editBar.hidden = true;
-  topEdit.textContent = "编辑";
   closeSheet();
   renderGrid();
 }
@@ -805,10 +802,6 @@ detailView.addEventListener("click", function (event) {
 });
 
 document.getElementById("doneEditing").addEventListener("click", exitEdit);
-topEdit.addEventListener("click", function () {
-  if (editing) exitEdit();
-  else enterEdit();
-});
 document.getElementById("resetLayout").addEventListener("click", function () {
   layout = cloneDefaultLayout();
   saveLayout();
@@ -831,11 +824,6 @@ document.querySelectorAll(".tab").forEach(function (tab) {
     }
     toast("网页版这一版只迁移了「摘要」与外观设置；身体 / 运动 / 体能仍在 iPhone Inra。");
   });
-});
-
-document.getElementById("openAppearance").addEventListener("click", function () {
-  if (editing) exitEdit();
-  showAppearance();
 });
 
 document.addEventListener("keydown", function (event) {
