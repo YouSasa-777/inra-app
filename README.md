@@ -1,10 +1,11 @@
 # Inra
 
-一个只用于自用的 iOS 健康、训练与饮食应用。**M0 / M1 已通过；M2 功能已落地、待验收收口。** 下一步先完成 M2 验收，再进入 **M3 可信与可读**。
+一个只用于自用的健康、训练与饮食应用（先做 iOS，后续 Android）。**M0 / M1 已通过；M2 功能已落地、待验收收口。** 下一步先完成 M2 收口，再进入 **M3 可信、可读与全量交互**。
 
 ## 项目计划与验证记录
 
-- [产品与开发路线图 v0.8（2026-12-20 调研后的重排）](docs/ROADMAP.md)
+- [产品与开发路线图 v0.9（2026-12-21 产品方向与周期重排）](docs/ROADMAP.md)
+- [v0.8 路线图（已归档）](docs/archive/ROADMAP-v0.8.md)
 - [2026-12 竞品调研：Apple 健康 / 健身 / Garmin Connect / Intervals.icu / Riduck](docs/COMPETITIVE-RESEARCH-2026-12.md)
 - [UI Skill 调研与 Inra 设计方向](docs/DESIGN-STUDY-2026-12.md)
 - [UI 方向原型：5 个可点击方案（A 静默仪表 / B 瑞士格纸 / C 极光模块 / D 清晨留白 / E 夜间表盘）](design/ui-variants-2026-12/README.md)
@@ -42,9 +43,9 @@
 
 ## 下一步
 
-1. **M2 收口**：14 天真实数据、缺数据/无权限、Light/Dark、Dynamic Type、VoiceOver 与稳定性验收；产出 `docs/M2-RESULT.md`。
-2. **M3 可信与可读**：来源/样本/置信度统一组件、解释卡、交互式趋势图、规则洞察、HealthKit 授权范围提示。
-3. 之后按新路线图推进 **M4 骑行专业分析 → M5 跨来源与数据自由 → M6 力量 → M7 饮食 → M8 洞察与教练 → M9 个人 1.0**。
-4. 详细范围和验收见 [路线图 v0.8](docs/ROADMAP.md)；为什么重排见 [竞品调研](docs/COMPETITIVE-RESEARCH-2026-12.md)。
+1. **M2 收口**：今日快照持久化、回前台自动同步、14 天真实数据、缺数据/无权限、Light/Dark、Dynamic Type、VoiceOver 与稳定性验收；产出 `docs/M2-RESULT.md`。
+2. **M3 可信、可读与全量交互**：来源/样本/置信度统一组件、解释卡、所有曲线统一交互（拖动读数/范围切换）、规则洞察、HealthKit 授权范围提示。
+3. 之后按 v0.9 推进 **M4 视觉系统 v2（身体/运动重构）→ M5 骑行专业分析 → M6 数据联通（Garmin/迈金/华为/小米）→ M7 力量 → M8 饮食 → M9 AI 与「探察」→ M10 个人 1.0 → M11 Android → M12 皮肤与主题系统**。
+4. 详细范围和验收见 [路线图 v0.9](docs/ROADMAP.md)；为什么重排见 [竞品调研](docs/COMPETITIVE-RESEARCH-2026-12.md) 与 [v0.8 归档](docs/archive/ROADMAP-v0.8.md)。
 
 > 安全提醒：构建机登录凭据、Apple ID 数据和下载的临时工具都只放在已被 `.gitignore` 忽略的本地目录（`.gh-config/`、`.downloads/`），不要提交到仓库。Apple ID 密码和双重验证码只在本机终端输入，不发给任何人。
