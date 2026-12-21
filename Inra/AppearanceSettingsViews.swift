@@ -654,9 +654,9 @@ private enum InraModuleColorRole: String {
 }
 
 private struct InraModuleColorEdit: Identifiable {
-    let kind: SummaryModuleKind
+    let kind: SummaryModuleKind?
     let role: InraModuleColorRole
-    var id: String { kind.rawValue + "-" + role.rawValue }
+    var id: String { (kind?.rawValue ?? "all") + "-" + role.rawValue }
 }
 
 struct ModuleColorSettingsView: View {
@@ -666,6 +666,7 @@ struct ModuleColorSettingsView: View {
     var body: some View {
         List {
             Section {
+                allModulesRow
                 ForEach(SummaryModuleKind.allCases) { kind in
                     HStack(spacing: 10) {
                         Image(systemName: kind.icon)
@@ -691,7 +692,7 @@ struct ModuleColorSettingsView: View {
             } header: {
                 Text("模块颜色")
             } footer: {
-                Text("每个模块有两枚色圆：左边「背景」改变卡片底色，右边「主题」改变图标、曲线、圆环和面积色。点色圆打开调色盘：系统色盘、常用色块、输入色号添加颜色。浅色背景会自动换用深色文字。")
+                Text("「所有模块」一次修改全部模块；下面的单个模块可再独立调整。每行左边「背景」改变卡片底色，右边「主题」改变图标、曲线、圆环和面积色。点色圆打开调色盘：系统色盘、常用色块、输入色号添加颜色。浅色背景会自动换用深色文字。")
             }
 
             if !model.moduleColors.isEmpty || !model.moduleBackgroundColors.isEmpty {
@@ -710,17 +711,98 @@ struct ModuleColorSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { edit in
             InraColorPickerSheet(
-                title: "\(edit.kind.title) · \(edit.role.pickerTitle)",
-                initialHex: currentHex(for: edit.kind, role: edit.role)
+                title: edit.kind.map { "\($0.title) · \(edit.role.pickerTitle)" }
+                    ?? "所有模块 · \(edit.role.pickerTitle)",
+                initialHex: edit.kind.map { currentHex(for: $0, role: edit.role) }
+                    ?? allModulesInitialHex(for: edit.role)
             ) { hex in
-                switch edit.role {
-                case .background:
-                    model.setModuleBackgroundColor(hex, for: edit.kind)
-                case .theme:
-                    model.setModuleColor(hex, for: edit.kind)
+                if let kind = edit.kind {
+                    switch edit.role {
+                    case .background:
+                        model.setModuleBackgroundColor(hex, for: kind)
+                    case .theme:
+                        model.setModuleColor(hex, for: kind)
+                    }
+                } else {
+                    switch edit.role {
+                    case .background:
+                        model.setAllModuleBackgroundColors(hex)
+                    case .theme:
+                        model.setAllModuleColors(hex)
+                    }
                 }
                 InraHaptics.impact(.light, intensity: 0.7)
             }
+        }
+    }
+
+    private var allModulesRow: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "square.grid.2x2.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.inraAccent)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("所有模块")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                Text("一次修改全部模块")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+            Spacer(minLength: 4)
+            allColorButton(role: .background, unified: unifiedColor(for: .background))
+            allColorButton(role: .theme, unified: unifiedColor(for: .theme))
+        }
+        .listRowBackground(Color.inraCard)
+    }
+
+    private func allColorButton(role: InraModuleColorRole, unified: Color?) -> some View {
+        Button {
+            editing = InraModuleColorEdit(kind: nil, role: role)
+        } label: {
+            VStack(spacing: 4) {
+                Group {
+                    if let unified {
+                        Circle().fill(unified)
+                    } else {
+                        Circle().fill(
+                            AngularGradient(
+                                colors: InraColorPalette.swatches.prefix(8).map {
+                                    Color(uiColor: UIColor(inraHex: $0) ?? .gray)
+                                },
+                                center: .center
+                            )
+                        )
+                    }
+                }
+                .frame(width: 28, height: 28)
+                .overlay {
+                    Circle().strokeBorder(Color.inraModuleStroke.opacity(0.85), lineWidth: 0.8)
+                }
+                Text(role.shortTitle)
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+            .frame(width: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("所有模块 \(role.pickerTitle)")
+    }
+
+    private func unifiedColor(for role: InraModuleColorRole) -> Color? {
+        let hexes = SummaryModuleKind.allCases.map { currentHex(for: $0, role: role) }
+        guard let first = hexes.first, hexes.allSatisfy({ $0 == first }) else { return nil }
+        return Color(uiColor: UIColor(inraHex: first) ?? .gray)
+    }
+
+    private func allModulesInitialHex(for role: InraModuleColorRole) -> String {
+        switch role {
+        case .background:
+            return model.moduleBackgroundColors[SummaryModuleKind.recovery.rawValue] ?? "#050506"
+        case .theme:
+            return model.moduleColors[SummaryModuleKind.recovery.rawValue] ?? "#30D158"
         }
     }
 

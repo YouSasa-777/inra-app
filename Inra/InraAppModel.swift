@@ -469,6 +469,34 @@ final class InraAppModel: ObservableObject {
         }
     }
 
+    func setAllModuleColors(_ hex: String?) {
+        if let hex, let normalized = hex.inraNormalizedHex {
+            moduleColors = Dictionary(
+                uniqueKeysWithValues: SummaryModuleKind.allCases.map { ($0.rawValue, normalized) }
+            )
+            if let data = try? JSONEncoder().encode(moduleColors) {
+                UserDefaults.standard.set(data, forKey: Self.moduleColorsKey)
+            }
+        } else {
+            moduleColors = [:]
+            UserDefaults.standard.removeObject(forKey: Self.moduleColorsKey)
+        }
+    }
+
+    func setAllModuleBackgroundColors(_ hex: String?) {
+        if let hex, let normalized = hex.inraNormalizedHex {
+            moduleBackgroundColors = Dictionary(
+                uniqueKeysWithValues: SummaryModuleKind.allCases.map { ($0.rawValue, normalized) }
+            )
+            if let data = try? JSONEncoder().encode(moduleBackgroundColors) {
+                UserDefaults.standard.set(data, forKey: Self.moduleBackgroundColorsKey)
+            }
+        } else {
+            moduleBackgroundColors = [:]
+            UserDefaults.standard.removeObject(forKey: Self.moduleBackgroundColorsKey)
+        }
+    }
+
     func resetModuleColors() {
         guard !moduleColors.isEmpty || !moduleBackgroundColors.isEmpty else { return }
         moduleColors = [:]
