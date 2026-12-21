@@ -1254,7 +1254,11 @@ struct TrainingLoadModelDetailView: View {
     let focus: SummaryModuleKind
 
     private var analytics: TrainingLoadAnalytics {
-        TrainingLoadAnalytics.compute(rides: model.rides, now: Date())
+        TrainingLoadAnalytics.compute(
+            rides: model.rides,
+            now: Date(),
+            formDisplay: model.trainingLoadFormDisplay
+        )
     }
 
     private var title: String {
@@ -1269,7 +1273,7 @@ struct TrainingLoadModelDetailView: View {
         switch focus {
         case .trainingLoad: return "CTL"
         case .fatigue: return "ATL"
-        default: return "TSB"
+        default: return analytics.isPercent ? "Form" : "TSB"
         }
     }
 
@@ -1280,7 +1284,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return "疲劳（ATL）是每日训练负荷的 7 天指数加权平均，反映近期训练压力。它变化快，疲劳高时不应只看长期体能。"
         default:
-            return "状态（TSB）= 体能 − 疲劳，表示近期训练压力相对长期基础的差距。ICU 也能把状态显示为百分比，但当体能还低（例如现在低于 60）时，百分比会放大波动；所以首屏使用更稳定的绝对 TSB。"
+            return "状态有两种看法：绝对值 TSB = 体能 − 疲劳；百分比 Form% =（体能 − 疲劳）÷ 体能。ICU 两种都支持，但体能低时百分比会放大波动，所以可以在体能设置里选择更适合自己的显示方式。"
         }
     }
 
@@ -1289,7 +1293,7 @@ struct TrainingLoadModelDetailView: View {
         switch focus {
         case .trainingLoad: return String(format: "%.0f", latest.ctl)
         case .fatigue: return String(format: "%.0f", latest.atl)
-        default: return String(format: "%.0f", latest.tsb)
+        default: return trainingLoadFormText(analytics.currentFormValue, display: analytics.formDisplay)
         }
     }
 
@@ -1300,7 +1304,9 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return "7 天 · 近期训练压力"
         default:
-            return "体能 − 疲劳 · 绝对 TSB"
+            return analytics.isPercent
+                ? "（体能 − 疲劳）÷ 体能 · Form%"
+                : "体能 − 疲劳 · TSB"
         }
     }
 
@@ -1358,6 +1364,7 @@ struct TrainingLoadModelDetailView: View {
                                 labelDigits: focus == .trainingLoad ? 0 : 0,
                                 showsZeroLine: true,
                                 height: 128,
+                                tickSuffix: focus == .form && analytics.isPercent ? "%" : "",
                                 zones: focus == .form ? TrainingLoadAnalytics.formZoneBands : []
                             )
                         }
@@ -1398,7 +1405,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return [TrainingLoadSeries(id: "atl", values: points.map(\.atl), color: TrainingLoadPalette.fatigue, fillOpacity: 0.14)]
         default:
-            return [TrainingLoadSeries(id: "form", values: points.map(\.tsb), color: Color.inraText.opacity(0.88), fillOpacity: 0)]
+            return [TrainingLoadSeries(id: "form", values: points.map { analytics.formValue(for: $0) }, color: Color.inraText.opacity(0.88), fillOpacity: 0)]
         }
     }
 
@@ -1407,9 +1414,9 @@ struct TrainingLoadModelDetailView: View {
         switch focus {
         case .trainingLoad: values = points.map(\.ctl)
         case .fatigue: values = points.map(\.atl)
-        default: values = points.map(\.tsb)
+        default: values = points.map { analytics.formValue(for: $0) }
         }
-        if focus == .form { return trainingLoadFormDomain(values) }
+        if focus == .form { return trainingLoadFormDomain(values, display: analytics.formDisplay) }
         let grid: Double = focus == .trainingLoad ? 5 : 10
         let minimum = values.min() ?? 0
         let maximum = values.max() ?? 1
@@ -1419,5 +1426,184 @@ struct TrainingLoadModelDetailView: View {
         high = max(high, 0)
         if high <= low { high = low + grid }
         return low...high
+    }
+}
+
+// MARK: - Training load settings
+
+struct TrainingLoadSettingsView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    private var displayBinding: Binding<TrainingLoadFormDisplay> {
+        Binding(
+            get: { model.trainingLoadFormDisplay },
+            set: { model.setTrainingLoadFormDisplay($0) }
+        )
+    }
+
+    private var analysisBinding: Binding<Bool> {
+        Binding(
+            get: { model.trainingAnalysisEnabled },
+            set: { model.setTrainingAnalysisEnabled($0) }
+        )
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                InraCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("状态显示")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Picker("状态显示", selection: displayBinding) {
+                            ForEach(TrainingLoadFormDisplay.allCases) { display in
+                                Text(display.name).tag(display)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+
+                        Text(model.trainingLoadFormDisplay.fullName)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.inraText)
+                        Text(model.trainingLoadFormDisplay.subtitle)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("切换后会立即影响摘要、体能页、状态图和相关详情。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraTertiaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("体能分析")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Toggle(isOn: analysisBinding) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("开启体能分析")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(Color.inraText)
+                                Text("为后续接入 AI API 预留")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
+                        }
+                        .tint(Color.inraAccent)
+
+                        Text(model.trainingAnalysisEnabled
+                             ? "已开启。AI 分析还没有接入，目前不会生成请求；接入后也只会在你主动触发时使用。"
+                             : "当前关闭。开启后可在后续版本中使用 AI 体能分析；现在不会向任何外部服务发送数据。")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("模型怎么工作")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+
+                        Text("Inra 把每次带 TSS 的骑行累加到当天。没有骑行的日子按 0 计。体能是长期积累，疲劳是近期压力，状态是两者之差。")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text("CTL(n) = CTL(n−1) + (TSS(n) − CTL(n−1)) × (1 − e^(−1/42))")
+                            Text("ATL(n) = ATL(n−1) + (TSS(n) − ATL(n−1)) × (1 − e^(−1/7))")
+                            Text("TSB = CTL − ATL")
+                            Text("Form% = (CTL − ATL) ÷ CTL × 100")
+                            Text("坡度 = (CTL(n) − CTL(n−7)) ÷ 7")
+                        }
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        Text("状态区间参考 intervals.icu：高于 +20 是过渡，+5 到 +20 是新鲜，−5 到 +5 是平衡，−30 到 −5 是最佳，低于 −30 是高风险。体能较低时百分比会放大波动。")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text("这是训练负荷估算，不是身体机能或医疗诊断。只统计已同步骑行中的 TSS，不包含其他运动、睡眠、HRV、疼痛或生病。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraTertiaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                InraCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("参考文献与研究")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+
+                        reference(
+                            "Banister EW, Calvert TW, Savage MV, Bach T. A systems model of training for athletic performance. Australian Journal of Sports Medicine. 1975;7:57–61."
+                        )
+                        reference(
+                            "Morton RH, Fitz-Clarke JR, Banister EW. Modeling human performance in running. Journal of Applied Physiology. 1990;69(3):1171–1177.",
+                            linkTitle: "DOI",
+                            url: "https://doi.org/10.1152/jappl.1990.69.3.1171"
+                        )
+                        reference(
+                            "Hellard P, et al. Assessing the limitations of the Banister model in monitoring training. Journal of Sports Sciences. 2006;24(5):509–520.",
+                            linkTitle: "PubMed",
+                            url: "https://pubmed.ncbi.nlm.nih.gov/16608765/"
+                        )
+                        reference(
+                            "Allen H, Coggan A. Training and Racing with a Power Meter. 3rd ed. VeloPress; 2019. （Training Stress Score / Performance Manager）"
+                        )
+                        reference(
+                            "TrainingPeaks. Training Stress Scores (TSS) Explained.",
+                            linkTitle: "查看原文",
+                            url: "https://help.trainingpeaks.com/hc/en-us/articles/204071944-Training-Stress-Scores-TSS-Explained"
+                        )
+                        reference(
+                            "Impellizzeri FM, et al. Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls. International Journal of Sports Physiology and Performance. 2020;15(6):907–913.",
+                            linkTitle: "PubMed",
+                            url: "https://pubmed.ncbi.nlm.nih.gov/32502973/"
+                        )
+                        reference(
+                            "Intervals.icu Forum. Form as a percentage of fitness.",
+                            linkTitle: "查看讨论",
+                            url: "https://forum.intervals.icu/t/form-as-a-percentage-of-fitness/869/38"
+                        )
+                        reference(
+                            "Friel J. Why Ramp Rate is an Important Training Metric. TrainingPeaks.",
+                            linkTitle: "查看原文",
+                            url: "https://www.trainingpeaks.com/learn/articles/why-ramp-rate-is-an-important-training-metric/"
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 4)
+            .padding(.bottom, 42)
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle("体能设置")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func reference(_ citation: String, linkTitle: String? = nil, url: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(citation)
+                .font(.system(size: 12.5))
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if let linkTitle, let url, let destination = URL(string: url) {
+                Link(destination: destination) {
+                    Text(linkTitle)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.inraAccent)
+                }
+            }
+        }
     }
 }

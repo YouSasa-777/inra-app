@@ -61,6 +61,8 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var themeColor: InraThemeColor = InraThemeColor.current
     @Published private(set) var colorMode: InraColorMode = InraColorMode.current
     @Published private(set) var appearanceMode: InraAppearanceMode = InraAppearanceMode.current
+    @Published private(set) var trainingLoadFormDisplay: TrainingLoadFormDisplay = TrainingLoadFormDisplay.current
+    @Published private(set) var trainingAnalysisEnabled: Bool = UserDefaults.standard.bool(forKey: "inra.training_load_analysis_enabled.v1")
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
     @Published private(set) var isSyncing = false
     @Published private(set) var syncMessage = "尚未同步 iGPSPORT"
@@ -313,6 +315,18 @@ final class InraAppModel: ObservableObject {
         guard mode != appearanceMode else { return }
         InraAppearanceMode.persist(mode)
         appearanceMode = mode
+    }
+
+    func setTrainingLoadFormDisplay(_ display: TrainingLoadFormDisplay) {
+        guard display != trainingLoadFormDisplay else { return }
+        TrainingLoadFormDisplay.persist(display)
+        trainingLoadFormDisplay = display
+    }
+
+    func setTrainingAnalysisEnabled(_ enabled: Bool) {
+        guard enabled != trainingAnalysisEnabled else { return }
+        UserDefaults.standard.set(enabled, forKey: "inra.training_load_analysis_enabled.v1")
+        trainingAnalysisEnabled = enabled
     }
 
     func setTabVisible(_ tab: InraTab, visible: Bool) {

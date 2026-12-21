@@ -297,3 +297,43 @@ enum InraAppearanceMode: String, CaseIterable, Identifiable {
         UserDefaults.standard.set(mode.rawValue, forKey: storageKey)
     }
 }
+
+enum TrainingLoadFormDisplay: String, CaseIterable, Identifiable {
+    case absolute
+    case percent
+
+    static let storageKey = "inra.training_load_form_display.v1"
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .absolute: return "绝对值"
+        case .percent: return "百分比"
+        }
+    }
+
+    var fullName: String {
+        switch self {
+        case .absolute: return "绝对值（TSB）"
+        case .percent: return "百分比（Form%）"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .absolute:
+            return "体能 − 疲劳，单位是训练负荷分。体能较低时更稳定。"
+        case .percent:
+            return "（体能 − 疲劳）÷ 体能。和 ICU 的 Form% 相同，体能低时波动会被放大。"
+        }
+    }
+
+    static var current: TrainingLoadFormDisplay {
+        TrainingLoadFormDisplay(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .absolute
+    }
+
+    static func persist(_ display: TrainingLoadFormDisplay) {
+        UserDefaults.standard.set(display.rawValue, forKey: storageKey)
+    }
+}

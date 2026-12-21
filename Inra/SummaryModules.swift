@@ -27,7 +27,11 @@ struct SummaryModuleBody: View {
     private func makeSnapshot() -> SummaryModuleSnapshot {
         let assessment = model.recovery
         let trend = model.trendData
-        let load = TrainingLoadAnalytics.compute(rides: model.rides, now: Date())
+        let load = TrainingLoadAnalytics.compute(
+            rides: model.rides,
+            now: Date(),
+            formDisplay: model.trainingLoadFormDisplay
+        )
         let functional = model.colorMode == .functional
 
         switch kind {
@@ -289,19 +293,22 @@ struct SummaryModuleBody: View {
         case .form:
             let ready = load.hasEnoughHistory
             let points = Array(load.points.suffix(42)).map {
-                TrendPoint(date: $0.date, value: $0.tsb, segment: 0)
+                TrendPoint(date: $0.date, value: load.formValue(for: $0), segment: 0)
             }
-            let tsb = load.latest?.tsb
+            let formValue = load.currentFormValue
+            let gauge: Double? = formValue.map {
+                min(max(0.5 + $0 / (load.isPercent ? 200 : 100), 0), 1)
+            }
             return SummaryModuleSnapshot(
                 title: "状态",
                 shortTitle: "状态",
                 icon: kind.icon,
                 tint: functional ? load.status.tint : Color.inraAccent,
-                value: ready ? tsb.map { String(format: "%.0f", $0) } ?? "—" : "—",
-                unit: "",
+                value: ready ? formValue.map { String(format: "%.0f", $0) } ?? "—" : "—",
+                unit: ready ? (load.isPercent ? "%" : "") : "",
                 badge: nil,
                 context: "",
-                gauge: ready ? tsb.map { min(max(0.5 + $0 / 100.0, 0), 1) } : nil,
+                gauge: ready ? gauge : nil,
                 points: points,
                 chartTitle: "状态趋势",
                 chartMeta: "近 42 天",
