@@ -153,9 +153,32 @@ struct SummaryModuleTile: View {
     let gap: CGFloat
     let onCheckIn: () -> Void
     let onBeginEditing: () -> Void
+    @State private var trendWindowDays: Int? = nil
 
     private var style: SummaryTileStyle {
         .standard
+    }
+
+    private var supportsWideTrendWindow: Bool {
+        guard config.size.width == 4, config.size.height == 2, config.kind.supportsTrendWindow else {
+            return false
+        }
+        switch config.kind {
+        case .hrv:
+            return model.trendData.hrvRollingMedian.count >= 2
+        case .restingHR:
+            return model.trendData.restingHR.count >= 2
+        case .sleep:
+            return model.trendData.sleepHours.count >= 2
+        case .fatigue, .trainingLoad, .form:
+            return TrainingLoadAnalytics.compute(
+                rides: model.rides,
+                now: Date(),
+                formDisplay: model.trainingLoadFormDisplay
+            ).points.count >= 2
+        default:
+            return false
+        }
     }
 
     var body: some View {
@@ -188,6 +211,16 @@ struct SummaryModuleTile: View {
                     .padding(padding)
                     .opacity(isEditing ? 0.95 : 1)
                     .allowsHitTesting(!isEditing)
+                    .overlay(alignment: .topTrailing) {
+                        if supportsWideTrendWindow, !isEditing {
+                            SummaryTrendWindowPicker(
+                                defaultDays: config.kind.defaultTrendWindowDays,
+                                selection: $trendWindowDays
+                            )
+                            .padding(.top, 1)
+                            .padding(.trailing, 1)
+                        }
+                    }
 
                 if isEditing {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -218,7 +251,12 @@ struct SummaryModuleTile: View {
 
     @ViewBuilder
     private var linkedContent: some View {
-        let body = SummaryModuleBody(kind: config.kind, style: style, size: config.size)
+        let body = SummaryModuleBody(
+            kind: config.kind,
+            style: style,
+            size: config.size,
+            trendWindowDays: $trendWindowDays
+        )
             .contentShape(Rectangle())
         switch config.kind {
         case .checkIn:
@@ -414,6 +452,42 @@ struct SummaryModulesSheet: View {
                     Button("完成") { dismiss() }
                         .fontWeight(.semibold)
                 }
+            }
+        }
+    }
+}
+
+/// Compact range control shown only on wide (4×2) summary trend modules.
+private struct SummaryTrendWindowPicker: View {
+    let defaultDays: Int
+    @Binding var selection: Int?
+
+    private var options: [Int] {
+        [7, 14, defaultDays]
+    }
+
+    private var selectedDays: Int {
+        selection ?? defaultDays
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(options, id: \.self) { days in
+                Button {
+                    selection = days == defaultDays ? nil : days
+                    InraHaptics.impact(.light, intensity: 0.6)
+                } label: {
+                    Text("\(days)天")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(selectedDays == days ? Color.inraText : Color.inraSecondaryText)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2.5)
+                        .background {
+                            Capsule()
+                                .fill(selectedDays == days ? Color.white.opacity(0.16) : Color.white.opacity(0.045))
+                        }
+                }
+                .buttonStyle(.plain)
             }
         }
     }

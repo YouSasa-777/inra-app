@@ -14,11 +14,30 @@ import SwiftUI
 //   4×2  wide story: value/context on the left, trend or evidence on the right
 //   4×4  only recentRide: a larger version of the same story
 
+extension SummaryModuleKind {
+    /// The range each module uses when its 4×2 story is first opened.
+    var defaultTrendWindowDays: Int {
+        switch self {
+        case .hrv, .restingHR, .sleep:
+            return 30
+        case .fatigue, .trainingLoad, .form:
+            return 42
+        default:
+            return 0
+        }
+    }
+
+    var supportsTrendWindow: Bool {
+        defaultTrendWindowDays > 0
+    }
+}
+
 struct SummaryModuleBody: View {
     @EnvironmentObject private var model: InraAppModel
     let kind: SummaryModuleKind
     let style: SummaryTileStyle
     let size: GridSize
+    @Binding var trendWindowDays: Int?
 
     var body: some View {
         SummarySizedModuleContent(snapshot: makeSnapshot(), size: size)
@@ -33,6 +52,9 @@ struct SummaryModuleBody: View {
             formDisplay: model.trainingLoadFormDisplay
         )
         let functional = model.colorMode == .functional
+        let trendWindow = (size.width == 4 && size.height == 2 && kind.supportsTrendWindow)
+            ? (trendWindowDays ?? kind.defaultTrendWindowDays)
+            : kind.defaultTrendWindowDays
 
         switch kind {
         case .recovery:
@@ -60,7 +82,7 @@ struct SummaryModuleBody: View {
             )
 
         case .hrv:
-            let points = Array(trend.hrvRollingMedian.suffix(30))
+            let points = Array(trend.hrvRollingMedian.suffix(trendWindow))
             let baseline = assessment.hrvBaselineMedian
             let baselineRange = assessment.hrvBaselineRange
             let status: String? = assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
@@ -122,7 +144,7 @@ struct SummaryModuleBody: View {
             )
 
         case .restingHR:
-            let points = Array(trend.restingHR.suffix(30))
+            let points = Array(trend.restingHR.suffix(trendWindow))
             let baseline = assessment.restingHRBaseline
             let status: String? = assessment.restingHRPosition == .insufficient ? nil : assessment.restingHRPosition.label
             let caption: String
@@ -159,7 +181,7 @@ struct SummaryModuleBody: View {
             )
 
         case .sleep:
-            let points = Array(trend.sleepHours.suffix(30))
+            let points = Array(trend.sleepHours.suffix(trendWindow))
             let seconds = assessment.lastNightSleepSeconds
             var facts: [SummaryFact] = []
             if let seconds {
@@ -225,7 +247,7 @@ struct SummaryModuleBody: View {
 
         case .fatigue:
             let ready = load.hasEnoughHistory
-            let points = Array(load.points.suffix(42)).map {
+            let points = Array(load.points.suffix(trendWindow)).map {
                 TrendPoint(date: $0.date, value: $0.atl, segment: 0)
             }
             let atl = load.latest?.atl
@@ -269,7 +291,7 @@ struct SummaryModuleBody: View {
 
         case .trainingLoad:
             let ready = load.hasEnoughHistory
-            let points = Array(load.points.suffix(42)).map {
+            let points = Array(load.points.suffix(trendWindow)).map {
                 TrendPoint(date: $0.date, value: $0.ctl, segment: 0)
             }
             let ctl = load.latest?.ctl
@@ -292,7 +314,7 @@ struct SummaryModuleBody: View {
 
         case .form:
             let ready = load.hasEnoughHistory
-            let points = Array(load.points.suffix(42)).map {
+            let points = Array(load.points.suffix(trendWindow)).map {
                 TrendPoint(date: $0.date, value: load.formValue(for: $0), segment: 0)
             }
             let formValue = load.currentFormValue
@@ -782,6 +804,7 @@ private struct SummarySizedModuleContent: View {
                 .font(.system(size: 10.5))
                 .foregroundStyle(Color.inraTertiaryText)
             }
+            .padding(.top, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
