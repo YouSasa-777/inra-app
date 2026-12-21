@@ -324,13 +324,13 @@ struct SummaryModuleTile: View {
     private var trendDetailLink: some View {
         switch config.kind {
         case .hrv:
-            NavigationLink { HRVDetailView() } label: { detailChevron }
+            NavigationLink { HRVDetailView().inraModuleDetailTheme(kind: config.kind) } label: { detailChevron }
         case .restingHR:
-            NavigationLink { RestingHeartRateDetailView() } label: { detailChevron }
+            NavigationLink { RestingHeartRateDetailView().inraModuleDetailTheme(kind: config.kind) } label: { detailChevron }
         case .sleep:
-            NavigationLink { SleepDetailView() } label: { detailChevron }
+            NavigationLink { SleepDetailView().inraModuleDetailTheme(kind: config.kind) } label: { detailChevron }
         case .fatigue, .trainingLoad, .form:
-            NavigationLink { TrainingLoadModelDetailView(focus: config.kind) } label: { detailChevron }
+            NavigationLink { TrainingLoadModelDetailView(focus: config.kind).inraModuleDetailTheme(kind: config.kind) } label: { detailChevron }
         default:
             EmptyView()
         }
@@ -360,6 +360,7 @@ struct SummaryModuleTile: View {
         case .checkIn:
             NavigationLink {
                 MorningCheckInDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -368,6 +369,7 @@ struct SummaryModuleTile: View {
             if let ride = model.rides.first {
                 NavigationLink {
                     RideDetailView(ride: ride)
+                        .inraModuleDetailTheme(kind: config.kind)
                 } label: {
                     body
                 }
@@ -378,6 +380,7 @@ struct SummaryModuleTile: View {
         case .recovery:
             NavigationLink {
                 RecoveryDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -385,6 +388,7 @@ struct SummaryModuleTile: View {
         case .bodyBattery:
             NavigationLink {
                 BodyBatteryDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -392,6 +396,7 @@ struct SummaryModuleTile: View {
         case .fatigue, .trainingLoad, .form:
             NavigationLink {
                 TrainingLoadModelDetailView(focus: config.kind)
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -399,6 +404,7 @@ struct SummaryModuleTile: View {
         case .hrv:
             NavigationLink {
                 HRVDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -406,6 +412,7 @@ struct SummaryModuleTile: View {
         case .restingHR:
             NavigationLink {
                 RestingHeartRateDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -413,6 +420,7 @@ struct SummaryModuleTile: View {
         case .sleep:
             NavigationLink {
                 SleepDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -420,6 +428,7 @@ struct SummaryModuleTile: View {
         case .steps:
             NavigationLink {
                 StepsDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }
@@ -427,6 +436,7 @@ struct SummaryModuleTile: View {
         case .appleWorkout:
             NavigationLink {
                 AppleWorkoutDetailView()
+                    .inraModuleDetailTheme(kind: config.kind)
             } label: {
                 body
             }

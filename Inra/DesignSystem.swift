@@ -41,6 +41,94 @@ extension Color {
     static let inraVioletLight = Color(red: 0.44, green: 0.25, blue: 0.97)
 }
 
+private struct InraModuleDetailTintKey: EnvironmentKey {
+    static let defaultValue: Color? = nil
+}
+
+private struct InraModuleDetailBackgroundKey: EnvironmentKey {
+    static let defaultValue: Color? = nil
+}
+
+extension EnvironmentValues {
+    var inraModuleDetailTint: Color? {
+        get { self[InraModuleDetailTintKey.self] }
+        set { self[InraModuleDetailTintKey.self] = newValue }
+    }
+
+    var inraModuleDetailBackground: Color? {
+        get { self[InraModuleDetailBackgroundKey.self] }
+        set { self[InraModuleDetailBackgroundKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Carry a summary module's theme color and background into its detail page.
+    func inraModuleDetailTheme(kind: SummaryModuleKind) -> some View {
+        modifier(InraModuleDetailThemeModifier(kind: kind))
+    }
+}
+
+private struct InraModuleDetailThemeModifier: ViewModifier {
+    @EnvironmentObject private var model: InraAppModel
+    @Environment(\.colorScheme) private var baseScheme
+    let kind: SummaryModuleKind
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let tint = model.customModuleColor(for: kind) ?? fallbackTint
+        if let background = model.customModuleBackground(for: kind) {
+            let light = model.moduleBackgroundHex(for: kind)
+                .flatMap { UIColor(inraHex: $0) }
+                .map(\.inraIsLightBackground) ?? false
+            content
+                .environment(\.inraModuleDetailTint, tint)
+                .environment(\.inraModuleDetailBackground, background)
+                .environment(\.colorScheme, light ? .light : .dark)
+                .tint(tint)
+                .accentColor(tint)
+        } else if baseScheme == .dark {
+            // Dark-mode detail pages use the same flat black card surface as
+            // the summary tiles; light mode keeps the native grouped card.
+            content
+                .environment(\.inraModuleDetailTint, tint)
+                .environment(\.inraModuleDetailBackground, Color(uiColor: UIColor(hex: 0x050506)))
+                .tint(tint)
+                .accentColor(tint)
+        } else {
+            content
+                .environment(\.inraModuleDetailTint, tint)
+                .environment(\.inraModuleDetailBackground, nil)
+                .tint(tint)
+                .accentColor(tint)
+        }
+    }
+
+    private var fallbackTint: Color {
+        if model.colorMode == .theme { return Color.inraAccent }
+        switch kind {
+        case .recovery:
+            return InraModulePalette.recovery(model.recovery.recoveryScore)
+        case .bodyBattery:
+            return InraModulePalette.bodyBattery(model.recovery.bodyBatteryCurrent ?? model.recovery.bodyBatteryMorning)
+        case .fatigue: return InraModulePalette.orange
+        case .hrv: return InraModulePalette.teal
+        case .restingHR: return InraModulePalette.red
+        case .sleep: return InraModulePalette.purple
+        case .steps: return InraModulePalette.green
+        case .checkIn: return InraModulePalette.yellow
+        case .recentRide, .appleWorkout: return InraModulePalette.pink
+        case .trainingLoad: return InraModulePalette.blue
+        case .form:
+            let load = TrainingLoadAnalytics.compute(
+                rides: model.rides,
+                now: Date(),
+                formDisplay: model.trainingLoadFormDisplay
+            )
+            return load.status.tint
+        }
+    }
+}
+
 /// Customizable background: a main color or image, plus an optional flowing
 /// Apple Health-style top glow that melts into the base.
 struct InraAmbientBackground: View {
@@ -150,6 +238,7 @@ struct InraTopGlowBand: View {
 
 struct InraCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.inraModuleDetailBackground) private var moduleDetailBackground
     private let content: Content
 
     init(@ViewBuilder content: () -> Content) {
@@ -161,18 +250,23 @@ struct InraCard<Content: View>: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(Color.inraModuleCard)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .strokeBorder(Color.inraModuleStroke.opacity(colorScheme == .dark ? 0.75 : 0.6), lineWidth: 0.6)
-                    )
-                    .shadow(
-                        color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.055),
-                        radius: 22,
-                        x: 0,
-                        y: 9
-                    )
+                if let moduleDetailBackground {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(moduleDetailBackground)
+                } else {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(Color.inraModuleCard)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                .strokeBorder(Color.inraModuleStroke.opacity(colorScheme == .dark ? 0.75 : 0.6), lineWidth: 0.6)
+                        )
+                        .shadow(
+                            color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.055),
+                            radius: 22,
+                            x: 0,
+                            y: 9
+                        )
+                }
             }
     }
 }

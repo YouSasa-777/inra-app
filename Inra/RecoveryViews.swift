@@ -222,7 +222,7 @@ struct MorningCheckInCard: View {
                     Spacer(minLength: 8)
                     Button("修改") { open() }
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.inraAccent)
+                        .foregroundStyle(Color.accentColor)
                 }
             }
         } else {
@@ -252,11 +252,11 @@ struct MorningCheckInCard: View {
     private var iconTile: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(Color.inraAccent.opacity(0.12))
+                .fill(Color.accentColor.opacity(0.12))
                 .frame(width: 42, height: 42)
             Image(systemName: "sun.horizon.fill")
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Color.inraAccent)
+                .foregroundStyle(Color.accentColor)
         }
         .accessibilityHidden(true)
     }
@@ -334,7 +334,7 @@ struct CheckInRatingRow: View {
                     Spacer(minLength: 8)
                     Text("\(selection)")
                         .font(.system(size: 18, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.inraAccent)
+                        .foregroundStyle(Color.accentColor)
                 }
 
                 HStack(spacing: 8) {
@@ -348,7 +348,7 @@ struct CheckInRatingRow: View {
                                 .frame(height: 42)
                                 .foregroundStyle(selection == value ? Color.white : Color.inraText)
                                 .background(
-                                    selection == value ? Color.inraAccent : Color.inraField,
+                                    selection == value ? Color.accentColor : Color.inraField,
                                     in: RoundedRectangle(cornerRadius: 13, style: .continuous)
                                 )
                         }
@@ -460,7 +460,7 @@ struct RecoveryDetailView: View {
                                 .foregroundStyle(Color.inraSecondaryText)
                             Text("\(current)")
                                 .font(.system(size: 32, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color.inraAccent)
+                                .foregroundStyle(Color.accentColor)
                         }
                         Spacer(minLength: 8)
                         Text("/ 100")
@@ -498,7 +498,7 @@ struct RecoveryDetailView: View {
                     Spacer(minLength: 8)
                     Text(assessment.fatigueLabel)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(assessment.fatigueScore == nil ? Color.inraTertiaryText : Color.inraAccent)
+                        .foregroundStyle(assessment.fatigueScore == nil ? Color.inraTertiaryText : Color.accentColor)
                 }
 
                 if let score = assessment.fatigueScore {
@@ -569,7 +569,7 @@ struct RecoveryDetailView: View {
                 if !model.recovery.missingInputs.isEmpty {
                     Text("本次缺失：\(model.recovery.missingInputs.joined(separator: "、"))")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.inraAccent)
+                        .foregroundStyle(Color.accentColor)
                 }
                 Text("注意：HRV 降低、静息心率升高也可能来自酒精、压力、睡眠不足、疾病或测量时间。Inra 只描述身体信号，不做医疗诊断。如果持续不适，请咨询专业人士。")
                     .font(.caption)
@@ -598,7 +598,7 @@ struct InraFactorLine: View {
                     .lineLimit(1)
             }
             ProgressView(value: score ?? 0)
-                .tint(Color.inraAccent)
+                .tint(Color.accentColor)
         }
     }
 }
@@ -618,11 +618,11 @@ struct RecoveryFactorRow: View {
                 Spacer(minLength: 8)
                 Text(factor.score == nil ? "未计入" : "\(Int(((factor.score ?? 0) * 100).rounded())) / 100")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(factor.score == nil ? Color.inraTertiaryText : Color.inraAccent)
+                    .foregroundStyle(factor.score == nil ? Color.inraTertiaryText : Color.accentColor)
             }
             if let score = factor.score {
                 ProgressView(value: score)
-                    .tint(Color.inraAccent)
+                    .tint(Color.accentColor)
             }
             Text(factor.valueText)
                 .font(.footnote)
@@ -656,7 +656,7 @@ struct RecoveryTrendsView: View {
                     title: "HRV",
                     caption: "7 天滚动中位数 · ms",
                     points: filtered(model.trendData.hrvRollingMedian),
-                    color: Color.inraAccent,
+                    color: Color.accentColor,
                     baseline: model.recovery.hrvBaselineMedian,
                     baselineLabel: "60 天基线",
                     baselineRange: model.recovery.hrvBaselineRange
@@ -666,7 +666,7 @@ struct RecoveryTrendsView: View {
                     title: "静息心率",
                     caption: "每日中位数 · 次/分",
                     points: filtered(model.trendData.restingHR),
-                    color: Color.inraAccentSecondary,
+                    color: Color.accentColor.opacity(0.55),
                     baseline: model.recovery.restingHRBaseline,
                     baselineLabel: "60 天基线"
                 )
@@ -921,7 +921,7 @@ struct TrendSleepChart: View {
             let maxValue = max((points.map(\.value).max() ?? 0) * 1.16, 8)
             let domain = domainEnd.timeIntervalSince(domainStart)
             let barWidth = max(2.2, min(13, plot.width / CGFloat(max(range.rawValue, 1)) * 0.62))
-            let color = Color.inraAccentSecondary
+            let color = Color.accentColor.opacity(0.55)
 
             for index in 0...2 {
                 let value = maxValue * Double(index) / 2

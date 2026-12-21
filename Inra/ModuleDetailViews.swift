@@ -106,7 +106,7 @@ struct RecoveryScoreSummaryCard: View {
                     Spacer(minLength: 8)
                     Text(assessment.recoveryLabel)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.inraAccent)
+                        .foregroundStyle(Color.accentColor)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(assessment.recoveryScore.map(String.init) ?? "—")
@@ -128,7 +128,7 @@ struct RecoveryScoreSummaryCard: View {
                 }
                 if let score = assessment.recoveryScore {
                     ProgressView(value: Double(score), total: 100)
-                        .tint(Color.inraAccent)
+                        .tint(Color.accentColor)
                 }
                 Text(assessment.guidance)
                     .font(.footnote)
@@ -187,7 +187,7 @@ struct BodyBatteryDetailView: View {
                                 }
                             }
                             ProgressView(value: Double(current), total: 100)
-                                .tint(Color.inraAccent)
+                                .tint(Color.accentColor)
                             if let morning = assessment.bodyBatteryMorning {
                                 Text("晨间 \(morning) → 当前 \(current)")
                                     .font(.footnote.weight(.medium))
@@ -212,9 +212,7 @@ struct BodyBatteryDetailView: View {
                             SummaryBodyBatteryDayChart(
                                 observed: assessment.bodyBatteryTimeline,
                                 forecast: assessment.bodyBatteryForecast,
-                                tint: InraColorMode.current == .functional
-                                    ? InraModulePalette.bodyBattery(assessment.bodyBatteryCurrent ?? assessment.bodyBatteryMorning)
-                                    : Color.inraAccent
+                                tint: Color.accentColor
                             )
                             .frame(height: 170)
                             Text("实线是按目前数据回推的今日轨迹，虚线是按当前平均耗电速度外推到午夜的推测。夜间回升段也是模型形状，不是连续测量的电量。")
@@ -294,7 +292,7 @@ struct FatigueDetailView: View {
                             Spacer(minLength: 8)
                             Text(assessment.fatigueLabel)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(assessment.fatigueScore == nil ? Color.inraTertiaryText : Color.inraAccent)
+                                .foregroundStyle(assessment.fatigueScore == nil ? Color.inraTertiaryText : Color.accentColor)
                         }
 
                         if let score = assessment.fatigueScore {
@@ -308,7 +306,7 @@ struct FatigueDetailView: View {
                                     .foregroundStyle(Color.inraSecondaryText)
                             }
                             ProgressView(value: Double(score), total: 100)
-                                .tint(Color(red: 0.95, green: 0.56, blue: 0.26))
+                                .tint(Color.accentColor)
                             Text(score >= 50 ? "今天可优先考虑恢复" : "当前疲劳负担不高")
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(Color.inraSecondaryText)
@@ -476,7 +474,7 @@ private enum HealthMetricDetailKind {
     }
 
     var tint: Color {
-        guard InraColorMode.current == .functional else { return Color.inraAccent }
+        guard InraColorMode.current == .functional else { return Color.accentColor }
         switch self {
         case .hrv: return InraModulePalette.teal
         case .restingHeartRate: return InraModulePalette.red
@@ -624,9 +622,9 @@ private struct HealthMetricDetailScreen: View {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: kind.icon)
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(kind.tint)
+                        .foregroundStyle(Color.accentColor)
                         .frame(width: 34, height: 34)
-                        .background(kind.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(kind.title)
                             .font(.system(size: 17, weight: .semibold))
@@ -760,7 +758,7 @@ private struct HealthMetricDetailScreen: View {
             TrendLineChart(
                 points: points,
                 baseline: baseline,
-                color: kind.tint,
+                        color: Color.accentColor,
                 range: range,
                 baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil
             )
@@ -853,7 +851,7 @@ private struct CheckInDetailValueRow: View {
                     .foregroundStyle(Color.inraSecondaryText)
             }
             ProgressView(value: Double(value), total: 5)
-                .tint(Color.inraAccent)
+                .tint(Color.accentColor)
         }
     }
 }
@@ -932,11 +930,11 @@ struct AppleWorkoutDetailView: View {
                             HStack(alignment: .center, spacing: 12) {
                                 ZStack {
                                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(Color.inraAccent.opacity(0.13))
+                                        .fill(Color.accentColor.opacity(0.13))
                                         .frame(width: 44, height: 44)
                                     Image(systemName: "figure.highintensity.intervaltraining")
                                         .font(.system(size: 18, weight: .medium))
-                                        .foregroundStyle(Color.inraAccent)
+                                        .foregroundStyle(Color.accentColor)
                                 }
                                 .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -1484,7 +1482,7 @@ struct TrainingLoadSettingsView: View {
                             Spacer(minLength: 8)
                             Toggle("", isOn: analysisBinding)
                                 .labelsHidden()
-                                .tint(Color.inraAccent)
+                                .tint(Color.accentColor)
                         }
 
                         Text(model.trainingAnalysisEnabled
@@ -1654,7 +1652,7 @@ struct TrainingLoadSettingsView: View {
                 Link(destination: destination) {
                     Text(linkTitle)
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Color.inraAccent)
+                        .foregroundStyle(Color.accentColor)
                 }
             }
         }
