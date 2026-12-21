@@ -220,6 +220,7 @@ struct SummaryModuleTile: View {
                     .padding(.top, padding + 1)
                     .padding(.trailing, padding + 1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .zIndex(10)
                 }
 
                 if isEditing {
@@ -486,6 +487,7 @@ private struct SummaryTrendWindowPicker: View {
                             Capsule()
                                 .fill(selectedDays == days ? Color.white.opacity(0.16) : Color.white.opacity(0.045))
                         }
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
