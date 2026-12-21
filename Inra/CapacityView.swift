@@ -272,9 +272,6 @@ struct CapacityView: View {
                     } else {
                         dateLine
                         statusHeader(analytics)
-                        NavigationLink("DEBUG_SETTINGS") {
-                            TrainingLoadSettingsView()
-                        }
                         metricStrip(analytics)
                         if ready, analytics.currentFormValue != nil {
                             formZoneBar(analytics: analytics)
