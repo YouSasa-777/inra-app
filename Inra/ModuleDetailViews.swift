@@ -1410,6 +1410,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue: values = points.map(\.atl)
         default: values = points.map(\.formPercent)
         }
+        if focus == .form { return trainingLoadFormDomain(values) }
         let grid: Double = focus == .form ? 20 : (focus == .trainingLoad ? 5 : 10)
         let minimum = values.min() ?? 0
         let maximum = values.max() ?? 1

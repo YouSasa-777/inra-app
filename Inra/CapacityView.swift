@@ -184,6 +184,17 @@ private func trainingLoadDomain(
     return low...high
 }
 
+func trainingLoadFormDomain(_ values: [Double]) -> ClosedRange<Double> {
+    let minimum = values.min() ?? 0
+    let maximum = values.max() ?? 0
+    // Fitness is still low early in a history, so form% can explode there.
+    // Keep the high-risk band readable and pin rare early outliers to the edge.
+    let low = max(-120, min(-60, floor(minimum / 20) * 20))
+    let high = max(20, ceil(maximum / 20) * 20)
+    if high <= low { return low...(low + 40) }
+    return low...high
+}
+
 private func trainingLoadDateLabel(_ date: Date?) -> String {
     guard let date else { return "" }
     let formatter = DateFormatter()
@@ -420,6 +431,15 @@ struct CapacityView: View {
 
     @ViewBuilder
     private func charts(analytics: TrainingLoadAnalytics, points: [TrainingLoadPoint]) -> some View {
+        let rampDomain = trainingLoadDomain(points.map(\.rampRate), grid: 0.5, includeZero: true)
+        let rampTicks = Array(stride(from: rampDomain.lowerBound, through: rampDomain.upperBound + 0.0001, by: 0.5))
+        let formDomain = trainingLoadFormDomain(points.map(\.formPercent))
+        let formTicks = [
+            formDomain.lowerBound,
+            (formDomain.lowerBound + formDomain.upperBound) / 2,
+            formDomain.upperBound
+        ]
+
         VStack(alignment: .leading, spacing: 23) {
             chartHeading("坡度", accent: TrainingLoadPalette.ramp)
             TrainingLoadChart(
@@ -432,10 +452,11 @@ struct CapacityView: View {
                         fillOpacity: 0.14
                     )
                 ],
-                yDomain: trainingLoadDomain(points.map(\.rampRate), grid: 0.5, includeZero: true),
+                yDomain: rampDomain,
                 labelDigits: 1,
                 showsZeroLine: true,
-                height: 102
+                height: 102,
+                tickValues: rampTicks
             )
 
             HStack(spacing: 16) {
@@ -481,12 +502,13 @@ struct CapacityView: View {
                         fillOpacity: 0
                     )
                 ],
-                yDomain: trainingLoadDomain(points.map(\.formPercent), grid: 20, includeZero: true),
+                yDomain: formDomain,
                 labelDigits: 0,
                 showsZeroLine: true,
                 height: 118,
                 tickSuffix: "%",
-                zones: TrainingLoadAnalytics.formZoneBands
+                zones: TrainingLoadAnalytics.formZoneBands,
+                tickValues: formTicks
             )
         }
     }
@@ -588,8 +610,10 @@ struct TrainingLoadChart: View {
     let height: CGFloat
     var tickSuffix: String = ""
     var zones: [TrainingLoadZoneBand] = []
+    var tickValues: [Double]? = nil
 
     private var ticks: [Double] {
+        if let tickValues, !tickValues.isEmpty { return tickValues }
         let low = yDomain.lowerBound
         let high = yDomain.upperBound
         return [low, (low + high) / 2, high]
