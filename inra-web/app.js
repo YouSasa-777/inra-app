@@ -230,15 +230,15 @@ const DEFAULT_LAYOUT = [
   { kind: "recovery", size: "2x2" },
   { kind: "hrv", size: "2x2" },
   { kind: "bodyBattery", size: "2x4" },
-  { kind: "restingHR", size: "2x2" },
+  { kind: "restingHR", size: "1x2" },
   { kind: "sleep", size: "2x2" },
-  { kind: "fatigue", size: "1x1" },
-  { kind: "steps", size: "1x1" },
-  { kind: "trainingLoad", size: "1x1" },
-  { kind: "checkIn", size: "1x1" }
+  { kind: "fatigue", size: "1x2" },
+  { kind: "steps", size: "2x2" },
+  { kind: "trainingLoad", size: "1x2" },
+  { kind: "checkIn", size: "1x2" }
 ];
 
-const STORAGE_KEY = "inra.web.layout.v1";
+const STORAGE_KEY = "inra.web.layout.v2";
 let layout = loadLayout();
 let editing = false;
 let selectedIndex = null;
@@ -250,6 +250,8 @@ let pressStart = null;
 const grid = document.getElementById("moduleGrid");
 const summaryView = document.getElementById("summaryView");
 const detailView = document.getElementById("detailView");
+const appearanceView = document.getElementById("appearanceView");
+const appEl = document.getElementById("app");
 const editBar = document.getElementById("editBar");
 const toastEl = document.getElementById("toast");
 const sheetRoot = document.getElementById("sheetRoot");
@@ -262,6 +264,270 @@ function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, function (c) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
   });
+}
+
+/* ── Glow field + live-island visual language ───────────── */
+
+const GLOW_STORAGE_KEY = "inra.web.glow.v1";
+const GLOW_PRESETS = {
+  mist: {
+    name: "晨雾",
+    note: "银灰雾光 · 冰蓝 / 蜜桃",
+    tone: "light",
+    base: "#d8dadd",
+    colors: ["#b9e7ff", "#ffd2c7", "#e7d7ff", "#fff2bc"],
+    accent: "#5046a3"
+  },
+  aurora: {
+    name: "极光",
+    note: "深空 · 青绿 / 紫电",
+    tone: "dark",
+    base: "#080b14",
+    colors: ["#12f1cc", "#4d8dff", "#b469ff", "#ff6ca8"],
+    accent: "#a4e8ff"
+  },
+  dusk: {
+    name: "暮色",
+    note: "暖灰 · 杏橙 / 玫瑰",
+    tone: "light",
+    base: "#e8dcd5",
+    colors: ["#ffc18f", "#ffd9b5", "#dba6ff", "#ff9dbf"],
+    accent: "#8d3f5a"
+  },
+  tide: {
+    name: "海盐",
+    note: "冷雾 · 海青 / 晴空",
+    tone: "light",
+    base: "#d5e2e0",
+    colors: ["#83ebd4", "#a9d7ff", "#f3e5b0", "#d6c4ff"],
+    accent: "#206b70"
+  },
+  ember: {
+    name: "余烬",
+    note: "夜幕 · 炽橙 / 洋红",
+    tone: "dark",
+    base: "#100b0c",
+    colors: ["#ff653a", "#ffb44c", "#ff4f86", "#9a52ff"],
+    accent: "#ffbc8b"
+  }
+};
+
+function cloneGlowDefault() {
+  return {
+    preset: "mist",
+    intensity: 78,
+    spread: 100,
+    motion: true,
+    customColors: GLOW_PRESETS.mist.colors.slice(),
+    customTone: "light"
+  };
+}
+
+function validHexColor(value) {
+  return /^#[0-9a-f]{6}$/i.test(String(value));
+}
+
+function loadGlowState() {
+  const fallback = cloneGlowDefault();
+  try {
+    const raw = localStorage.getItem(GLOW_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    const state = Object.assign(fallback, parsed || {});
+    if (!GLOW_PRESETS[state.preset] && state.preset !== "custom") state.preset = "mist";
+    state.intensity = Math.min(120, Math.max(20, Number(state.intensity) || 78));
+    state.spread = Math.min(140, Math.max(60, Number(state.spread) || 100));
+    state.motion = state.motion !== false;
+    state.customTone = state.customTone === "dark" ? "dark" : "light";
+    if (!Array.isArray(state.customColors) || state.customColors.length !== 4 ||
+        !state.customColors.every(validHexColor)) {
+      state.customColors = fallback.customColors.slice();
+    }
+    return state;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+let glowState = loadGlowState();
+
+function saveGlowState() {
+  try { localStorage.setItem(GLOW_STORAGE_KEY, JSON.stringify(glowState)); } catch (error) { /* preview only */ }
+}
+
+function glowPalette() {
+  if (glowState.preset === "custom") {
+    const light = glowState.customTone === "light";
+    return {
+      name: "自定义",
+      note: "你的光晕",
+      tone: glowState.customTone,
+      base: light ? "#d9dbde" : "#080b12",
+      colors: glowState.customColors.slice(),
+      accent: light ? "#5046a3" : "#a4e8ff"
+    };
+  }
+  return GLOW_PRESETS[glowState.preset] || GLOW_PRESETS.mist;
+}
+
+function hexToRgba(hex, alpha) {
+  if (!validHexColor(hex)) return "rgba(120, 120, 150, " + alpha + ")";
+  return "rgba(" + parseInt(hex.slice(1, 3), 16) + ", " +
+    parseInt(hex.slice(3, 5), 16) + ", " + parseInt(hex.slice(5, 7), 16) + ", " + alpha + ")";
+}
+
+function applyGlow() {
+  const palette = glowPalette();
+  appEl.dataset.tone = palette.tone;
+  appEl.dataset.glowMotion = glowState.motion ? "on" : "off";
+  appEl.style.setProperty("--glow-base", palette.base);
+  palette.colors.forEach(function (color, index) {
+    appEl.style.setProperty("--glow-" + (index + 1), color);
+  });
+  appEl.style.setProperty("--glow-opacity", String(glowState.intensity / 100));
+  appEl.style.setProperty("--glow-scale", String(0.82 + glowState.spread / 250));
+  appEl.style.setProperty("--accent", palette.accent);
+  appEl.style.setProperty("--accent-soft", hexToRgba(palette.accent, 0.14));
+}
+
+function glowPreviewStyle(palette) {
+  return "background-color:" + palette.base + ";" +
+    "background-image:" +
+    "radial-gradient(circle at 18% 22%, " + palette.colors[0] + " 0%, transparent 54%), " +
+    "radial-gradient(circle at 82% 18%, " + palette.colors[1] + " 0%, transparent 52%), " +
+    "radial-gradient(circle at 24% 86%, " + palette.colors[2] + " 0%, transparent 52%), " +
+    "radial-gradient(circle at 82% 86%, " + palette.colors[3] + " 0%, transparent 52%)";
+}
+
+function syncGlowSelection() {
+  appearanceView.querySelectorAll("[data-preset]").forEach(function (button) {
+    button.setAttribute("aria-pressed", button.dataset.preset === glowState.preset ? "true" : "false");
+  });
+  const customPreview = appearanceView.querySelector("[data-custom-preview]");
+  if (customPreview) customPreview.setAttribute("style", glowPreviewStyle(glowPalette()));
+}
+
+function bindGlowControls() {
+  appearanceView.querySelectorAll("[data-preset]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      glowState.preset = button.dataset.preset;
+      applyGlow();
+      saveGlowState();
+      renderAppearance();
+    });
+  });
+
+  appearanceView.querySelectorAll("[data-glow-color]").forEach(function (input) {
+    input.addEventListener("input", function () {
+      const index = Number(input.dataset.glowColor);
+      if (glowState.preset !== "custom") {
+        const current = glowPalette();
+        glowState.customColors = current.colors.slice();
+        glowState.customTone = current.tone;
+        glowState.preset = "custom";
+      }
+      glowState.customColors[index] = input.value;
+      applyGlow();
+      saveGlowState();
+      syncGlowSelection();
+    });
+    input.addEventListener("change", function () {
+      saveGlowState();
+      renderAppearance();
+    });
+  });
+
+  appearanceView.querySelectorAll("[data-glow-range]").forEach(function (input) {
+    input.addEventListener("input", function () {
+      const key = input.dataset.glowRange;
+      glowState[key] = Number(input.value);
+      applyGlow();
+      saveGlowState();
+      const output = appearanceView.querySelector('[data-glow-value="' + key + '"]');
+      if (output) output.textContent = input.value + "%";
+    });
+  });
+
+  const motionButton = appearanceView.querySelector("#glowMotion");
+  if (motionButton) {
+    motionButton.addEventListener("click", function () {
+      glowState.motion = !glowState.motion;
+      applyGlow();
+      saveGlowState();
+      renderAppearance();
+    });
+  }
+
+  const resetButton = appearanceView.querySelector("#resetGlow");
+  if (resetButton) {
+    resetButton.addEventListener("click", function () {
+      glowState = cloneGlowDefault();
+      applyGlow();
+      saveGlowState();
+      renderAppearance();
+      toast("已恢复晨雾光晕");
+    });
+  }
+
+  const backButton = appearanceView.querySelector("#appearanceBack");
+  if (backButton) backButton.addEventListener("click", showSummary);
+}
+
+function renderAppearance() {
+  const active = glowPalette();
+  const presetOrder = Object.keys(GLOW_PRESETS).concat("custom");
+  const presets = presetOrder.map(function (key) {
+    const palette = key === "custom" ? active : GLOW_PRESETS[key];
+    const label = key === "custom" ? "自定义" : palette.name;
+    const note = key === "custom" ? "你的光晕" : palette.note;
+    const previewAttr = key === "custom" ? ' data-custom-preview' : "";
+    return '<button type="button" class="glow-preset" data-preset="' + key + '" aria-pressed="' +
+      (glowState.preset === key ? "true" : "false") + '">' +
+      '<span class="glow-preview"' + previewAttr + ' style="' + glowPreviewStyle(palette) + '"></span>' +
+      '<span class="glow-preset-name">' + label + '</span>' +
+      '<span class="glow-preset-note">' + note + '</span>' +
+      '</button>';
+  }).join("");
+
+  const colorInputs = active.colors.map(function (color, index) {
+    return '<label class="glow-color"><input type="color" data-glow-color="' + index +
+      '" value="' + color + '" aria-label="光晕颜色 ' + (index + 1) + '"><span>光晕 ' + (index + 1) + '</span></label>';
+  }).join("");
+
+  appearanceView.innerHTML =
+    '<div class="detail-top settings-top"><button type="button" class="detail-back" id="appearanceBack" aria-label="返回摘要">' +
+    icon("i-back") + '</button><span class="detail-title">我的 · 外观</span><span class="detail-spacer"></span></div>' +
+    '<div class="settings-body">' +
+    '<div class="appearance-hero"><p class="settings-kicker">GLOW / LIVE ISLAND</p><h1>光晕</h1>' +
+    '<p>让黑色胶囊浮在光里。光晕会影响整块背景，但不会改动 Inra 的数据、摘要布局或 iPhone 设置。</p></div>' +
+    '<div class="glow-presets" role="group" aria-label="光晕预设">' + presets + '</div>' +
+    '<section class="glow-panel" aria-label="微调光晕">' +
+    '<div class="glow-panel-head"><strong>细调光晕</strong><span>改动即时生效</span></div>' +
+    '<div class="glow-colors">' + colorInputs + '</div>' +
+    '<label class="glow-slider"><span>亮度</span><output data-glow-value="intensity">' + Math.round(glowState.intensity) + '%</output>' +
+    '<input type="range" data-glow-range="intensity" min="20" max="120" step="1" value="' + glowState.intensity + '" aria-label="光晕亮度"></label>' +
+    '<label class="glow-slider"><span>扩散</span><output data-glow-value="spread">' + Math.round(glowState.spread) + '%</output>' +
+    '<input type="range" data-glow-range="spread" min="60" max="140" step="1" value="' + glowState.spread + '" aria-label="光晕扩散"></label>' +
+    '<button type="button" class="glow-switch" id="glowMotion" role="switch" aria-checked="' + (glowState.motion ? "true" : "false") + '" aria-label="光晕流动">' +
+    '<span class="glow-switch-track"><i></i></span><span>' + (glowState.motion ? "流动中" : "已静止") + '</span></button>' +
+    '</section>' +
+    '<div class="glow-actions"><button type="button" id="resetGlow">恢复默认光晕</button><span>自动保存在本浏览器</span></div>' +
+    '<p class="settings-note">数据仍是 Inra 的摘要快照。这里只做网页版外观实验：黑胶囊、光晕、亮色微型图表与 Live 呼吸感。</p>' +
+    '</div>';
+
+  bindGlowControls();
+}
+
+function showAppearance() {
+  summaryView.hidden = true;
+  detailView.hidden = true;
+  detailView.innerHTML = "";
+  appearanceView.hidden = false;
+  renderAppearance();
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.classList.toggle("is-active", tab.dataset.tab === "me");
+  });
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 
 function cloneDefaultLayout() {
@@ -351,19 +617,19 @@ function renderModule(entry, index) {
   const accessible = module.name + "，" + module.value + " " + module.unit + "，" + module.context + "，查看详情";
   const base = 'class="module size-' + size.width + 'x' + size.height + ' kind-' + entry.kind + '" type="button" data-index="' + index + '" data-kind="' + entry.kind + '" aria-label="' + escapeHTML(accessible) + '"';
   if (size.width === 1 && size.height === 1) {
-    return "<button " + base + '><span class="m11-label">' + escapeHTML(module.name) +
+    return "<button " + base + '><span class="m11-label"><span class="live-dot" aria-hidden="true"></span>' + escapeHTML(module.name) +
       '</span><span class="only-value" style="font-size:' + valueFont(module.value, 38) + 'px">' +
       escapeHTML(module.value) + "</span></button>";
   }
   if (size.width === 1 && size.height === 2) {
     return "<button " + base + ">" +
-      '<span class="m12-head">' + icon(module.icon) + escapeHTML(module.short) + "</span>" +
+      '<span class="m12-head"><span class="live-dot" aria-hidden="true"></span>' + icon(module.icon) + escapeHTML(module.short) + "</span>" +
       '<span class="m12-value" style="font-size:' + valueFont(module.value, 36) + 'px"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
       gaugeSVG(module) + "</button>";
   }
   if (size.width === 2 && size.height === 2) {
     return "<button " + base + ">" +
-      '<span class="m-head"><span class="m-title">' + icon(module.icon) + escapeHTML(module.short) + '</span><span class="m-badge">' + escapeHTML(module.badge) + "</span></span>" +
+      '<span class="m-head"><span class="m-title"><span class="live-dot" aria-hidden="true"></span>' + icon(module.icon) + escapeHTML(module.short) + '</span><span class="m-badge">' + escapeHTML(module.badge) + "</span></span>" +
       '<span class="m-value"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
       '<span class="m-context">' + escapeHTML(module.context) + "</span>" +
       '<span class="m-mini-chart">' + chartSVG(module, { width: 300, height: 70, dotRadius: 2.2 }) + "</span></button>";
@@ -372,7 +638,7 @@ function renderModule(entry, index) {
     return '<span class="m24-fact"><small>' + escapeHTML(fact[0]) + "</small><strong>" + escapeHTML(fact[1]) + "</strong></span>";
   }).join("");
   return "<button " + base + ">" +
-    '<span class="m-head"><span class="m-title">' + icon(module.icon) + escapeHTML(module.name) + '</span><span class="m-badge">' + escapeHTML(module.badge) + "</span></span>" +
+    '<span class="m-head"><span class="m-title"><span class="live-dot" aria-hidden="true"></span>' + icon(module.icon) + escapeHTML(module.name) + '</span><span class="m-badge">' + escapeHTML(module.badge) + "</span></span>" +
     '<span class="m-value"><strong>' + escapeHTML(module.value) + "</strong><small>" + escapeHTML(module.unit) + "</small></span>" +
     '<span class="m-context">' + escapeHTML(module.context) + "</span>" +
     '<span class="m24-chart"><span class="m24-chart-head"><strong>' + escapeHTML(module.chartTitle) + "</strong><span>" + escapeHTML(module.chartMeta) + "</span></span>" +
@@ -409,6 +675,7 @@ function showSummary() {
   summaryView.hidden = false;
   detailView.hidden = true;
   detailView.innerHTML = "";
+  appearanceView.hidden = true;
   document.querySelectorAll(".tab").forEach(function (tab) {
     tab.classList.toggle("is-active", tab.dataset.tab === "summary");
   });
@@ -417,6 +684,8 @@ function showSummary() {
 function openDetail(kind) {
   const module = MODULES[kind];
   if (!module) return;
+  appearanceView.hidden = true;
+  detailView.className = "view detail-view kind-" + kind;
   detailView.innerHTML =
     '<div class="detail-top"><button type="button" class="detail-back" aria-label="返回摘要">' + icon("i-back") + "</button>" +
     '<span class="detail-title">' + escapeHTML(module.name) + '</span><span class="detail-spacer"></span></div>' +
@@ -573,8 +842,18 @@ document.querySelectorAll(".tab").forEach(function (tab) {
       showSummary();
       return;
     }
-    toast("网页版这一版先只迁移了「摘要」；身体 / 运动 / 体能 / 我的仍在 iPhone Inra。");
+    if (tab.dataset.tab === "me") {
+      if (editing) exitEdit();
+      showAppearance();
+      return;
+    }
+    toast("网页版这一版只迁移了「摘要」与外观设置；身体 / 运动 / 体能仍在 iPhone Inra。");
   });
+});
+
+document.getElementById("openAppearance").addEventListener("click", function () {
+  if (editing) exitEdit();
+  showAppearance();
 });
 
 document.addEventListener("keydown", function (event) {
@@ -586,10 +865,17 @@ document.addEventListener("keydown", function (event) {
 });
 
 /* Boot */
+applyGlow();
 renderGrid();
 const params = new URLSearchParams(location.search);
+if (params.get("glow") && GLOW_PRESETS[params.get("glow")]) {
+  glowState.preset = params.get("glow");
+  applyGlow();
+}
 if (params.get("edit") === "1") {
   enterEdit();
+} else if (params.get("appearance") === "1") {
+  showAppearance();
 } else if (params.get("detail") && MODULES[params.get("detail")]) {
   openDetail(params.get("detail"));
 }

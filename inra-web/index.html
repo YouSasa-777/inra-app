@@ -4,26 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c0b12">
-  <title>Inra · 网页版预览</title>
+  <title>Inra · 光晕实况</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="site-bar">
-    <a class="site-brand" href="index.html"><span class="brand-mark">I</span><span>Inra <em>网页版 · 模块实验</em></span></a>
-    <span class="site-hint">长按模块进入编辑 · 点按查看详情</span>
+    <a class="site-brand" href="index.html"><span class="brand-mark">I</span><span>Inra <em>网页版 · 光晕实况</em></span></a>
+    <span class="site-hint">长按编辑 · 点按详情 · 「我的」里换光晕</span>
   </header>
 
   <main class="stage">
     <aside class="side">
-      <p class="eyebrow">INRA · WEB PREVIEW</p>
-      <h1>可调的摘要，<br>按尺寸分层。</h1>
-      <p class="lede">1×1 只保留数字；<br>2×4 展开成趋势。</p>
+      <p class="eyebrow">INRA · LIVE ISLANDS</p>
+      <h1>把数据，<br>做成实况。</h1>
+      <p class="lede">黑色胶囊浮在光晕上。<br>每一块都像一枚正在发生的 Live Activity。</p>
       <ul class="howto">
         <li>点按任意模块 → 查看自己的详情页</li>
         <li>长按模块约半秒 → 进入编辑</li>
         <li>编辑时点模块 → 改尺寸 / 上移下移</li>
+        <li>「我的」或摘要右上角 → 调光晕</li>
       </ul>
-      <p class="side-note">示例数据来自近期真机截图，只用于 UI 迭代。布局保存在本浏览器。</p>
+      <p class="side-note">数据仍是 Inra 的摘要快照；这版只换外观，不换数据。布局与光晕保存在本浏览器。</p>
     </aside>
 
     <div class="phone">
@@ -32,11 +33,22 @@
           <span>09:52</span>
           <span class="status-right"><span class="status-bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="status-battery"></span></span>
         </div>
+        <div class="status-island" aria-hidden="true">
+          <span class="island-pulse"></span>
+          <span>实况</span>
+          <span class="island-wave"><i></i><i></i><i></i></span>
+        </div>
 
         <section class="view" id="summaryView" aria-label="摘要">
           <header class="summary-head">
             <div class="date-line"><span>12月20日 · 星期日</span><span>更新于 09:52</span></div>
-            <h1>摘要</h1>
+            <div class="summary-title-row">
+              <h1>摘要</h1>
+              <button type="button" class="island-toggle" id="openAppearance" aria-label="调整背景光晕">
+                <span class="island-toggle-orb" aria-hidden="true"></span>
+                <span>光晕</span>
+              </button>
+            </div>
           </header>
           <div class="edit-bar" id="editBar" hidden>
             <span>编辑中 · 点按模块改尺寸</span>
@@ -49,6 +61,7 @@
         </section>
 
         <section class="view detail-view" id="detailView" aria-label="模块详情" hidden></section>
+        <section class="view settings-view" id="appearanceView" aria-label="外观与光晕" hidden></section>
 
         <nav class="tabbar" id="tabbar" aria-label="主导航">
           <button type="button" class="tab is-active" data-tab="summary"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-sun"></use></svg><span>摘要</span></button>
