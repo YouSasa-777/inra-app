@@ -211,16 +211,16 @@ struct SummaryModuleTile: View {
                     .padding(padding)
                     .opacity(isEditing ? 0.95 : 1)
                     .allowsHitTesting(!isEditing)
-                    .overlay(alignment: .topTrailing) {
-                        if supportsWideTrendWindow, !isEditing {
-                            SummaryTrendWindowPicker(
-                                defaultDays: config.kind.defaultTrendWindowDays,
-                                selection: $trendWindowDays
-                            )
-                            .padding(.top, 1)
-                            .padding(.trailing, 1)
-                        }
-                    }
+
+                if supportsWideTrendWindow, !isEditing {
+                    SummaryTrendWindowPicker(
+                        defaultDays: config.kind.defaultTrendWindowDays,
+                        selection: $trendWindowDays
+                    )
+                    .padding(.top, padding + 1)
+                    .padding(.trailing, padding + 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
 
                 if isEditing {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
