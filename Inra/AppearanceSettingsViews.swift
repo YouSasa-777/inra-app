@@ -634,50 +634,67 @@ struct AppearanceSettingsView: View {
 
 // MARK: - Module colors
 
+private enum InraModuleColorRole: String {
+    case background
+    case theme
+
+    var shortTitle: String {
+        switch self {
+        case .background: return "背景"
+        case .theme: return "主题"
+        }
+    }
+
+    var pickerTitle: String {
+        switch self {
+        case .background: return "模块背景颜色"
+        case .theme: return "模块主题颜色"
+        }
+    }
+}
+
+private struct InraModuleColorEdit: Identifiable {
+    let kind: SummaryModuleKind
+    let role: InraModuleColorRole
+    var id: String { kind.rawValue + "-" + role.rawValue }
+}
+
 struct ModuleColorSettingsView: View {
     @EnvironmentObject private var model: InraAppModel
-    @State private var editingKind: SummaryModuleKind?
+    @State private var editing: InraModuleColorEdit?
 
     var body: some View {
         List {
             Section {
                 ForEach(SummaryModuleKind.allCases) { kind in
-                    Button {
-                        editingKind = kind
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: kind.icon)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(currentTint(for: kind))
-                                .frame(width: 26)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(kind.title)
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundStyle(Color.inraText)
-                                Text(model.moduleColorHex(for: kind) == nil ? "默认颜色" : "自定义颜色")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.inraSecondaryText)
-                            }
-                            Spacer(minLength: 8)
-                            Circle()
-                                .fill(currentTint(for: kind))
-                                .frame(width: 28, height: 28)
-                                .overlay {
-                                    Circle().strokeBorder(Color.inraModuleStroke.opacity(0.8), lineWidth: 0.8)
-                                }
+                    HStack(spacing: 10) {
+                        Image(systemName: kind.icon)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(currentThemeTint(for: kind))
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(kind.title)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Color.inraText)
+                            Text(statusText(for: kind))
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
-                        .contentShape(Rectangle())
+                        Spacer(minLength: 4)
+                        colorButton(kind: kind, role: .background)
+                        colorButton(kind: kind, role: .theme)
                     }
-                    .buttonStyle(.plain)
                     .listRowBackground(Color.inraCard)
                 }
             } header: {
                 Text("模块颜色")
             } footer: {
-                Text("点任一模块打开调色盘：可从系统色盘选色、点色块，或输入色号添加颜色。自定义颜色优先于默认功能色与主题配色；删除或全部恢复默认后回到原来的自动配色。")
+                Text("每个模块有两枚色圆：左边「背景」改变卡片底色，右边「主题」改变图标、曲线、圆环和面积色。点色圆打开调色盘：系统色盘、常用色块、输入色号添加颜色。浅色背景会自动换用深色文字。")
             }
 
-            if !model.moduleColors.isEmpty {
+            if !model.moduleColors.isEmpty || !model.moduleBackgroundColors.isEmpty {
                 Section {
                     Button("全部恢复默认", role: .destructive) {
                         model.resetModuleColors()
@@ -691,18 +708,61 @@ struct ModuleColorSettingsView: View {
         .background(InraAmbientBackground())
         .navigationTitle("模块颜色")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $editingKind) { kind in
+        .sheet(item: $editing) { edit in
             InraColorPickerSheet(
-                title: "\(kind.title) · 模块颜色",
-                initialHex: currentHex(for: kind)
+                title: "\(edit.kind.title) · \(edit.role.pickerTitle)",
+                initialHex: currentHex(for: edit.kind, role: edit.role)
             ) { hex in
-                model.setModuleColor(hex, for: kind)
+                switch edit.role {
+                case .background:
+                    model.setModuleBackgroundColor(hex, for: edit.kind)
+                case .theme:
+                    model.setModuleColor(hex, for: edit.kind)
+                }
                 InraHaptics.impact(.light, intensity: 0.7)
             }
         }
     }
 
-    private func currentTint(for kind: SummaryModuleKind) -> Color {
+    private func colorButton(kind: SummaryModuleKind, role: InraModuleColorRole) -> some View {
+        Button {
+            editing = InraModuleColorEdit(kind: kind, role: role)
+        } label: {
+            VStack(spacing: 4) {
+                Circle()
+                    .fill(currentColor(for: kind, role: role))
+                    .frame(width: 28, height: 28)
+                    .overlay {
+                        Circle().strokeBorder(Color.inraModuleStroke.opacity(0.85), lineWidth: 0.8)
+                    }
+                Text(role.shortTitle)
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+            .frame(width: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(kind.title) \(role.pickerTitle)")
+    }
+
+    private func statusText(for kind: SummaryModuleKind) -> String {
+        let hasBackground = model.moduleBackgroundHex(for: kind) != nil
+        let hasTheme = model.moduleColorHex(for: kind) != nil
+        return "\(hasBackground ? "背景自定义" : "背景默认") · \(hasTheme ? "主题自定义" : "主题默认")"
+    }
+
+    private func currentColor(for kind: SummaryModuleKind, role: InraModuleColorRole) -> Color {
+        switch role {
+        case .background:
+            return model.customModuleBackground(for: kind)
+                ?? Color(uiColor: UIColor(hex: 0x050506))
+        case .theme:
+            return currentThemeTint(for: kind)
+        }
+    }
+
+    private func currentThemeTint(for kind: SummaryModuleKind) -> Color {
         if let custom = model.customModuleColor(for: kind) { return custom }
         if model.colorMode == .theme { return Color.inraAccent }
         switch kind {
@@ -728,14 +788,18 @@ struct ModuleColorSettingsView: View {
         }
     }
 
-    private func currentHex(for kind: SummaryModuleKind) -> String {
-        if let saved = model.moduleColorHex(for: kind) { return saved }
-        let uiColor = UIColor(currentTint(for: kind))
-            .resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
-        return uiColor.inraHexString
+    private func currentHex(for kind: SummaryModuleKind, role: InraModuleColorRole) -> String {
+        switch role {
+        case .background:
+            return model.moduleBackgroundHex(for: kind) ?? "#050506"
+        case .theme:
+            if let saved = model.moduleColorHex(for: kind) { return saved }
+            let uiColor = UIColor(currentThemeTint(for: kind))
+                .resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+            return uiColor.inraHexString
+        }
     }
 }
-
 // MARK: - Background
 
 struct BackgroundSettingsView: View {

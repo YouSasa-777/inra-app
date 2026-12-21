@@ -47,6 +47,7 @@ struct SummaryView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("外观设置")
+                        .offset(y: -63)
                     }
 
                     if visibleModules.isEmpty {
@@ -156,16 +157,34 @@ struct SummaryView: View {
 /// Quick entry to the same Appearance hub that lives under Settings.
 private struct SummaryAppearanceButton: View {
     var body: some View {
-        Image(systemName: "paintbrush.fill")
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.white)
+        ZStack {
+            Circle()
+                .fill(.ultraThinMaterial)
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.30), Color.white.opacity(0.03)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            Image(systemName: "paintbrush.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.inraText.opacity(0.92))
+        }
             .frame(width: 42, height: 42)
-            .background(Color(uiColor: UIColor(hex: 0x050506)), in: Circle())
             .overlay {
                 Circle()
-                    .strokeBorder(Color.white.opacity(0.55), lineWidth: 0.9)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.85), Color.white.opacity(0.16)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
             }
-            .shadow(color: Color.black.opacity(0.20), radius: 8, x: 0, y: 4)
+            .shadow(color: Color.black.opacity(0.16), radius: 12, x: 0, y: 5)
     }
 }
 
@@ -189,6 +208,17 @@ struct SummaryModuleTile: View {
 
     private var style: SummaryTileStyle {
         .standard
+    }
+
+    private var moduleBackgroundColor: Color {
+        model.customModuleBackground(for: config.kind)
+            ?? Color(uiColor: UIColor(hex: 0x050506))
+    }
+
+    private var moduleBackgroundIsLight: Bool {
+        guard let hex = model.moduleBackgroundHex(for: config.kind),
+              let color = UIColor(inraHex: hex) else { return false }
+        return color.inraIsLightBackground
     }
 
     private var supportsWideTrendWindow: Bool {
@@ -237,7 +267,11 @@ struct SummaryModuleTile: View {
                 : min(18, max(11, min(width, height) * 0.085))
 
             ZStack(alignment: .topLeading) {
-                SummaryTileBackground(style: style, cornerRadius: cornerRadius)
+                SummaryTileBackground(
+                    style: style,
+                    cornerRadius: cornerRadius,
+                    fill: moduleBackgroundColor
+                )
 
                 linkedContent
                     .padding(padding)
@@ -282,7 +316,7 @@ struct SummaryModuleTile: View {
                 y: isBeingDragged ? 12 : 0
             )
             .animation(.spring(response: 0.24, dampingFraction: 0.86), value: isBeingDragged)
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, moduleBackgroundIsLight ? .light : .dark)
         }
     }
 
@@ -433,12 +467,13 @@ struct InraSolidTriangle: Shape {
 struct SummaryTileBackground: View {
     let style: SummaryTileStyle
     let cornerRadius: CGFloat
+    let fill: Color
 
     var body: some View {
         switch style {
         case .standard:
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(Color(uiColor: UIColor(hex: 0x050506)))
+                .fill(fill)
         case .hero:
             GeometryReader { proxy in
                 ZStack {

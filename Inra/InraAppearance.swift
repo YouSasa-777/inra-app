@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 import UIKit
 
 enum InraThemeColor: String, CaseIterable, Identifiable {
@@ -445,6 +445,14 @@ extension UIColor {
         guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return "#FFFFFF" }
         func channel(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
         return String(format: "#%02X%02X%02X", channel(r), channel(g), channel(b))
+    }
+
+    /// Used to flip the text / secondary colors when a custom module
+    /// background is lighter than the default black card.
+    var inraIsLightBackground: Bool {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return false }
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 0.58
     }
 }
 

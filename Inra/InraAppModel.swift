@@ -67,6 +67,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var glowIntensity: Double = InraGlowTheme.intensity
     @Published private(set) var glowMotionEnabled: Bool = InraGlowTheme.motionEnabled
     @Published private(set) var moduleColors: [String: String] = [:]
+    @Published private(set) var moduleBackgroundColors: [String: String] = [:]
     @Published private(set) var trainingLoadFormDisplay: TrainingLoadFormDisplay = TrainingLoadFormDisplay.current
     @Published private(set) var trainingAnalysisEnabled: Bool = UserDefaults.standard.bool(forKey: "inra.training_load_analysis_enabled.v1")
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
@@ -91,6 +92,7 @@ final class InraAppModel: ObservableObject {
     private static let visibleTabsKey = "inra.visible_tabs.v1"
     private static let zoneSettingsKey = "inra.igpsport.zone_settings.v1"
     private static let moduleColorsKey = "inra.summary_module_colors.v1"
+    private static let moduleBackgroundColorsKey = "inra.summary_module_background_colors.v1"
 
     private static let newRidesPerSync = 10
 
@@ -121,6 +123,14 @@ final class InraAppModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.moduleColorsKey),
            let savedColors = try? JSONDecoder().decode([String: String].self, from: data) {
             self.moduleColors = savedColors.reduce(into: [:]) { result, pair in
+                if let normalized = pair.value.inraNormalizedHex {
+                    result[pair.key] = normalized
+                }
+            }
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.moduleBackgroundColorsKey),
+           let savedColors = try? JSONDecoder().decode([String: String].self, from: data) {
+            self.moduleBackgroundColors = savedColors.reduce(into: [:]) { result, pair in
                 if let normalized = pair.value.inraNormalizedHex {
                     result[pair.key] = normalized
                 }
@@ -435,10 +445,36 @@ final class InraAppModel: ObservableObject {
         }
     }
 
+    func customModuleBackground(for kind: SummaryModuleKind) -> Color? {
+        guard let hex = moduleBackgroundColors[kind.rawValue],
+              let uiColor = UIColor(inraHex: hex) else { return nil }
+        return Color(uiColor: uiColor)
+    }
+
+    func moduleBackgroundHex(for kind: SummaryModuleKind) -> String? {
+        moduleBackgroundColors[kind.rawValue]
+    }
+
+    func setModuleBackgroundColor(_ hex: String?, for kind: SummaryModuleKind) {
+        var updated = moduleBackgroundColors
+        if let hex, let normalized = hex.inraNormalizedHex {
+            updated[kind.rawValue] = normalized
+        } else {
+            updated.removeValue(forKey: kind.rawValue)
+        }
+        guard updated != moduleBackgroundColors else { return }
+        moduleBackgroundColors = updated
+        if let data = try? JSONEncoder().encode(updated) {
+            UserDefaults.standard.set(data, forKey: Self.moduleBackgroundColorsKey)
+        }
+    }
+
     func resetModuleColors() {
-        guard !moduleColors.isEmpty else { return }
+        guard !moduleColors.isEmpty || !moduleBackgroundColors.isEmpty else { return }
         moduleColors = [:]
+        moduleBackgroundColors = [:]
         UserDefaults.standard.removeObject(forKey: Self.moduleColorsKey)
+        UserDefaults.standard.removeObject(forKey: Self.moduleBackgroundColorsKey)
     }
 
     func setTrainingLoadFormDisplay(_ display: TrainingLoadFormDisplay) {
