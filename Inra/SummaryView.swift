@@ -213,10 +213,13 @@ struct SummaryModuleTile: View {
                     .allowsHitTesting(!isEditing)
 
                 if supportsWideTrendWindow, !isEditing {
-                    SummaryTrendWindowPicker(
-                        defaultDays: config.kind.defaultTrendWindowDays,
-                        selection: $trendWindowDays
-                    )
+                    HStack(spacing: 3) {
+                        SummaryTrendWindowPicker(
+                            defaultDays: config.kind.defaultTrendWindowDays,
+                            selection: $trendWindowDays
+                        )
+                        trendDetailLink
+                    }
                     .padding(.top, padding + 1)
                     .padding(.trailing, padding + 1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -251,6 +254,30 @@ struct SummaryModuleTile: View {
     }
 
     @ViewBuilder
+    private var trendDetailLink: some View {
+        switch config.kind {
+        case .hrv:
+            NavigationLink { HRVDetailView() } label: { detailChevron }
+        case .restingHR:
+            NavigationLink { RestingHeartRateDetailView() } label: { detailChevron }
+        case .sleep:
+            NavigationLink { SleepDetailView() } label: { detailChevron }
+        case .fatigue, .trainingLoad, .form:
+            NavigationLink { TrainingLoadModelDetailView(focus: config.kind) } label: { detailChevron }
+        default:
+            EmptyView()
+        }
+    }
+
+    private var detailChevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(Color.inraTertiaryText)
+            .frame(width: 22, height: 22)
+            .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
     private var linkedContent: some View {
         let body = SummaryModuleBody(
             kind: config.kind,
@@ -259,7 +286,10 @@ struct SummaryModuleTile: View {
             trendWindowDays: $trendWindowDays
         )
             .contentShape(Rectangle())
-        switch config.kind {
+        if config.size.width == 4, config.size.height == 2, config.kind.supportsTrendWindow {
+            body
+        } else {
+            switch config.kind {
         case .checkIn:
             NavigationLink {
                 MorningCheckInDetailView()
@@ -334,6 +364,7 @@ struct SummaryModuleTile: View {
                 body
             }
             .buttonStyle(.plain)
+            }
         }
     }
 
