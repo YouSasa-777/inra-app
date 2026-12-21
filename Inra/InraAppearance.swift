@@ -556,7 +556,13 @@ enum InraCustomBackgroundImageStore {
     static func image(for token: String) -> UIImage? {
         guard !token.isEmpty else { return nil }
         if cachedToken == token, let cachedImage { return cachedImage }
-        guard let image = UIImage(contentsOfFile: fileURL.path) else { return nil }
+        guard let original = UIImage(contentsOfFile: fileURL.path) else { return nil }
+        let image = preparedImage(original)
+        // Images chosen before this cache existed may still be full camera
+        // resolution. Shrink and rewrite them once so the next launches are fast.
+        if image !== original, let data = image.jpegData(compressionQuality: 0.84) {
+            try? data.write(to: fileURL, options: .atomic)
+        }
         cachedToken = token
         cachedImage = image
         return image
