@@ -415,9 +415,9 @@ struct SummaryTileBackground: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(hex: 0x1B1B20),
-                            Color(hex: 0x08080A),
-                            Color(hex: 0x020203)
+                            Color(uiColor: UIColor(hex: 0x1B1B20)),
+                            Color(uiColor: UIColor(hex: 0x08080A)),
+                            Color(uiColor: UIColor(hex: 0x020203))
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
