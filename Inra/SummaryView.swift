@@ -70,6 +70,17 @@ struct SummaryView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 40)
             }
+            .overlay(alignment: .topTrailing) {
+                NavigationLink {
+                    AppearanceSettingsView()
+                } label: {
+                    SummaryAppearanceButton()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("外观设置")
+                .padding(.top, 9)
+                .padding(.trailing, 18)
+            }
             .sheet(isPresented: $showCheckInSheet) {
                 MorningCheckInSheet(prefill: model.todayCheckIn)
                     .environmentObject(model)
@@ -140,6 +151,22 @@ struct SummaryView: View {
             }
         }
         .padding(.horizontal, 4)
+    }
+}
+
+/// Quick entry to the same Appearance hub that lives under Settings.
+private struct SummaryAppearanceButton: View {
+    var body: some View {
+        Image(systemName: "paintbrush.fill")
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .frame(width: 42, height: 42)
+            .background(Color(uiColor: UIColor(hex: 0x050506)), in: Circle())
+            .overlay {
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.55), lineWidth: 0.9)
+            }
+            .shadow(color: Color.black.opacity(0.20), radius: 8, x: 0, y: 4)
     }
 }
 

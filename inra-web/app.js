@@ -826,6 +826,11 @@ document.querySelectorAll(".tab").forEach(function (tab) {
   });
 });
 
+document.getElementById("openAppearance").addEventListener("click", function () {
+  if (editing) exitEdit();
+  showAppearance();
+});
+
 document.addEventListener("keydown", function (event) {
   if (event.key === "Escape") {
     if (sheetRoot.innerHTML) closeSheet();
