@@ -252,18 +252,10 @@ struct GlowSettingsView: View {
                 }
                 .listRowBackground(Color.inraCard)
 
-                Toggle(isOn: Binding(
-                    get: { model.glowMotionEnabled },
-                    set: { model.setGlowMotionEnabled($0) }
-                )) {
-                    Label("缓慢流动", systemImage: "wind")
-                }
-                .tint(Color.inraAccent)
-                .listRowBackground(Color.inraCard)
             } header: {
                 Text("光晕强度")
             } footer: {
-                Text("流动是幅度很小的缓慢漂移；开启「减少动态效果」后会自动静止。")
+                Text("顶部颜色会向下淡出，融进中性灰背景。强度越低，撞色越轻；纯黑卡片保持清晰可读。")
             }
         }
         .listStyle(.insetGrouped)
@@ -288,16 +280,22 @@ private struct GlowThemeTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             GeometryReader { proxy in
-                let blobs = theme.blobs(for: colorScheme)
-                ZStack {
+                let colors = theme.gradientColors(for: colorScheme)
+                ZStack(alignment: .top) {
                     theme.baseColor(for: colorScheme)
-                    ForEach(Array(blobs.enumerated()), id: \.offset) { _, blob in
-                        Circle()
-                            .fill(blob.color.opacity(min(1, blob.opacity * 1.5)))
-                            .frame(width: proxy.size.width * blob.diameter, height: proxy.size.width * blob.diameter)
-                            .blur(radius: 22)
-                            .position(x: proxy.size.width * blob.x, y: proxy.size.height * blob.y)
-                    }
+                    LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+                        .frame(width: proxy.size.width, height: proxy.size.height * 0.86)
+                        .mask {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .black, location: 0.0),
+                                    .init(color: .black.opacity(0.75), location: 0.42),
+                                    .init(color: .clear, location: 1.0),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
             }

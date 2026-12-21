@@ -17,7 +17,7 @@
     <aside class="side">
       <p class="eyebrow">INRA · LIVE ISLANDS</p>
       <h1>把数据，<br>做成实况。</h1>
-      <p class="lede">黑色胶囊浮在光晕上。<br>每一块都像一枚正在发生的 Live Activity。</p>
+      <p class="lede">顶部撞色，向下融进灰色。<br>纯黑胶囊只留下读数，不再反光。</p>
       <ul class="howto">
         <li>点按任意模块 → 查看自己的详情页</li>
         <li>长按模块约半秒 → 进入编辑</li>
@@ -41,15 +41,17 @@
 
         <section class="view" id="summaryView" aria-label="摘要">
           <header class="summary-head">
-            <div class="date-line"><span>12月20日 · 星期日</span><span>更新于 09:52</span></div>
             <div class="summary-title-row">
               <h1>摘要</h1>
-              <button type="button" class="island-toggle" id="openAppearance" aria-label="调整背景光晕">
+              <button type="button" class="island-toggle" id="openAppearance" aria-label="光晕设置">
                 <span class="island-toggle-orb" aria-hidden="true"></span>
-                <span>光晕</span>
               </button>
             </div>
           </header>
+          <div class="summary-section-head">
+            <span class="section-title">置顶</span>
+            <button type="button" class="section-action" id="topEdit">编辑</button>
+          </div>
           <div class="edit-bar" id="editBar" hidden>
             <span>编辑中 · 点按模块改尺寸</span>
             <span class="edit-actions">
@@ -58,6 +60,7 @@
             </span>
           </div>
           <div class="module-grid" id="moduleGrid" aria-label="摘要模块"></div>
+          <div class="date-line summary-footer-date"><span>12月20日 · 星期日</span><span>更新于 09:52</span></div>
         </section>
 
         <section class="view detail-view" id="detailView" aria-label="模块详情" hidden></section>

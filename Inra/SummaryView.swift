@@ -36,8 +36,7 @@ struct SummaryView: View {
                 onRefresh: { await model.refreshAll() }
             ) {
                 VStack(alignment: .leading, spacing: 16) {
-                    InraEyebrow(text: dateLineWithUpdateTime)
-                        .padding(.horizontal, 2)
+                    summarySectionHeader
 
                     if visibleModules.isEmpty {
                         emptyDashboard
@@ -69,6 +68,17 @@ struct SummaryView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
+            }
+            .overlay(alignment: .topTrailing) {
+                NavigationLink {
+                    GlowSettingsView()
+                } label: {
+                    SummaryGlowOrb()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("光晕设置")
+                .padding(.top, 9)
+                .padding(.trailing, 18)
             }
             .sheet(isPresented: $showCheckInSheet) {
                 MorningCheckInSheet(prefill: model.todayCheckIn)
@@ -107,6 +117,23 @@ struct SummaryView: View {
         showLayoutEditor = true
     }
 
+    private var summarySectionHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("置顶")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Color.inraText)
+            Spacer(minLength: 8)
+            Button("编辑") {
+                beginLayoutEditing()
+            }
+            .font(.system(size: 16, weight: .medium))
+            .foregroundStyle(Color(uiColor: .systemBlue))
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 2)
+        .padding(.top, 2)
+    }
+
     private var emptyDashboard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -124,6 +151,9 @@ struct SummaryView: View {
 
     private var statusFooter: some View {
         VStack(alignment: .leading, spacing: 5) {
+            Text(dateLineWithUpdateTime)
+                .font(.caption2)
+                .foregroundStyle(Color.inraTertiaryText)
             if !model.healthStatus.hasPrefix("已更新"),
                !model.healthStatus.hasPrefix("上次快照"),
                !model.healthStatus.hasPrefix("Apple 健康尚未更新"),
@@ -140,6 +170,36 @@ struct SummaryView: View {
             }
         }
         .padding(.horizontal, 4)
+    }
+}
+
+private struct SummaryGlowOrb: View {
+    @EnvironmentObject private var model: InraAppModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let colors = model.glowTheme.gradientColors(for: colorScheme)
+        ZStack {
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: colors,
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            Circle()
+                .fill(Color.black.opacity(0.18))
+            Image(systemName: "sparkles")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.95))
+        }
+        .frame(width: 42, height: 42)
+        .overlay {
+            Circle()
+                .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.22), radius: 8, x: 0, y: 4)
     }
 }
 
@@ -412,40 +472,7 @@ struct SummaryTileBackground: View {
         switch style {
         case .standard:
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(uiColor: UIColor(hex: 0x1B1B20)),
-                            Color(uiColor: UIColor(hex: 0x08080A)),
-                            Color(uiColor: UIColor(hex: 0x020203))
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(
-                            RadialGradient(
-                                colors: [Color.white.opacity(0.10), Color.clear],
-                                center: .topLeading,
-                                startRadius: 0,
-                                endRadius: 150
-                            )
-                        )
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.22), Color.white.opacity(0.045)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.8
-                        )
-                }
-                .shadow(color: Color.black.opacity(0.24), radius: 16, x: 0, y: 8)
+                .fill(Color(uiColor: UIColor(hex: 0x050506)))
         case .hero:
             GeometryReader { proxy in
                 ZStack {

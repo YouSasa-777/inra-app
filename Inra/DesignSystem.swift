@@ -40,50 +40,44 @@ extension Color {
     static let inraVioletLight = Color(red: 0.44, green: 0.25, blue: 0.97)
 }
 
-/// The luminous glow field shared by every main screen. The palette is
-/// selectable in Settings → Background Glow; colors remain Apple system colors.
+/// Apple Health-style tinted header: contrasting system colors across the top
+/// that melt into neutral gray below. The palette is selected in Settings.
 struct InraAmbientBackground: View {
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(InraGlowTheme.storageKey) private var glowThemeRaw = InraGlowTheme.mist.rawValue
     @AppStorage(InraGlowTheme.intensityKey) private var glowIntensity = InraGlowTheme.defaultIntensity
-    @AppStorage(InraGlowTheme.motionKey) private var glowMotionEnabled = true
-    @State private var glowDrift = false
 
     var body: some View {
         GeometryReader { proxy in
             let theme = InraGlowTheme(rawValue: glowThemeRaw) ?? .mist
-            let blobs = theme.blobs(for: colorScheme)
-            let longestSide = max(proxy.size.width, proxy.size.height)
-            let animates = glowMotionEnabled && !reduceMotion
+            let colors = theme.gradientColors(for: colorScheme)
+            let bandHeight = min(max(proxy.size.height * 0.46, 300), 430)
 
-            ZStack {
+            ZStack(alignment: .top) {
                 theme.baseColor(for: colorScheme)
-                ZStack {
-                    ForEach(Array(blobs.enumerated()), id: \.offset) { index, blob in
-                        let direction: CGFloat = index.isMultiple(of: 2) ? 1 : -1
-                        let shift = glowDrift ? blob.drift : -blob.drift
-                        Circle()
-                            .fill(blob.color.opacity(blob.opacity))
-                            .frame(width: longestSide * blob.diameter, height: longestSide * blob.diameter)
-                            .blur(radius: blob.blur)
-                            .position(
-                                x: proxy.size.width * (blob.x + direction * shift),
-                                y: proxy.size.height * (blob.y + direction * shift * 0.7)
-                            )
-                    }
+                LinearGradient(
+                    colors: colors,
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: proxy.size.width, height: bandHeight)
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0.0),
+                            .init(color: .black.opacity(0.92), location: 0.18),
+                            .init(color: .black.opacity(0.62), location: 0.38),
+                            .init(color: .black.opacity(0.22), location: 0.68),
+                            .init(color: .clear, location: 1.0),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 }
                 .opacity(glowIntensity)
-                .animation(
-                    animates ? .easeInOut(duration: 17).repeatForever(autoreverses: true) : nil,
-                    value: glowDrift
-                )
+                .frame(maxHeight: .infinity, alignment: .top)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .onAppear { glowDrift = animates }
-            .onChange(of: animates) { _, newValue in
-                glowDrift = newValue
-            }
         }
         .ignoresSafeArea()
     }

@@ -246,6 +246,7 @@ const appEl = document.getElementById("app");
 const editBar = document.getElementById("editBar");
 const toastEl = document.getElementById("toast");
 const sheetRoot = document.getElementById("sheetRoot");
+const topEdit = document.getElementById("topEdit");
 
 function icon(name, cls) {
   return '<svg class="' + (cls || "icon") + '" aria-hidden="true"><use href="icons.svg#' + name + '"></use></svg>';
@@ -265,15 +266,15 @@ const GLOW_PRESETS = {
     name: "晨雾",
     note: "银灰雾光 · 冰蓝 / 蜜桃",
     tone: "light",
-    base: "#e7e7eb",
-    colors: ["#b8d8f5", "#f1d2c4", "#dcd1f4", "#cfe6d2"],
+    base: "#e9e9ed",
+    colors: ["#b8d8f5", "#dcd1f4", "#f1d2c4", "#f4e3cc"],
     accent: "#5856d6"
   },
   aurora: {
     name: "极光",
     note: "深空 · 青绿 / 紫电",
     tone: "dark",
-    base: "#080b12",
+    base: "#151517",
     colors: ["#40c8e0", "#0a84ff", "#5e5ce6", "#bf5af2"],
     accent: "#64d2ff"
   },
@@ -281,24 +282,24 @@ const GLOW_PRESETS = {
     name: "暮色",
     note: "暖灰 · 杏橙 / 玫瑰",
     tone: "light",
-    base: "#ebe1dc",
-    colors: ["#f0c4a8", "#f3d2c5", "#d9c2ec", "#eec0d0"],
+    base: "#ece8e5",
+    colors: ["#f0c4a8", "#eec0d0", "#d9c2ec", "#b8c7ef"],
     accent: "#5856d6"
   },
   tide: {
     name: "海盐",
     note: "冷雾 · 海青 / 晴空",
     tone: "light",
-    base: "#e0e9e7",
-    colors: ["#b5dfd9", "#b9d5ed", "#d8e3be", "#c9c8e8"],
+    base: "#e3e9e8",
+    colors: ["#b5dfd9", "#a8d8ea", "#b9d5ed", "#c7c7ee"],
     accent: "#007aff"
   },
   ember: {
     name: "余烬",
     note: "夜幕 · 炽橙 / 洋红",
     tone: "dark",
-    base: "#100b0c",
-    colors: ["#ff9f0a", "#ff453a", "#ff375f", "#ffd60a"],
+    base: "#151211",
+    colors: ["#ffd60a", "#ff9f0a", "#ff453a", "#ff375f"],
     accent: "#ff9f0a"
   }
 };
@@ -353,7 +354,7 @@ function glowPalette() {
       name: "自定义",
       note: "你的光晕",
       tone: glowState.customTone,
-      base: light ? "#e7e7eb" : "#080b12",
+      base: light ? "#e9e9ed" : "#151517",
       colors: glowState.customColors.slice(),
       accent: light ? "#5856d6" : "#64d2ff"
     };
@@ -370,24 +371,20 @@ function hexToRgba(hex, alpha) {
 function applyGlow() {
   const palette = glowPalette();
   appEl.dataset.tone = palette.tone;
-  appEl.dataset.glowMotion = glowState.motion ? "on" : "off";
   appEl.style.setProperty("--glow-base", palette.base);
   palette.colors.forEach(function (color, index) {
     appEl.style.setProperty("--glow-" + (index + 1), color);
   });
   appEl.style.setProperty("--glow-opacity", String(glowState.intensity / 100));
-  appEl.style.setProperty("--glow-scale", String(0.82 + glowState.spread / 250));
+  appEl.style.setProperty("--glow-height", (36 + glowState.spread * 0.18).toFixed(1) + "%");
   appEl.style.setProperty("--accent", palette.accent);
   appEl.style.setProperty("--accent-soft", hexToRgba(palette.accent, 0.14));
 }
 
 function glowPreviewStyle(palette) {
   return "background-color:" + palette.base + ";" +
-    "background-image:" +
-    "radial-gradient(circle at 18% 22%, " + palette.colors[0] + " 0%, transparent 54%), " +
-    "radial-gradient(circle at 82% 18%, " + palette.colors[1] + " 0%, transparent 52%), " +
-    "radial-gradient(circle at 24% 86%, " + palette.colors[2] + " 0%, transparent 52%), " +
-    "radial-gradient(circle at 82% 86%, " + palette.colors[3] + " 0%, transparent 52%)";
+    "background-image:linear-gradient(to bottom, rgba(0,0,0,0) 0%, " + hexToRgba(palette.base, 0.97) + " 86%), " +
+    "linear-gradient(100deg, " + palette.colors.join(", ") + ")";
 }
 
 function syncGlowSelection() {
@@ -439,16 +436,6 @@ function bindGlowControls() {
     });
   });
 
-  const motionButton = appearanceView.querySelector("#glowMotion");
-  if (motionButton) {
-    motionButton.addEventListener("click", function () {
-      glowState.motion = !glowState.motion;
-      applyGlow();
-      saveGlowState();
-      renderAppearance();
-    });
-  }
-
   const resetButton = appearanceView.querySelector("#resetGlow");
   if (resetButton) {
     resetButton.addEventListener("click", function () {
@@ -490,7 +477,7 @@ function renderAppearance() {
     icon("i-back") + '</button><span class="detail-title">我的 · 外观</span><span class="detail-spacer"></span></div>' +
     '<div class="settings-body">' +
     '<div class="appearance-hero"><p class="settings-kicker">GLOW / LIVE ISLAND</p><h1>光晕</h1>' +
-    '<p>让黑色胶囊浮在光里。光晕会影响整块背景，但不会改动 Inra 的数据、摘要布局或 iPhone 设置。</p></div>' +
+    '<p>顶部撞色，向下淡入中性灰；纯黑卡片保持安静。不会改动 Inra 的数据、摘要布局或 iPhone 设置。</p></div>' +
     '<div class="glow-presets" role="group" aria-label="光晕预设">' + presets + '</div>' +
     '<section class="glow-panel" aria-label="微调光晕">' +
     '<div class="glow-panel-head"><strong>细调光晕</strong><span>改动即时生效</span></div>' +
@@ -499,8 +486,6 @@ function renderAppearance() {
     '<input type="range" data-glow-range="intensity" min="20" max="120" step="1" value="' + glowState.intensity + '" aria-label="光晕亮度"></label>' +
     '<label class="glow-slider"><span>扩散</span><output data-glow-value="spread">' + Math.round(glowState.spread) + '%</output>' +
     '<input type="range" data-glow-range="spread" min="60" max="140" step="1" value="' + glowState.spread + '" aria-label="光晕扩散"></label>' +
-    '<button type="button" class="glow-switch" id="glowMotion" role="switch" aria-checked="' + (glowState.motion ? "true" : "false") + '" aria-label="光晕流动">' +
-    '<span class="glow-switch-track"><i></i></span><span>' + (glowState.motion ? "流动中" : "已静止") + '</span></button>' +
     '</section>' +
     '<div class="glow-actions"><button type="button" id="resetGlow">恢复默认光晕</button><span>自动保存在本浏览器</span></div>' +
     '<p class="settings-note">数据仍是 Inra 的摘要快照。这里只做网页版外观实验：黑胶囊、光晕、亮色微型图表与 Live 呼吸感。</p>' +
@@ -708,6 +693,7 @@ function enterEdit() {
   editing = true;
   document.body.classList.add("editing");
   editBar.hidden = false;
+  topEdit.textContent = "完成";
   showSummary();
   renderGrid();
 }
@@ -716,6 +702,7 @@ function exitEdit() {
   editing = false;
   document.body.classList.remove("editing");
   editBar.hidden = true;
+  topEdit.textContent = "编辑";
   closeSheet();
   renderGrid();
 }
@@ -818,6 +805,10 @@ detailView.addEventListener("click", function (event) {
 });
 
 document.getElementById("doneEditing").addEventListener("click", exitEdit);
+topEdit.addEventListener("click", function () {
+  if (editing) exitEdit();
+  else enterEdit();
+});
 document.getElementById("resetLayout").addEventListener("click", function () {
   layout = cloneDefaultLayout();
   saveLayout();
