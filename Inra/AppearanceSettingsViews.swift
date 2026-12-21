@@ -819,7 +819,7 @@ struct BackgroundSettingsView: View {
                 Text("「主色」没有二级页面：点这一行会直接展开调色盘。顶部光晕会从顶部向下淡出，露出主色或自定义图片。")
             }
 
-            Section("自定义图片") {
+            Section {
                 if let image = InraCustomBackgroundImageStore.load(), !imageToken.isEmpty {
                     HStack(spacing: 12) {
                         Image(uiImage: image)
@@ -860,6 +860,8 @@ struct BackgroundSettingsView: View {
                         .foregroundStyle(.red)
                         .listRowBackground(Color.inraCard)
                 }
+            } header: {
+                Text("自定义图片")
             } footer: {
                 Text("上传一张图片作为底部与主色背景；顶部光晕仍会按上方开关叠加。图片不会离开本机。")
             }
@@ -951,13 +953,15 @@ struct TopGlowSettingsView: View {
             }
             .disabled(!enabled)
 
-            Section(modeRaw == "single" ? "单色" : "双色") {
+            Section {
                 if modeRaw == "single" {
                     colorRow(title: "颜色", hex: singleHex, target: .single)
                 } else {
                     colorRow(title: "左色", hex: colorAHex, target: .first)
                     colorRow(title: "右色", hex: colorBHex, target: .second)
                 }
+            } header: {
+                Text(modeRaw == "single" ? "单色" : "双色")
             } footer: {
                 Text("点色圆打开调色盘：可用系统色盘、常用色块，或输入色号添加颜色。")
             }
