@@ -263,6 +263,7 @@ struct CapacityView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                             .frame(width: 34, height: 34)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("体能设置")
@@ -558,19 +559,34 @@ struct CapacityView: View {
     }
 
     private var footerLinks: some View {
-        NavigationLink {
-            CyclingCapacityDetailView()
-        } label: {
-            HStack(spacing: 6) {
-                Text("累计骑行数据")
-                    .font(.system(size: 13, weight: .medium))
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+        HStack(spacing: 20) {
+            NavigationLink {
+                TrainingLoadSettingsView()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("体能设置")
+                        .font(.system(size: 13, weight: .medium))
+                }
+                .foregroundStyle(Color.inraTertiaryText)
             }
-            .foregroundStyle(Color.inraTertiaryText)
-            .padding(.vertical, 4)
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                CyclingCapacityDetailView()
+            } label: {
+                HStack(spacing: 5) {
+                    Text("累计骑行数据")
+                        .font(.system(size: 13, weight: .medium))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(Color.inraTertiaryText)
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 4)
     }
 
     private var emptyCard: some View {
