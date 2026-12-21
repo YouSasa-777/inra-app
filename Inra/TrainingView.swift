@@ -3,6 +3,10 @@ import SwiftUI
 struct TrainingView: View {
     @EnvironmentObject private var model: InraAppModel
 
+    private var recentEntries: [ActivityRecentEntry] {
+        Array(model.recentActivityEntries.prefix(model.activityRecentCount))
+    }
+
     var body: some View {
         NavigationStack {
             InraPageScaffold(
@@ -10,31 +14,22 @@ struct TrainingView: View {
                 onRefresh: { await model.syncNow() }
             ) {
                 VStack(alignment: .leading, spacing: 16) {
+                    activityEditRow
+
                     if !model.hasIGPSPORTCredentials {
                         IGPSPORTLoginCard()
                     }
 
-                    if model.rides.isEmpty {
-                        emptyState
-                    } else {
-                        HStack(alignment: .firstTextBaseline) {
-                            InraEyebrow(text: "iGPSPORT · \(model.rides.count) 条骑行")
-                            Spacer(minLength: 8)
-                            Text("下拉同步更多")
-                                .font(.caption)
-                                .foregroundStyle(Color.inraTertiaryText)
-                        }
-                        .padding(.horizontal, 2)
+                    if model.activityShowRecent {
+                        recentSection
+                    }
 
-                        ForEach(Array(model.rides.enumerated()), id: \.element.id) { index, ride in
-                            NavigationLink {
-                                RideDetailView(ride: ride)
-                            } label: {
-                                RideSummaryCard(ride: ride)
-                            }
-                            .buttonStyle(.plain)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
-                        }
+                    if model.activityShowTypes {
+                        sportTypesSection
+                    }
+
+                    if !model.activityShowRecent && !model.activityShowTypes {
+                        hiddenCardsCard
                     }
 
                     if model.hasIGPSPORTCredentials || !model.rides.isEmpty {
@@ -53,6 +48,158 @@ struct TrainingView: View {
                 .padding(.bottom, 40)
             }
         }
+    }
+
+    private var activityEditRow: some View {
+        HStack {
+            Spacer(minLength: 0)
+            NavigationLink {
+                ActivityPageEditorView()
+            } label: {
+                Text("编辑")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                    .padding(.horizontal, 17)
+                    .frame(height: 38)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.82), Color.white.opacity(0.15)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.9
+                            )
+                    }
+                    .shadow(color: Color.black.opacity(0.14), radius: 10, x: 0, y: 4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("编辑运动页")
+        }
+        .offset(y: -61)
+    }
+
+    @ViewBuilder
+    private var recentSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading(
+                "近期运动",
+                trailing: recentEntries.isEmpty ? nil : "最近 \(recentEntries.count) 条"
+            )
+
+            if model.recentActivityEntries.isEmpty {
+                emptyState
+            } else {
+                ForEach(recentEntries) { entry in
+                    switch entry.kind {
+                    case .ride(let ride):
+                        NavigationLink {
+                            RideDetailView(ride: ride)
+                                .inraModuleDetailTheme(kind: .recentRide)
+                        } label: {
+                            RideSummaryCard(ride: ride)
+                        }
+                        .buttonStyle(.plain)
+                    case .appleWorkout(let workout):
+                        NavigationLink {
+                            AppleWorkoutDetailView()
+                                .inraModuleDetailTheme(kind: .appleWorkout)
+                        } label: {
+                            RecentHealthWorkoutCard(workout: workout)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private var sportTypesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("运动类型", trailing: "\(model.enabledActivitySports.count) 种")
+
+            InraCard {
+                let enabled = model.enabledActivitySports
+                if enabled.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("还没有开启运动类型")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text("点右上角「编辑」，在「运动类型」里选择要显示的运动。")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 86), spacing: 10)],
+                        alignment: .leading,
+                        spacing: 16
+                    ) {
+                        ForEach(enabled) { sport in
+                            VStack(spacing: 6) {
+                                Image(systemName: sport.symbol)
+                                    .font(.system(size: 19, weight: .semibold))
+                                    .foregroundStyle(Color.inraAccent)
+                                    .frame(width: 44, height: 44)
+                                    .background(
+                                        Color.inraAccent.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    )
+                                    .accessibilityHidden(true)
+                                Text(sport.title)
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(Color.inraText)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.65)
+                                Text(sportRecordLabel(for: sport))
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(Color.inraSecondaryText)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var hiddenCardsCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("运动页暂无卡片", systemImage: "rectangle.stack.badge.minus")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                Text("点右上角「编辑」，选择「近期运动」或「运动类型」即可重新显示。")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func sectionHeading(_ title: String, trailing: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Color.inraText)
+            Spacer(minLength: 8)
+            if let trailing {
+                Text(trailing)
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func sportRecordLabel(for sport: ActivitySportType) -> String {
+        let count = model.activityRecordCount(for: sport)
+        return count > 0 ? "\(count) 条记录" : "暂无记录"
     }
 
     private var emptyState: some View {
@@ -74,10 +221,10 @@ struct TrainingView: View {
                 }
                 .accessibilityHidden(true)
 
-                Text("还没有骑行记录")
+                Text("还没有运动记录")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Color.inraText)
-                Text("连接 iGPSPORT 后，Inra 会自动下载新的骑行，把每一秒的功率、心率、踏频和速度留在本机。")
+                Text("连接 iGPSPORT 后会自动导入骑行；Apple 健康里最近一次训练也会出现在这里。")
                     .font(.subheadline)
                     .foregroundStyle(Color.inraSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -101,6 +248,69 @@ struct TrainingView: View {
     }
 }
 
+private struct RecentHealthWorkoutCard: View {
+    let workout: HealthWorkoutSummary
+
+    var body: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(InraFormat.dayAndTime(workout.start))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.inraAccent)
+                            .frame(width: 5, height: 5)
+                        Text("Apple 健康")
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.inraField, in: Capsule())
+                }
+
+                HStack(alignment: .firstTextBaseline) {
+                    Text(workout.title)
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.inraTertiaryText)
+                        .accessibilityHidden(true)
+                }
+
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(InraFormat.compactDuration(workout.durationSec))
+                            .font(.system(size: 17, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                        Text("时长")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    if let calories = workout.calories {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("\(Int(calories.rounded())) kcal")
+                                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraText)
+                            Text("活动热量")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 2)
+            }
+        }
+    }
+}
 /// One ride card, shared by Today and Training.
 struct RideSummaryCard: View {
     let ride: RideSummary

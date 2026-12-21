@@ -29,8 +29,6 @@ struct RootView: View {
         switch tab {
         case .today:
             SummaryView()
-        case .body:
-            BodyView()
         case .activity:
             TrainingView()
         case .capacity:

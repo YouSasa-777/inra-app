@@ -5,7 +5,6 @@ import SwiftUI
 
 enum InraTab: String, CaseIterable, Identifiable, Hashable {
     case today
-    case body
     case activity
     case capacity
     case profile
@@ -15,7 +14,6 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .today: return "摘要"
-        case .body: return "身体"
         case .activity: return "运动"
         case .capacity: return "体能"
         case .profile: return "我的"
@@ -25,7 +23,6 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
     var systemImage: String {
         switch self {
         case .today: return "sun.max.fill"
-        case .body: return "waveform.path.ecg"
         case .activity: return "figure.outdoor.cycle"
         case .capacity: return "chart.line.uptrend.xyaxis"
         case .profile: return "person.crop.circle"
@@ -35,8 +32,7 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
     var tabDescription: String {
         switch self {
         case .today: return "可自定义、可调整大小的模块化身体摘要"
-        case .body: return "HRV、静息心率、睡眠与步数"
-        case .activity: return "已同步的骑行记录"
+        case .activity: return "近期运动与运动类型"
         case .capacity: return "从骑行数据里长出来的体能轮廓"
         case .profile: return "账号、设置与关于"
         }
@@ -50,6 +46,10 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
 final class InraAppModel: ObservableObject {
     @Published var selectedTab: InraTab = .today
     @Published private(set) var visibleTabs: [InraTab] = InraTab.allCases
+    @Published private(set) var activityShowRecent = true
+    @Published private(set) var activityRecentCount = 3
+    @Published private(set) var activityShowTypes = true
+    @Published private(set) var activityEnabledSportIDs: [String] = ActivitySportCatalog.defaultEnabledIDs
     @Published private(set) var rides: [RideSummary] = []
     @Published private(set) var health = HealthSnapshot.empty
     @Published private(set) var healthStatus = "尚未读取 Apple 健康"
@@ -93,6 +93,10 @@ final class InraAppModel: ObservableObject {
     private static let zoneSettingsKey = "inra.igpsport.zone_settings.v1"
     private static let moduleColorsKey = "inra.summary_module_colors.v1"
     private static let moduleBackgroundColorsKey = "inra.summary_module_background_colors.v1"
+    private static let activityShowRecentKey = "inra.activity.show_recent.v1"
+    private static let activityRecentCountKey = "inra.activity.recent_count.v1"
+    private static let activityShowTypesKey = "inra.activity.show_types.v1"
+    private static let activitySportsKey = "inra.activity.enabled_sports.v1"
 
     private static let newRidesPerSync = 10
 
@@ -115,6 +119,26 @@ final class InraAppModel: ObservableObject {
         let restored = Self.normalizedTabs(savedTabs.compactMap(InraTab.init(rawValue:)))
         self.visibleTabs = restored
         self.selectedTab = restored.first ?? .today
+        if restored.map(\.rawValue) != savedTabs {
+            UserDefaults.standard.set(restored.map(\.rawValue), forKey: Self.visibleTabsKey)
+        }
+
+        let defaults = UserDefaults.standard
+        if let value = defaults.object(forKey: Self.activityShowRecentKey) as? Bool {
+            self.activityShowRecent = value
+        }
+        if let value = defaults.object(forKey: Self.activityShowTypesKey) as? Bool {
+            self.activityShowTypes = value
+        }
+        if defaults.object(forKey: Self.activityRecentCountKey) != nil {
+            self.activityRecentCount = min(max(defaults.integer(forKey: Self.activityRecentCountKey), 1), 7)
+        }
+        if let savedSports = defaults.stringArray(forKey: Self.activitySportsKey) {
+            var seen = Set<String>()
+            self.activityEnabledSportIDs = savedSports.filter {
+                ActivitySportCatalog.sport(id: $0) != nil && seen.insert($0).inserted
+            }
+        }
 
         if let data = UserDefaults.standard.data(forKey: Self.zoneSettingsKey),
            let savedZones = try? JSONDecoder().decode(WorkoutZoneSettings.self, from: data) {
@@ -544,6 +568,55 @@ final class InraAppModel: ObservableObject {
         ordered.removeAll { $0 == .profile }
         ordered.append(.profile)
         return ordered
+    }
+
+    // MARK: Activity page customization
+
+    func setActivityShowRecent(_ visible: Bool) {
+        guard visible != activityShowRecent else { return }
+        activityShowRecent = visible
+        UserDefaults.standard.set(visible, forKey: Self.activityShowRecentKey)
+    }
+
+    func setActivityRecentCount(_ count: Int) {
+        let clamped = min(max(count, 1), 7)
+        guard clamped != activityRecentCount else { return }
+        activityRecentCount = clamped
+        UserDefaults.standard.set(clamped, forKey: Self.activityRecentCountKey)
+    }
+
+    func setActivityShowTypes(_ visible: Bool) {
+        guard visible != activityShowTypes else { return }
+        activityShowTypes = visible
+        UserDefaults.standard.set(visible, forKey: Self.activityShowTypesKey)
+    }
+
+    func setActivitySportEnabled(_ id: String, enabled: Bool) {
+        guard ActivitySportCatalog.sport(id: id) != nil else { return }
+        var updated = activityEnabledSportIDs
+        if enabled {
+            guard !updated.contains(id) else { return }
+            updated.append(id)
+        } else {
+            guard updated.contains(id) else { return }
+            updated.removeAll { $0 == id }
+        }
+        activityEnabledSportIDs = updated
+        UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
+    }
+
+    /// Long-press drag: moving down drops after the target, moving up drops
+    /// before the target (the same feel as a native reorderable list).
+    func moveActivitySport(id: String, before targetID: String) {
+        guard id != targetID,
+              let from = activityEnabledSportIDs.firstIndex(of: id),
+              let to = activityEnabledSportIDs.firstIndex(of: targetID) else { return }
+        var updated = activityEnabledSportIDs
+        let moved = updated.remove(at: from)
+        updated.insert(moved, at: to)
+        guard updated != activityEnabledSportIDs else { return }
+        activityEnabledSportIDs = updated
+        UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
     }
 
     // MARK: Summary dashboard layout
