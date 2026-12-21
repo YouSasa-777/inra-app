@@ -246,6 +246,7 @@ private func trainingLoadDateLabel(_ date: Date?) -> String {
 struct CapacityView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var windowDays = 42
+    @State private var showsSettings = false
 
     private let windows = [14, 42, 90]
 
@@ -256,8 +257,8 @@ struct CapacityView: View {
                 onRefresh: { await model.syncNow() },
                 neutralBackground: true,
                 actions: {
-                    NavigationLink {
-                        TrainingLoadSettingsView()
+                    Button {
+                        showsSettings = true
                     } label: {
                         Image(systemName: "slider.horizontal.3")
                             .font(.system(size: 16, weight: .semibold))
@@ -300,6 +301,9 @@ struct CapacityView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 2)
                 .padding(.bottom, 42)
+            }
+            .navigationDestination(isPresented: $showsSettings) {
+                TrainingLoadSettingsView()
             }
         }
     }
