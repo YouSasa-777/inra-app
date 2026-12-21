@@ -619,6 +619,14 @@ final class InraAppModel: ObservableObject {
         UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
     }
 
+    func moveActivitySports(fromOffsets: IndexSet, toOffset: Int) {
+        var updated = activityEnabledSportIDs
+        updated.move(fromOffsets: fromOffsets, toOffset: toOffset)
+        guard updated != activityEnabledSportIDs else { return }
+        activityEnabledSportIDs = updated
+        UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
+    }
+
     // MARK: Summary dashboard layout
 
     func setSummaryModuleSize(_ kind: SummaryModuleKind, size: GridSize) {
