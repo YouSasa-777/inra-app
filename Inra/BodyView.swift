@@ -10,7 +10,9 @@ struct BodyView: View {
                 onRefresh: { await model.refreshHealth(requestAuth: true) }
             ) {
                 VStack(alignment: .leading, spacing: 18) {
-                    InraEyebrow(text: "来自 APPLE 健康")
+                    InraEyebrow(text: model.healthIsShowingCachedSnapshot
+                        ? "上次快照 · 等待 APPLE 健康更新"
+                        : "来自 APPLE 健康")
                         .padding(.horizontal, 2)
 
                     baselineCard
@@ -52,10 +54,12 @@ struct BodyView: View {
                         } label: {
                             BodyMetricCard(
                                 icon: "moon.stars.fill",
-                                title: "昨夜睡眠",
+                                title: model.healthIsShowingCachedSnapshot ? "睡眠" : "昨夜睡眠",
                                 value: sleepValue,
                                 unit: "",
-                                caption: model.health.sleepSeconds == nil ? "暂无数据或未授权" : "来自 Apple Watch 的睡眠阶段"
+                                caption: model.health.sleepSeconds == nil
+                                    ? "暂无数据或未授权"
+                                    : (model.healthIsShowingCachedSnapshot ? "来自上次快照" : "来自 Apple Watch 的睡眠阶段")
                             )
                         }
                         .buttonStyle(.plain)
@@ -64,10 +68,10 @@ struct BodyView: View {
                         } label: {
                             BodyMetricCard(
                                 icon: "figure.walk",
-                                title: "今日步数",
+                                title: model.healthIsShowingCachedSnapshot ? "步数" : "今日步数",
                                 value: stepsValue,
                                 unit: "步",
-                                caption: "今天累计"
+                                caption: model.healthIsShowingCachedSnapshot ? "来自上次快照" : "今天累计"
                             )
                         }
                         .buttonStyle(.plain)

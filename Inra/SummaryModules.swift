@@ -270,20 +270,24 @@ struct SummaryModuleBody: View {
 
         case .steps:
             let steps = model.health.stepsToday
+            let usingCachedSnapshot = model.healthIsShowingCachedSnapshot
             var facts: [SummaryFact] = []
             if let steps {
-                facts.append(SummaryFact(title: "今天累计", value: "\(Int(steps.rounded())) 步"))
+                facts.append(SummaryFact(
+                    title: usingCachedSnapshot ? "上次快照" : "今天累计",
+                    value: "\(Int(steps.rounded())) 步"
+                ))
             }
             facts.append(SummaryFact(title: "来源", value: "Apple 健康"))
             facts.append(SummaryFact(title: "用于", value: "身体电量估算"))
             return SummaryModuleSnapshot(
-                title: "今日步数",
+                title: usingCachedSnapshot ? "步数" : "今日步数",
                 shortTitle: "步数",
                 icon: kind.icon,
                 tint: functional ? InraModulePalette.green : Color.inraAccent,
                 value: steps.map { "\(Int($0.rounded()))" } ?? "—",
                 unit: steps == nil ? "" : "步",
-                badge: "今天",
+                badge: usingCachedSnapshot ? "上次快照" : "今天",
                 context: "",
                 gauge: steps.map { min(max($0 / 1000.0, 0), 1) },
                 facts: facts

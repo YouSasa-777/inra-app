@@ -143,13 +143,13 @@ struct RideDetail {
 
 // MARK: - Health
 
-struct HealthMetric: Equatable, Hashable {
+struct HealthMetric: Equatable, Hashable, Codable {
     let value: Double
     let unit: String
     let date: Date?
 }
 
-struct HealthWorkoutSummary: Equatable, Hashable, Identifiable {
+struct HealthWorkoutSummary: Equatable, Hashable, Identifiable, Codable {
     let id: UUID
     let title: String
     let start: Date
@@ -157,7 +157,7 @@ struct HealthWorkoutSummary: Equatable, Hashable, Identifiable {
     let calories: Double?
 }
 
-struct HealthSnapshot: Equatable {
+struct HealthSnapshot: Equatable, Codable {
     var hrv: HealthMetric?
     var restingHeartRate: HealthMetric?
     var sleepSeconds: Double?
@@ -165,6 +165,53 @@ struct HealthSnapshot: Equatable {
     var latestWorkout: HealthWorkoutSummary?
 
     static let empty = HealthSnapshot()
+
+    var hasAnyValue: Bool {
+        hrv != nil
+            || restingHeartRate != nil
+            || (sleepSeconds ?? 0) > 0
+            || (stepsToday ?? 0) > 0
+            || latestWorkout != nil
+    }
+
+    /// Fill fields that a fresh HealthKit read did not return with the last
+    /// known values. The UI marks the result as partially cached.
+    func fillingMissing(from cached: HealthSnapshot) -> HealthSnapshot {
+        var merged = self
+        if merged.hrv == nil { merged.hrv = cached.hrv }
+        if merged.restingHeartRate == nil { merged.restingHeartRate = cached.restingHeartRate }
+        if merged.sleepSeconds == nil { merged.sleepSeconds = cached.sleepSeconds }
+        if merged.stepsToday == nil { merged.stepsToday = cached.stepsToday }
+        if merged.latestWorkout == nil { merged.latestWorkout = cached.latestWorkout }
+        return merged
+    }
+}
+
+struct HealthSnapshotCache: Codable {
+    let snapshot: HealthSnapshot
+    let updatedAt: Date
+}
+
+/// Small on-device fallback for the dashboard snapshot. Health history lives
+/// in SQLite; this only keeps the latest values that HealthKit may not expose
+/// yet after opening the app.
+enum HealthSnapshotCacheStore {
+    private static let key = "inra.health_snapshot_cache.v1"
+
+    static func load() -> HealthSnapshotCache? {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let cache = try? JSONDecoder().decode(HealthSnapshotCache.self, from: data),
+              cache.snapshot.hasAnyValue else {
+            return nil
+        }
+        return cache
+    }
+
+    static func save(_ snapshot: HealthSnapshot, updatedAt: Date) {
+        let cache = HealthSnapshotCache(snapshot: snapshot, updatedAt: updatedAt)
+        guard let data = try? JSONEncoder().encode(cache) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
 }
 
 /// The iGPSPORT zones that were active when a ride was recorded. HealthKit 27

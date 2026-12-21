@@ -53,6 +53,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var health = HealthSnapshot.empty
     @Published private(set) var healthStatus = "尚未读取 Apple 健康"
     @Published private(set) var healthUpdatedAt: Date?
+    @Published private(set) var healthIsShowingCachedSnapshot = false
     @Published private(set) var healthHistoryStatus = "尚未同步健康历史"
     @Published private(set) var recovery = RecoveryAssessment.empty
     @Published private(set) var trendData = RecoveryTrendData.empty
@@ -79,6 +80,9 @@ final class InraAppModel: ObservableObject {
     private let healthSyncService = HealthKitSyncService()
     private let healthWriter = HealthKitWriter()
     private var bootstrapped = false
+    private var isRefreshingHealth = false
+    private var isPerformingFullRefresh = false
+    private var lastAutomaticRefreshAt: Date?
     private static let visibleTabsKey = "inra.visible_tabs.v1"
     private static let zoneSettingsKey = "inra.igpsport.zone_settings.v1"
 
@@ -108,6 +112,13 @@ final class InraAppModel: ObservableObject {
            let savedZones = try? JSONDecoder().decode(WorkoutZoneSettings.self, from: data) {
             self.zoneSettings = savedZones
         }
+
+        if let cache = HealthSnapshotCacheStore.load() {
+            self.health = cache.snapshot
+            self.healthUpdatedAt = cache.updatedAt
+            self.healthIsShowingCachedSnapshot = true
+            self.healthStatus = "上次快照 · \(Self.snapshotTimestamp(cache.updatedAt))"
+        }
     }
 
     // MARK: Lifecycle
@@ -123,13 +134,37 @@ final class InraAppModel: ObservableObject {
                 storeError = error.localizedDescription
             }
         }
-        await refreshHealth(requestAuth: true)
-        if hasIGPSPORTCredentials {
-            await syncNow()
-        }
+        // Show the locally persisted dashboard immediately. The fresh HealthKit
+        // read and network sync below can take seconds, and must not leave the
+        // first screen empty while they are in flight.
+        rebuildRecoveryState()
+        lastAutomaticRefreshAt = Date()
+        await performFullRefresh()
     }
 
     func refreshAll() async {
+        lastAutomaticRefreshAt = Date()
+        await performFullRefresh()
+    }
+
+    /// Called when the app returns to the foreground. A short throttle avoids
+    /// double work for transient inactive/active transitions (e.g. Control
+    /// Center), while every real re-open refreshes Health and connected rides.
+    func refreshOnAppActivation() async {
+        guard bootstrapped, !isPerformingFullRefresh else { return }
+        let now = Date()
+        if let lastAutomaticRefreshAt,
+           now.timeIntervalSince(lastAutomaticRefreshAt) < 15 {
+            return
+        }
+        lastAutomaticRefreshAt = now
+        await performFullRefresh()
+    }
+
+    private func performFullRefresh() async {
+        guard !isPerformingFullRefresh else { return }
+        isPerformingFullRefresh = true
+        defer { isPerformingFullRefresh = false }
         await refreshHealth(requestAuth: true)
         if hasIGPSPORTCredentials {
             await syncNow()
@@ -139,6 +174,10 @@ final class InraAppModel: ObservableObject {
     // MARK: Health
 
     func refreshHealth(requestAuth: Bool) async {
+        guard !isRefreshingHealth else { return }
+        isRefreshingHealth = true
+        defer { isRefreshingHealth = false }
+
         if requestAuth {
             healthStatus = "正在请求 Apple 健康授权…"
             do {
@@ -150,12 +189,34 @@ final class InraAppModel: ObservableObject {
         }
         healthStatus = "正在读取 Apple 健康…"
         do {
-            health = try await healthService.readSnapshot()
-            let updatedAt = Date()
-            healthUpdatedAt = updatedAt
-            healthStatus = "已更新 \(updatedAt.formatted(date: .omitted, time: .shortened))"
+            let fresh = try await healthService.readSnapshot()
+            let now = Date()
+            if fresh.hasAnyValue {
+                let merged = fresh.fillingMissing(from: health)
+                health = merged
+                let usedCachedValues = merged != fresh
+                healthUpdatedAt = now
+                healthIsShowingCachedSnapshot = usedCachedValues
+                HealthSnapshotCacheStore.save(merged, updatedAt: now)
+                healthStatus = usedCachedValues
+                    ? "已更新部分数据 · 其余来自上次快照"
+                    : "已更新 \(now.formatted(date: .omitted, time: .shortened))"
+            } else if health.hasAnyValue {
+                healthIsShowingCachedSnapshot = true
+                let timestamp = healthUpdatedAt.map(Self.snapshotTimestamp) ?? "上次"
+                healthStatus = "Apple 健康尚未更新 · 显示上次快照（\(timestamp)）"
+            } else {
+                healthIsShowingCachedSnapshot = false
+                healthStatus = "Apple 健康暂无新数据"
+            }
         } catch {
-            healthStatus = "读取失败：\(error.localizedDescription)"
+            if health.hasAnyValue {
+                healthIsShowingCachedSnapshot = true
+                let timestamp = healthUpdatedAt.map(Self.snapshotTimestamp) ?? "上次"
+                healthStatus = "读取失败 · 显示上次快照（\(timestamp)）：\(error.localizedDescription)"
+            } else {
+                healthStatus = "读取失败：\(error.localizedDescription)"
+            }
         }
         await syncHealthHistory()
         rebuildRecoveryState()
@@ -619,5 +680,14 @@ final class InraAppModel: ObservableObject {
             return message
         }
         return error.localizedDescription
+    }
+
+    static func snapshotTimestamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.timeZone = .current
+        formatter.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "M月d日 HH:mm"
+        return formatter.string(from: date)
     }
 }

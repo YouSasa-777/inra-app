@@ -95,7 +95,11 @@ struct SummaryView: View {
 
     private var dateLineWithUpdateTime: String {
         guard let updatedAt = model.healthUpdatedAt else { return dateLine }
-        return "\(dateLine) · 更新于 \(updatedAt.formatted(date: .omitted, time: .shortened))"
+        let timestamp = InraAppModel.snapshotTimestamp(updatedAt)
+        if model.healthIsShowingCachedSnapshot {
+            return "\(dateLine) · 上次快照 \(timestamp)"
+        }
+        return "\(dateLine) · 更新于 \(timestamp)"
     }
 
     private func beginLayoutEditing() {
@@ -121,7 +125,10 @@ struct SummaryView: View {
 
     private var statusFooter: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if !model.healthStatus.hasPrefix("已更新") {
+            if !model.healthStatus.hasPrefix("已更新"),
+               !model.healthStatus.hasPrefix("上次快照"),
+               !model.healthStatus.hasPrefix("Apple 健康尚未更新"),
+               !model.healthStatus.hasPrefix("Apple 健康暂无新数据") {
                 Text(model.healthStatus)
                     .font(.caption2)
                     .foregroundStyle(Color.inraTertiaryText)

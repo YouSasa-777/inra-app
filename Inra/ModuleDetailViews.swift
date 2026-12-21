@@ -869,7 +869,7 @@ struct StepsDetailView: View {
                 InraCard {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .firstTextBaseline) {
-                            Label("今日步数", systemImage: "figure.walk")
+                            Label(model.healthIsShowingCachedSnapshot ? "步数快照" : "今日步数", systemImage: "figure.walk")
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
@@ -888,7 +888,9 @@ struct StepsDetailView: View {
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(Color.inraSecondaryText)
                         }
-                        Text("今天累计 · 来自 Apple 健康")
+                        Text(model.healthIsShowingCachedSnapshot
+                            ? "上次快照 · 来自 Apple 健康"
+                            : "今天累计 · 来自 Apple 健康")
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                     }
