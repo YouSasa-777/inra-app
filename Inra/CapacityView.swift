@@ -314,19 +314,12 @@ struct CapacityView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("体能设置")
                 .padding(.trailing, 18)
-                .padding(.top, windowTopInset() + 9)
+                .padding(.top, 9)
             }
             .navigationDestination(isPresented: $showsSettings) {
                 TrainingLoadSettingsView()
             }
         }
-    }
-
-    @MainActor
-    private func windowTopInset() -> CGFloat {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow)
-        return window?.safeAreaInsets.top ?? 0
     }
 
     private func windowPoints(from all: [TrainingLoadPoint]) -> [TrainingLoadPoint] {
