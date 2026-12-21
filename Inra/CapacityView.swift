@@ -78,10 +78,12 @@ enum TrainingLoadStatus {
 ///
 /// - CTL (体能): exponentially weighted daily TSS with a 42-day time constant.
 /// - ATL (疲劳): the same with a 7-day time constant.
-/// - Form (状态): CTL − ATL in load points, with intervals.icu-style zones.
+/// - Form (状态): CTL − ATL in load points. Zone boundaries follow Friel's
+///   widely used TSB coaching framework (2015): high risk < −30, optimal
+///   −30…−10, grey −10…+5, fresh +5…+25, transition > +25.
 ///   The relative form% is kept on each point, but the main UI uses the
 ///   absolute form because fitness is still low and the percentage amplifies
-///   it (intervals.icu itself warns about this below 50–60 fitness).
+///   it at low fitness.
 /// - Ramp rate (坡度): the average daily change in CTL over the last seven days.
 struct TrainingLoadAnalytics {
     let points: [TrainingLoadPoint]
@@ -110,19 +112,19 @@ struct TrainingLoadAnalytics {
     var status: TrainingLoadStatus {
         guard hasEnoughHistory, let latest else { return .insufficient }
         let form = formValue(for: latest)
-        if form >= 20 { return .transition }
+        if form >= 25 { return .transition }
         if form >= 5 { return .fresh }
-        if form >= -5 { return .grey }
+        if form >= -10 { return .grey }
         if form >= -30 { return .optimal }
         return .highRisk
     }
 
     static let formZoneBands: [TrainingLoadZoneBand] = [
         TrainingLoadZoneBand(id: "highRisk", range: -1_000...(-30), color: TrainingLoadPalette.highRisk, opacity: 0.20),
-        TrainingLoadZoneBand(id: "optimal", range: (-30)...(-5), color: TrainingLoadPalette.optimal, opacity: 0.15),
-        TrainingLoadZoneBand(id: "grey", range: (-5)...5, color: TrainingLoadPalette.grey, opacity: 0.14),
-        TrainingLoadZoneBand(id: "fresh", range: 5...20, color: TrainingLoadPalette.fresh, opacity: 0.16),
-        TrainingLoadZoneBand(id: "transition", range: 20...1_000, color: TrainingLoadPalette.transition, opacity: 0.16)
+        TrainingLoadZoneBand(id: "optimal", range: (-30)...(-10), color: TrainingLoadPalette.optimal, opacity: 0.15),
+        TrainingLoadZoneBand(id: "grey", range: (-10)...5, color: TrainingLoadPalette.grey, opacity: 0.14),
+        TrainingLoadZoneBand(id: "fresh", range: 5...25, color: TrainingLoadPalette.fresh, opacity: 0.16),
+        TrainingLoadZoneBand(id: "transition", range: 25...1_000, color: TrainingLoadPalette.transition, opacity: 0.16)
     ]
 
     static func compute(
@@ -223,12 +225,12 @@ func trainingLoadFormDomain(
         // At low fitness, form% can reach several hundred percent. Keep the
         // zone bands readable and pin the rare early outliers to the edge.
         let low = max(-120, min(-60, floor(minimum / 20) * 20))
-        let high = max(20, ceil(maximum / 20) * 20)
+        let high = max(25, ceil(maximum / 20) * 20)
         if high <= low { return low...(low + 40) }
         return low...high
     }
     let low = max(-45, min(-30, floor(minimum / 10) * 10))
-    let high = max(20, ceil(maximum / 10) * 10)
+    let high = max(25, ceil(maximum / 10) * 10)
     if high <= low { return low...(low + 35) }
     return low...high
 }
@@ -295,7 +297,6 @@ struct CapacityView: View {
                         } else {
                             insufficientCard(analytics)
                         }
-                        footerLinks
                     }
                 }
                 .padding(.horizontal, 18)
@@ -369,17 +370,17 @@ struct CapacityView: View {
 
     /// The form scale is deliberately simpler than a chart: where the marker
     /// sits is the whole message. The white tick marks the middle of the
-    /// intervals.icu-style optimal training band (−30 to −5 load points).
+    /// optimal training band (−30 to −10) in Friel's TSB zones.
     private func formZoneBar(analytics: TrainingLoadAnalytics) -> some View {
         let value = analytics.currentFormValue ?? 0
         let isPercent = analytics.isPercent
         let low = isPercent ? -120.0 : -45.0
-        let high = isPercent ? 20.0 : 25.0
+        let high = 25.0
         let span = high - low
         let optimalStart = (-30.0 - low) / span
-        let optimalEnd = (-5.0 - low) / span
+        let optimalEnd = (-10.0 - low) / span
         let greyEnd = (5.0 - low) / span
-        let transitionStart = (20.0 - low) / span
+        let transitionStart = (25.0 - low) / span
         let stops: [Gradient.Stop] = [
             .init(color: TrainingLoadPalette.highRisk, location: 0),
             .init(color: Color(uiColor: .systemOrange), location: CGFloat(optimalStart * 0.55)),
@@ -409,7 +410,7 @@ struct CapacityView: View {
                 Capsule()
                     .fill(Color.white.opacity(0.86))
                     .frame(width: 2, height: 16)
-                    .position(x: formZoneX(-17.5, width: proxy.size.width, isPercent: isPercent), y: 14)
+                    .position(x: formZoneX(-20, width: proxy.size.width, isPercent: isPercent), y: 14)
 
                 Circle()
                     .fill(Color(uiColor: .systemBackground))
@@ -431,7 +432,7 @@ struct CapacityView: View {
         let inset: CGFloat = 12
         let trackWidth = max(1, width - inset * 2)
         let low = isPercent ? -120.0 : -45.0
-        let high = isPercent ? 20.0 : 25.0
+        let high = 25.0
         let clamped = min(max(value, low), high)
         return inset + trackWidth * CGFloat((clamped - low) / (high - low))
     }
@@ -489,6 +490,11 @@ struct CapacityView: View {
         let rampTicks = Array(stride(from: rampDomain.lowerBound, through: rampDomain.upperBound + 0.0001, by: 0.5))
         let formValues = points.map { analytics.formValue(for: $0) }
         let formDomain = trainingLoadFormDomain(formValues, display: analytics.formDisplay)
+        let formTicks = [
+            formDomain.lowerBound,
+            analytics.isPercent ? -30.0 : -10.0,
+            formDomain.upperBound
+        ].filter { formDomain.contains($0) }
 
         VStack(alignment: .leading, spacing: 23) {
             chartHeading("坡度", accent: TrainingLoadPalette.ramp)
@@ -557,40 +563,10 @@ struct CapacityView: View {
                 showsZeroLine: true,
                 height: 118,
                 tickSuffix: analytics.isPercent ? "%" : "",
-                zones: TrainingLoadAnalytics.formZoneBands
+                zones: TrainingLoadAnalytics.formZoneBands,
+                tickValues: Array(Set(formTicks)).sorted()
             )
         }
-    }
-
-    private var footerLinks: some View {
-        HStack(spacing: 20) {
-            NavigationLink {
-                TrainingLoadSettingsView()
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("体能设置")
-                        .font(.system(size: 13, weight: .medium))
-                }
-                .foregroundStyle(Color.inraTertiaryText)
-            }
-            .buttonStyle(.plain)
-
-            NavigationLink {
-                CyclingCapacityDetailView()
-            } label: {
-                HStack(spacing: 5) {
-                    Text("累计骑行数据")
-                        .font(.system(size: 13, weight: .medium))
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                }
-                .foregroundStyle(Color.inraTertiaryText)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.vertical, 4)
     }
 
     private var emptyCard: some View {

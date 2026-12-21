@@ -256,7 +256,7 @@ struct BodyBatteryDetailView: View {
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("只是粗略估算；白天的休息回充还没有计入，也不是 Garmin Body Battery。")
+                        Text("只是粗略估算；白天的休息回充还没有计入。")
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1284,7 +1284,7 @@ struct TrainingLoadModelDetailView: View {
         case .fatigue:
             return "疲劳（ATL）是每日训练负荷的 7 天指数加权平均，反映近期训练压力。它变化快，疲劳高时不应只看长期体能。"
         default:
-            return "状态有两种看法：绝对值 TSB = 体能 − 疲劳；百分比 Form% =（体能 − 疲劳）÷ 体能。ICU 两种都支持，但体能低时百分比会放大波动，所以可以在体能设置里选择更适合自己的显示方式。"
+            return "状态有两种表示：绝对值 TSB = 体能 − 疲劳；百分比 Form% =（体能 − 疲劳）÷ 体能 × 100。两者描述的是同一个训练负荷平衡，但体能较低时百分比波动更明显，可以在体能设置中选择适合自己的显示方式。"
         }
     }
 
@@ -1470,29 +1470,20 @@ struct TrainingLoadSettingsView: View {
                             .font(.footnote)
                             .foregroundStyle(Color.inraSecondaryText)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("切换后会立即影响摘要、体能页、状态图和相关详情。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraTertiaryText)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
                 InraCard {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("体能分析")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                        Toggle(isOn: analysisBinding) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("开启体能分析")
-                                    .font(.system(size: 15, weight: .medium))
-                                    .foregroundStyle(Color.inraText)
-                                Text("为后续接入 AI API 预留")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.inraSecondaryText)
-                            }
+                        HStack(alignment: .center, spacing: 12) {
+                            Text("体能分析")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Spacer(minLength: 8)
+                            Toggle("", isOn: analysisBinding)
+                                .labelsHidden()
+                                .tint(Color.inraAccent)
                         }
-                        .tint(Color.inraAccent)
 
                         Text(model.trainingAnalysisEnabled
                              ? "已开启。AI 分析还没有接入，目前不会生成请求；接入后也只会在你主动触发时使用。"
@@ -1504,35 +1495,70 @@ struct TrainingLoadSettingsView: View {
                 }
 
                 InraCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("模型怎么工作")
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("模型原理")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(Color.inraText)
 
-                        Text("Inra 把每次带 TSS 的骑行累加到当天。没有骑行的日子按 0 计。体能是长期积累，疲劳是近期压力，状态是两者之差。")
-                            .font(.footnote)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: 9) {
+                            principleRow(
+                                color: Color.inraSecondaryText,
+                                name: "TSS",
+                                detail: "每次骑行写入的训练负荷分数，是所有计算的基础。"
+                            )
+                            principleRow(
+                                color: TrainingLoadPalette.fitness,
+                                name: "体能 CTL",
+                                detail: "42 天指数加权平均的训练负荷，代表长期积累。"
+                            )
+                            principleRow(
+                                color: TrainingLoadPalette.fatigue,
+                                name: "疲劳 ATL",
+                                detail: "7 天指数加权平均的训练负荷，代表近期压力。"
+                            )
+                            principleRow(
+                                color: Color.inraText,
+                                name: "状态 TSB / Form%",
+                                detail: "体能 − 疲劳；或这个差值占体能的比例。"
+                            )
+                            principleRow(
+                                color: TrainingLoadPalette.ramp,
+                                name: "坡度",
+                                detail: "体能近 7 天每天的平均变化。"
+                            )
+                        }
 
                         VStack(alignment: .leading, spacing: 7) {
-                            Text("CTL(n) = CTL(n−1) + (TSS(n) − CTL(n−1)) × (1 − e^(−1/42))")
-                            Text("ATL(n) = ATL(n−1) + (TSS(n) − ATL(n−1)) × (1 − e^(−1/7))")
-                            Text("TSB = CTL − ATL")
-                            Text("Form% = (CTL − ATL) ÷ CTL × 100")
-                            Text("坡度 = (CTL(n) − CTL(n−7)) ÷ 7")
+                            formulaRow(
+                                "体能 CTL",
+                                color: TrainingLoadPalette.fitness,
+                                rest: "(n) = CTL(n−1) + (TSS(n) − CTL(n−1)) × (1 − e^(−1/42))"
+                            )
+                            formulaRow(
+                                "疲劳 ATL",
+                                color: TrainingLoadPalette.fatigue,
+                                rest: "(n) = ATL(n−1) + (TSS(n) − ATL(n−1)) × (1 − e^(−1/7))"
+                            )
+                            formulaRow(
+                                "状态 TSB",
+                                color: Color.inraText,
+                                rest: "= CTL − ATL"
+                            )
+                            formulaRow(
+                                "Form%",
+                                color: Color.inraText,
+                                rest: "= (CTL − ATL) ÷ CTL × 100"
+                            )
+                            formulaRow(
+                                "坡度",
+                                color: TrainingLoadPalette.ramp,
+                                rest: "= (CTL(n) − CTL(n−7)) ÷ 7"
+                            )
                         }
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
 
-                        Text("状态区间参考 intervals.icu：高于 +20 是过渡，+5 到 +20 是新鲜，−5 到 +5 是平衡，−30 到 −5 是最佳，低于 −30 是高风险。体能较低时百分比会放大波动。")
+                        Text("状态分区目前没有统一的生理学阈值。这里采用 Joe Friel（2015）给出的绝对 TSB 分区：低于 −30 为高风险，−30 到 −10 为最佳，−10 到 +5 为平衡，+5 到 +25 为新鲜，高于 +25 为过渡。个体差异很大，应结合自己的感受调整。")
                             .font(.footnote)
                             .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        Text("这是训练负荷估算，不是身体机能或医疗诊断。只统计已同步骑行中的 TSS，不包含其他运动、睡眠、HRV、疼痛或生病。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraTertiaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1557,27 +1583,22 @@ struct TrainingLoadSettingsView: View {
                             url: "https://pubmed.ncbi.nlm.nih.gov/16608765/"
                         )
                         reference(
-                            "Allen H, Coggan A. Training and Racing with a Power Meter. 3rd ed. VeloPress; 2019. （Training Stress Score / Performance Manager）"
+                            "Allen H, Coggan A. Training and Racing with a Power Meter. 3rd ed. VeloPress; 2019."
                         )
                         reference(
-                            "TrainingPeaks. Training Stress Scores (TSS) Explained.",
+                            "Friel J. Managing Training Using TSB. 2015.",
                             linkTitle: "查看原文",
-                            url: "https://help.trainingpeaks.com/hc/en-us/articles/204071944-Training-Stress-Scores-TSS-Explained"
+                            url: "https://joefrieltraining.com/managing-training-using-tsb/"
+                        )
+                        reference(
+                            "Friel J. The CTL Ramp Rate. 2015.",
+                            linkTitle: "查看原文",
+                            url: "https://joefrieltraining.com/the-ctl-ramp-rate/"
                         )
                         reference(
                             "Impellizzeri FM, et al. Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls. International Journal of Sports Physiology and Performance. 2020;15(6):907–913.",
                             linkTitle: "PubMed",
                             url: "https://pubmed.ncbi.nlm.nih.gov/32502973/"
-                        )
-                        reference(
-                            "Intervals.icu Forum. Form as a percentage of fitness.",
-                            linkTitle: "查看讨论",
-                            url: "https://forum.intervals.icu/t/form-as-a-percentage-of-fitness/869/38"
-                        )
-                        reference(
-                            "Friel J. Why Ramp Rate is an Important Training Metric. TrainingPeaks.",
-                            linkTitle: "查看原文",
-                            url: "https://www.trainingpeaks.com/learn/articles/why-ramp-rate-is-an-important-training-metric/"
                         )
                     }
                 }
@@ -1589,6 +1610,36 @@ struct TrainingLoadSettingsView: View {
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .navigationTitle("体能设置")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func principleRow(color: Color, name: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 6, height: 6)
+                Text(name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(color)
+            }
+            Text(detail)
+                .font(.footnote)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func formulaRow(_ label: String, color: Color, rest: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(label)
+                .fontWeight(.semibold)
+                .foregroundStyle(color)
+                .fixedSize(horizontal: true, vertical: false)
+            Text(rest)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
     }
 
     private func reference(_ citation: String, linkTitle: String? = nil, url: String? = nil) -> some View {

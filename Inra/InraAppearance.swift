@@ -323,9 +323,9 @@ enum TrainingLoadFormDisplay: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .absolute:
-            return "体能 − 疲劳，单位是训练负荷分。体能较低时更稳定。"
+            return "体能 − 疲劳，单位是训练负荷分。负值越大，近期训练压力相对长期基础越高。"
         case .percent:
-            return "（体能 − 疲劳）÷ 体能。和 ICU 的 Form% 相同，体能低时波动会被放大。"
+            return "（体能 − 疲劳）÷ 体能 × 100。体能较低时，比例波动会被放大。"
         }
     }
 

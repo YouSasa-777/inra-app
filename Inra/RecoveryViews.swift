@@ -476,7 +476,7 @@ struct RecoveryDetailView: View {
                         .foregroundStyle(Color.inraSecondaryText)
                 }
 
-                Text("晨间 = 恢复分 × 0.65 + 睡眠分 × 0.35（限制在 5–95）。当前 = 晨间 − min(55, 清醒小时 × 2 + 今日步数 × 0.002 + 今日 TSS × 0.2)。只是粗略估算；白天的休息回充还没有计入，也不是 Garmin Body Battery。")
+                Text("晨间 = 恢复分 × 0.65 + 睡眠分 × 0.35（限制在 5–95）。当前 = 晨间 − min(55, 清醒小时 × 2 + 今日步数 × 0.002 + 今日 TSS × 0.2)。只是粗略估算；白天的休息回充还没有计入。")
                     .font(.caption)
                     .foregroundStyle(Color.inraSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
