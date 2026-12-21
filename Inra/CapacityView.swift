@@ -248,7 +248,6 @@ private func trainingLoadDateLabel(_ date: Date?) -> String {
 struct CapacityView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var windowDays = 42
-    @State private var showsSettings = false
 
     private let windows = [14, 42, 90]
 
@@ -291,8 +290,8 @@ struct CapacityView: View {
                 .padding(.bottom, 42)
             }
             .overlay(alignment: .topTrailing) {
-                Button {
-                    showsSettings = true
+                NavigationLink {
+                    TrainingLoadSettingsView()
                 } label: {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 16, weight: .semibold))
@@ -315,9 +314,6 @@ struct CapacityView: View {
                 .accessibilityLabel("体能设置")
                 .padding(.trailing, 18)
                 .padding(.top, 9)
-            }
-            .navigationDestination(isPresented: $showsSettings) {
-                TrainingLoadSettingsView()
             }
         }
     }
