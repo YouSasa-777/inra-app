@@ -967,7 +967,7 @@ struct TopGlowSettingsView: View {
             }
             .disabled(!enabled)
 
-            Section("流动速度") {
+            Section {
                 HStack(spacing: 10) {
                     Image(systemName: "tortoise.fill")
                         .font(.caption)
@@ -980,6 +980,8 @@ struct TopGlowSettingsView: View {
                         .foregroundStyle(Color.inraSecondaryText)
                 }
                 .listRowBackground(Color.inraCard)
+            } header: {
+                Text("流动速度")
             } footer: {
                 Text("速度从左侧的静止，到右侧的较快流动；光色会在顶部缓慢地来回流动。")
             }
