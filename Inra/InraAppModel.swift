@@ -627,6 +627,20 @@ final class InraAppModel: ObservableObject {
         UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
     }
 
+    /// Single-pointer / VoiceOver alternative to dragging an enabled sport.
+    @discardableResult
+    func moveActivitySport(_ id: String, by offset: Int) -> Bool {
+        guard offset != 0,
+              let index = activityEnabledSportIDs.firstIndex(of: id) else { return false }
+        let target = index + offset
+        guard activityEnabledSportIDs.indices.contains(target) else { return false }
+        var updated = activityEnabledSportIDs
+        updated.swapAt(index, target)
+        activityEnabledSportIDs = updated
+        UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
+        return true
+    }
+
     // MARK: Summary dashboard layout
 
     func setSummaryModuleSize(_ kind: SummaryModuleKind, size: GridSize) {

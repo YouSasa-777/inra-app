@@ -524,6 +524,7 @@ private struct HealthMetricDetailScreen: View {
     @EnvironmentObject private var model: InraAppModel
     let kind: HealthMetricDetailKind
     @State private var range: TrendRange = .month
+    @State private var showMethod = false
 
     private var assessment: RecoveryAssessment { model.recovery }
 
@@ -593,19 +594,10 @@ private struct HealthMetricDetailScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 heroCard
-                Picker("范围", selection: $range) {
-                    ForEach(TrendRange.allCases) { range in
-                        Text(range.title).tag(range)
-                    }
-                }
-                .pickerStyle(.segmented)
                 chartCard
-                InraCard {
-                    Text(kind.explanation)
-                        .font(.caption)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                insightCard
+                detailCard
+                methodCard
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
@@ -618,21 +610,16 @@ private struct HealthMetricDetailScreen: View {
 
     private var heroCard: some View {
         InraCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: kind.icon)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 34, height: 34)
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(kind.title)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                        Text("来自 APPLE 健康")
-                            .font(.caption2)
-                            .foregroundStyle(Color.inraTertiaryText)
-                    }
+                    Text("来自 APPLE 健康")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
                     Spacer(minLength: 8)
                     if let status {
                         Text(status)
@@ -646,20 +633,113 @@ private struct HealthMetricDetailScreen: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(primaryValue)
-                        .font(.system(size: 50, weight: .semibold, design: .rounded))
+                        .font(.system(size: 54, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Color.inraText)
                     Text(primaryUnit)
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Color.inraSecondaryText)
-                    Spacer(minLength: 8)
-                    Text(primaryCaption)
-                        .font(.caption)
-                        .foregroundStyle(Color.inraSecondaryText)
                 }
 
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(primaryCaption)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                    if let relationLine {
+                        Text("·")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraTertiaryText)
+                        Text(relationLine)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(2)
+                    }
+                }
+            }
+        }
+    }
+
+    private var relationLine: String? {
+        switch kind {
+        case .hrv:
+            guard let ratio = assessment.hrvRatio,
+                  assessment.hrvPosition != .insufficient else { return nil }
+            return String(format: "较 60 天基线 %+.0f%%", (ratio - 1) * 100)
+        case .restingHeartRate:
+            return assessment.restingHRDelta.map {
+                String(format: "较 60 天基线 %+.1f 次/分", $0)
+            }
+        case .sleep:
+            return String(format: "参考时长 %.0f 小时", assessment.sleepReferenceHours)
+        }
+    }
+
+    private var insightCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    Image(systemName: "lightbulb.max.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Text("这意味着什么")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                }
+                Text(insightText)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var insightText: String {
+        switch kind {
+        case .hrv:
+            if assessment.hrvBelowBaselineStreak >= 2 {
+                return "近 7 天中位数已连续 \(assessment.hrvBelowBaselineStreak) 天低于个人基线。先观察恢复、睡眠和主观疲劳，训练安排可以保守一些；这不是医疗诊断。"
+            }
+            if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
+                let direction = ratio >= 1 ? "高" : "低"
+                return "近 7 天中位数比 60 天基线\(direction) \(String(format: "%.0f", abs(ratio - 1) * 100))%。HRV 更适合和自己的基线比较，单日波动不必过度解读。"
+            }
+            return "还需要更多连续天数，才能判断相对于个人基线的位置。"
+        case .restingHeartRate:
+            if let delta = assessment.restingHRDelta {
+                let direction = delta >= 0 ? "高" : "低"
+                return "近期静息心率比 60 天基线\(direction) \(String(format: "%.1f", abs(delta))) 次/分。持续变化更值得关注，单次读数可能受睡眠、压力和训练影响。"
+            }
+            return "还需要更多连续天数，才能判断相对于个人基线的位置。"
+        case .sleep:
+            return "昨夜睡眠 \(primaryValue) 小时，通用参考时长约 \(String(format: "%.0f", assessment.sleepReferenceHours)) 小时。它只是参考，不是你的个人目标。"
+        }
+    }
+
+    private var detailCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("明细")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
                 detailRows
             }
+        }
+    }
+
+    private var methodCard: some View {
+        InraCard {
+            DisclosureGroup(isExpanded: $showMethod) {
+                Text(kind.explanation)
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+            } label: {
+                Label("计算口径与数据说明", systemImage: "doc.text.magnifyingglass")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+            }
+            .tint(Color.inraSecondaryText)
         }
     }
 
@@ -736,8 +816,14 @@ private struct HealthMetricDetailScreen: View {
                         .font(.caption2)
                         .foregroundStyle(Color.inraTertiaryText)
                 }
+                Picker("范围", selection: $range) {
+                    ForEach(TrendRange.allCases) { range in
+                        Text(range.title).tag(range)
+                    }
+                }
+                .pickerStyle(.segmented)
                 if points.isEmpty {
-                    Text("这段时间还没有数据。")
+                    Text("这段时间还没有数据。可以切换更长的范围，或等待下一次 Apple 健康同步。")
                         .font(.footnote)
                         .foregroundStyle(Color.inraSecondaryText)
                         .frame(maxWidth: .infinity, minHeight: 150)
