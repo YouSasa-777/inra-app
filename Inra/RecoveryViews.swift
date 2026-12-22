@@ -970,26 +970,22 @@ struct TrendLineChart: View {
                 }
             }
             .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { value in
-                        guard abs(value.translation.width) >= abs(value.translation.height) else { return }
-                        guard let nearest = chartNearestPoint(
-                            points: points,
-                            atX: value.location.x,
-                            in: proxy.size,
-                            range: range
-                        ) else { return }
-                        if nearest.date != selectedDate {
-                            selectedDate = nearest.date
-                            InraHaptics.selection()
-                        }
-                    }
-            )
+            .chartScrubGesture { location in
+                guard let nearest = chartNearestPoint(
+                    points: points,
+                    atX: location.x,
+                    in: proxy.size,
+                    range: range
+                ) else { return }
+                if nearest.date != selectedDate {
+                    selectedDate = nearest.date
+                    InraHaptics.selection()
+                }
+            }
         }
         .onChange(of: range.rawValue) { _, _ in selectedDate = nil }
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("在图表上按住拖动可查看某天的数值")
+        .accessibilityHint("长按图表后拖动可查看某天的数值")
     }
 
     private func xPosition(for date: Date, in size: CGSize) -> CGFloat {
@@ -1135,28 +1131,24 @@ struct TrendSleepChart: View {
                 }
             }
             .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { value in
-                        guard abs(value.translation.width) >= abs(value.translation.height) else { return }
-                        guard let nearest = chartNearestPoint(
-                            points: points,
-                            atX: value.location.x,
-                            in: proxy.size,
-                            range: range,
-                            plotLeading: 32,
-                            plotInset: 40
-                        ) else { return }
-                        if nearest.date != selectedDate {
-                            selectedDate = nearest.date
-                            InraHaptics.selection()
-                        }
-                    }
-            )
+            .chartScrubGesture { location in
+                guard let nearest = chartNearestPoint(
+                    points: points,
+                    atX: location.x,
+                    in: proxy.size,
+                    range: range,
+                    plotLeading: 32,
+                    plotInset: 40
+                ) else { return }
+                if nearest.date != selectedDate {
+                    selectedDate = nearest.date
+                    InraHaptics.selection()
+                }
+            }
         }
         .onChange(of: range.rawValue) { _, _ in selectedDate = nil }
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("在图表上按住拖动可查看某晚的睡眠时长")
+        .accessibilityHint("长按图表后拖动可查看某晚的睡眠时长")
     }
 
     private func xPosition(for date: Date, in size: CGSize) -> CGFloat {

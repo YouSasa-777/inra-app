@@ -811,19 +811,15 @@ struct TrainingLoadChart: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 8)
-                        .onChanged { value in
-                            guard count > 0,
-                                  abs(value.translation.width) >= abs(value.translation.height) else { return }
-                            let fraction = min(max(value.location.x / max(plotWidth, 1), 0), 1)
-                            let index = min(max(Int((fraction * CGFloat(count - 1)).rounded()), 0), count - 1)
-                            if selectedIndex != index {
-                                selectedIndex = index
-                                InraHaptics.selection()
-                            }
-                        }
-                )
+                .chartScrubGesture { location in
+                    guard count > 0 else { return }
+                    let fraction = min(max(location.x / max(plotWidth, 1), 0), 1)
+                    let index = min(max(Int((fraction * CGFloat(count - 1)).rounded()), 0), count - 1)
+                    if selectedIndex != index {
+                        selectedIndex = index
+                        InraHaptics.selection()
+                    }
+                }
             }
             .frame(height: height)
 
@@ -840,7 +836,7 @@ struct TrainingLoadChart: View {
         }
         .onChange(of: points.count) { _, _ in selectedIndex = nil }
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("在图表上按住横向拖动可查看某天的参数值")
+        .accessibilityHint("长按图表后拖动可查看某天的参数值")
     }
 
     private func formattedValue(_ value: Double) -> String {

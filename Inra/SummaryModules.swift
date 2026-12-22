@@ -1139,25 +1139,21 @@ struct SummaryBodyBatteryDayChart: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 8)
-                        .onChanged { value in
-                            guard abs(value.translation.width) >= abs(value.translation.height) else { return }
-                            let fraction = min(max(value.location.x / max(width, 1), 0), 1)
-                            let target = dayStart.addingTimeInterval(daySpan * Double(fraction))
-                            let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
-                            guard let nearest = candidates.min(by: { lhs, rhs in
-                                let ld = abs(lhs.0.date.timeIntervalSince(target))
-                                let rd = abs(rhs.0.date.timeIntervalSince(target))
-                                if ld == rd { return !lhs.1 && rhs.1 }
-                                return ld < rd
-                            }) else { return }
-                            if selectedDate != nearest.0.date {
-                                selectedDate = nearest.0.date
-                                InraHaptics.selection()
-                            }
-                        }
-                )
+                .chartScrubGesture { location in
+                    let fraction = min(max(location.x / max(width, 1), 0), 1)
+                    let target = dayStart.addingTimeInterval(daySpan * Double(fraction))
+                    let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
+                    guard let nearest = candidates.min(by: { lhs, rhs in
+                        let ld = abs(lhs.0.date.timeIntervalSince(target))
+                        let rd = abs(rhs.0.date.timeIntervalSince(target))
+                        if ld == rd { return !lhs.1 && rhs.1 }
+                        return ld < rd
+                    }) else { return }
+                    if selectedDate != nearest.0.date {
+                        selectedDate = nearest.0.date
+                        InraHaptics.selection()
+                    }
+                }
             }
             HStack {
                 Text("00")
@@ -1172,7 +1168,7 @@ struct SummaryBodyBatteryDayChart: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("全天身体电量走势。实线为已有数据的估算轨迹，虚线为按当前耗电速度推测至午夜的走势。")
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("在图表上按住横向拖动可查看某个时间点的电量")
+        .accessibilityHint("长按图表后拖动可查看某个时间点的电量")
     }
 
     private var selectedReading: (point: TrendPoint, isForecast: Bool)? {
@@ -1391,31 +1387,27 @@ struct SummarySparkline: View {
             }
             .frame(width: width, height: height, alignment: .topLeading)
             .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { value in
-                        guard abs(value.translation.width) >= abs(value.translation.height) else { return }
-                        let sortedPoints = points.sorted { $0.date < $1.date }
-                        guard sortedPoints.count >= 2 else { return }
-                        let firstDate = sortedPoints.first?.date ?? Date()
-                        let dateSpan = max(sortedPoints.last?.date.timeIntervalSince(firstDate) ?? 1, 1)
-                        let fraction = min(max(value.location.x / max(width, 1), 0), 1)
-                        let target = firstDate.addingTimeInterval(dateSpan * Double(fraction))
-                        guard let nearest = sortedPoints.min(by: {
-                            abs($0.date.timeIntervalSince(target)) < abs($1.date.timeIntervalSince(target))
-                        }) else { return }
-                        if selectedDate != nearest.date {
-                            selectedDate = nearest.date
-                            InraHaptics.selection()
-                        }
-                    }
-            )
+            .chartScrubGesture { location in
+                let sortedPoints = points.sorted { $0.date < $1.date }
+                guard sortedPoints.count >= 2 else { return }
+                let firstDate = sortedPoints.first?.date ?? Date()
+                let dateSpan = max(sortedPoints.last?.date.timeIntervalSince(firstDate) ?? 1, 1)
+                let fraction = min(max(location.x / max(width, 1), 0), 1)
+                let target = firstDate.addingTimeInterval(dateSpan * Double(fraction))
+                guard let nearest = sortedPoints.min(by: {
+                    abs($0.date.timeIntervalSince(target)) < abs($1.date.timeIntervalSince(target))
+                }) else { return }
+                if selectedDate != nearest.date {
+                    selectedDate = nearest.date
+                    InraHaptics.selection()
+                }
+            }
         }
         .onChange(of: points.count) { _, _ in selectedDate = nil }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("趋势图")
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("在图表上按住横向拖动可查看某天的数值")
+        .accessibilityHint("长按图表后拖动可查看某天的数值")
     }
 
     private func xPosition(for date: Date, width: CGFloat) -> CGFloat {
