@@ -2858,7 +2858,9 @@ struct RidePullDownRecognizer: UIViewRepresentable {
         probe.isUserInteractionEnabled = false
         probe.backgroundColor = .clear
         probe.onMoveToWindow = { view in
-            Coordinator.attach(from: view, coordinator: context.coordinator)
+            DispatchQueue.main.async {
+                Coordinator.attach(from: view, coordinator: context.coordinator)
+            }
         }
         return probe
     }
@@ -2894,7 +2896,7 @@ struct RidePullDownRecognizer: UIViewRepresentable {
             self.onPullDown = onPullDown
         }
 
-        static func attach(from view: UIView, coordinator: Coordinator) {
+        static func attach(from view: UIView, coordinator: Coordinator, remainingAttempts: Int = 20) {
             var candidate: UIView? = view.superview
             while let current = candidate {
                 if let scroll = current as? UIScrollView {
@@ -2902,6 +2904,11 @@ struct RidePullDownRecognizer: UIViewRepresentable {
                     return
                 }
                 candidate = current.superview
+            }
+            guard remainingAttempts > 0 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak view, weak coordinator] in
+                guard let view, let coordinator else { return }
+                attach(from: view, coordinator: coordinator, remainingAttempts: remainingAttempts - 1)
             }
         }
 
