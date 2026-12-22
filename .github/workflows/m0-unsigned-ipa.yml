@@ -8,6 +8,7 @@ on:
       - "Inra/**"
       - "Inra.xcodeproj/**"
       - "scripts/ci/build-ios-unsigned.sh"
+      - "scripts/ci/test-*.swift"
       - ".github/workflows/m0-unsigned-ipa.yml"
 
 permissions:

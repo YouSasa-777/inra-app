@@ -1,7 +1,7 @@
 # Inra 产品与开发路线图
 
 > **版本：v0.9（产品方向与周期重排）+ 2026-12-22 M2 收口状态更新**  
-> **状态：M0 / M1 / M2 已完成；M3 可信、可读与全量交互进行中（2026-12-22 启动）。** M2 验收见 [M2-RESULT.md](M2-RESULT.md)；M3 进度见 [M3-PROGRESS.md](M3-PROGRESS.md)。  
+> **状态：M0 / M1 / M2 / M3 已完成并通过验收（M3 于 2026-12-22 收口，带非阻塞遗留）。下一步：M4 视觉系统 v2 × 身体 / 运动页重构。** M2 验收见 [M2-RESULT.md](M2-RESULT.md)；M3 验收见 [M3-RESULT.md](M3-RESULT.md)，过程见 [M3-PROGRESS.md](M3-PROGRESS.md)。  
 > 上一版：[v0.8](archive/ROADMAP-v0.8.md) · [竞品调研](COMPETITIVE-RESEARCH-2026-12.md) · [M1 验收](M1-RESULT.md) · [M0 验证](M0-C-RUNBOOK.md)
 
 ## 0. 本版为什么重排
@@ -542,6 +542,7 @@ M2 的**非阻塞遗留**明确记录在 M2-RESULT：Dynamic Type 全量适配�
 
 ## 9. 版本记录
 
+- **2026-12-22 · M3 收口**：Trust 条接入主要指标详情；HRV / 静息心率 / 睡眠 / 摘要微图 / 身体电量 / 训练负荷交互图表真机通过；方向锁定 UIKit 手势修复详情页滚动冲突；本地规则洞察 v1 与每日 / 每周预算 + CI 测试；健康数据访问页与 M3 视觉审计 / 措辞规范；详见 [M3-RESULT.md](M3-RESULT.md)。下一步 M4。
 - **2026-12-22 · M3 启动 + 第一批**：新增 14 天范围、公共 `InraTrustStrip`、可拖动读数的 `TrendLineChart` / `TrendSleepChart`（日期、数值、基线差、触觉、无障碍 value）；真实设备验证 30 天与 14 天 HRV 图拖动读数；详见 [M3-PROGRESS.md](M3-PROGRESS.md)。其余图表、Trust 条全量迁移、规则洞察、隐私地图和视觉审计继续。
 - **2026-12-22 · v0.9 + M2 收口**：完成 M2 验收并新增 [M2-RESULT.md](M2-RESULT.md)、[VERSIONS.md](VERSIONS.md)；补充快照跨天安全和自定义背景下的浅/深色对比度；同阶段引入 frontend-design / ui-ux-pro-max 审阅、二级页面规范 v0.2、HRV 详情样板、移除身体页、运动页编辑与 35 款运动类型、自定义背景性能修复。下一阶段进入 M3。
 - **v0.9 · 2026-12-21**：按新的长期方向重排。新增 M4 视觉系统 v2 与身体/运动重构、M11 Android 1.0、M12 皮肤与主题系统；M3 扩展为全量交互图表，M6 数据联通扩到 Garmin / 迈金 / 华为 / 小米，M9 增加 AI「探察」页面；工期由 21 开发周更新为 37 开发周（含缓冲约 43–45 周）；iOS 个人 1.0 目标顺延至 2027-07 下旬–08 上旬。同日补充：用户提供灵动岛 / 实时活动参考，将“App 内灵动岛式视觉”写入 M4-1a / M4-5 / M9-5 / 5.4，作为「探察」与实时指标卡的主视觉参考。上一版归档为 [v0.8](archive/ROADMAP-v0.8.md)。
