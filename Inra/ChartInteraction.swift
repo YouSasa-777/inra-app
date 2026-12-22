@@ -142,7 +142,7 @@ private struct ChartScrubGestureModifier: ViewModifier {
     let action: (CGPoint) -> Void
 
     func body(content: Content) -> some View {
-        content.gesture(
+        content.simultaneousGesture(
             LongPressGesture(minimumDuration: 0.28)
                 .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
                 .onChanged { value in
