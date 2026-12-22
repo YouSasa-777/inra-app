@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`50c71d5` · `Inra-m4-capacity-gear-signed.ipa`  
-> 真机已完成：睡眠页、骑行详情、原始记录页、训练负荷设置；设置入口的 44pt 命中区修复已真机确认。
+> 当前已安装构建：`d78b260` · `Inra-m4-summary-no-insight-signed.ipa`  
+> 真机已完成：首页移除底部「今日一条」；此前已完成睡眠页、骑行详情、原始记录页、训练负荷设置与设置入口修复。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -216,3 +216,11 @@
   - 主页面只保留「状态显示」设置；
   - CI 构建通过；真机多次点击体能页右上设置入口未打开页面，随后把入口命中区扩大到 44pt（`50c71d5`），复测成功进入「体能设置」；截图 `.downloads/ui-shots/m4-training-settings-v2.png`。
 - 同时保留 RideDetailView 的「数据来源」折叠截图 `.downloads/ui-shots/m4-ride-data-source-collapsed.png`。
+
+## 第十二批：首页移除「今日一条」
+
+提交 `d78b260`，CI run `50990768748` 通过，已安装：
+
+- SummaryView 删除底部 `InraLocalInsightCard` /「今日一条」及对应的本地 insight store 刷新调用；
+- 首页底部现在直接结束于模块列表与状态页脚，不再出现「今日一条 / HRV 高于个人基线」分析卡；
+- 真机滚动到摘要底部截图 `.downloads/ui-shots/m4-summary-no-insight-bottom.png`，确认不再显示该卡。

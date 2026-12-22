@@ -5,6 +5,7 @@
 
 | 日期 | 标记 | 对应 commit | 已安装构建 | 主要改动 | 验证 | 已知问题 / 未完成 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 0.4-m4-summary-no-insight-v0.1 | `d78b260` | `Inra-m4-summary-no-insight-signed.ipa` | 首页摘要移除底部「今日一条」本地 insight 卡及刷新调用 | CI run `50990768748` 通过；真机滚动摘要到底部，确认不再出现今日一条 | 无 |
 | 2026-12-22 | 0.4-m4-settings-entry-v0.2 | `50c71d5` | `Inra-m4-capacity-gear-signed.ipa` | 扩大体能页设置入口命中区至 44pt；包含 `a173206` 的 RawRide 与 TrainingLoadSettings 重构 | CI run `50989797244` 通过；真机成功打开「体能设置」，确认状态显示 + 折叠模型与参考 | 其他设置型二级页的入口与内容仍待逐页核对 |
 | 2026-12-22 | 0.4-m4-raw-settings-v0.1 | `a173206` | `Inra-m4-raw-settings-signed.ipa` | RawRide 原始记录页清理表头与折叠数据说明；TrainingLoadSettings 删除未实现的分析开关，把模型原理与参考文献折叠为「模型与参考」 | CI run `50988957272` 通过；真机验证 RawRide 新页；TrainingSettings 已编译但其入口真机未成功打开，待复测 | 设置页截图与正常进入待确认；其他设置型二级页仍待收口 |
 | 2026-12-22 | 0.4-m4-ride-detail-v0.1 | `83b242c` | `Inra-m4-ride-detail-refactor-signed.ipa` | 骑行详情重构：标准 hero（名称左上 / 日期右上、距离时长）、去 FIT 副标题与重复指标、数据来源与 Trust 折叠 | CI run `50988347181` 通过；真机确认骑行详情新 hero、这次骑行指标网格与折叠数据来源 | RawRideView / TrainingLoadSettingsView 等设置型二级页尚未收口；其他图表胶囊风格未迁移 |
