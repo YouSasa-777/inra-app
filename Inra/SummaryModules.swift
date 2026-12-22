@@ -735,7 +735,8 @@ private struct SummarySizedModuleContent: View {
                 SummaryBodyBatteryDayChart(
                     observed: snapshot.points,
                     forecast: snapshot.forecastPoints,
-                    tint: snapshot.tint
+                    tint: snapshot.tint,
+                    scrubsInsideNavigationLink: true
                 )
                 .frame(height: 140)
                 .padding(.top, 10)
@@ -775,7 +776,8 @@ private struct SummarySizedModuleContent: View {
             SummaryBodyBatteryDayChart(
                 observed: snapshot.points,
                 forecast: snapshot.forecastPoints,
-                tint: snapshot.tint
+                tint: snapshot.tint,
+                scrubsInsideNavigationLink: true
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -965,6 +967,7 @@ struct SummaryBodyBatteryDayChart: View {
     let observed: [TrendPoint]
     let forecast: [TrendPoint]
     let tint: Color
+    var scrubsInsideNavigationLink: Bool = false
     @State private var selectedDate: Date?
 
     var body: some View {
@@ -1139,7 +1142,7 @@ struct SummaryBodyBatteryDayChart: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .chartScrubGesture { location in
+                .chartScrubGesture(inNavigationLink: scrubsInsideNavigationLink) { location in
                     let fraction = min(max(location.x / max(width, 1), 0), 1)
                     let target = dayStart.addingTimeInterval(daySpan * Double(fraction))
                     let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
@@ -1387,7 +1390,7 @@ struct SummarySparkline: View {
             }
             .frame(width: width, height: height, alignment: .topLeading)
             .contentShape(Rectangle())
-            .chartScrubGesture { location in
+            .chartScrubGesture(inNavigationLink: true) { location in
                 let sortedPoints = points.sorted { $0.date < $1.date }
                 guard sortedPoints.count >= 2 else { return }
                 let firstDate = sortedPoints.first?.date ?? Date()

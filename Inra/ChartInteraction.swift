@@ -216,8 +216,33 @@ private struct ChartScrubGestureModifier: ViewModifier {
     }
 }
 
+/// NavigationLink labels still need a SwiftUI gesture: a UIKit overlay above a
+/// link would let the link's tap action fire after a scrubbing drag. These
+/// charts are small summary tiles, so the simpler drag gesture is appropriate.
+private struct LinkedChartScrubGestureModifier: ViewModifier {
+    let action: (CGPoint) -> Void
+
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    guard abs(value.translation.width) >= abs(value.translation.height) else { return }
+                    action(value.location)
+                }
+        )
+    }
+}
+
 extension View {
-    func chartScrubGesture(_ action: @escaping (CGPoint) -> Void) -> some View {
-        modifier(ChartScrubGestureModifier(action: action))
+    @ViewBuilder
+    func chartScrubGesture(
+        inNavigationLink: Bool = false,
+        _ action: @escaping (CGPoint) -> Void
+    ) -> some View {
+        if inNavigationLink {
+            modifier(LinkedChartScrubGestureModifier(action: action))
+        } else {
+            modifier(ChartScrubGestureModifier(action: action))
+        }
     }
 }
