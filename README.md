@@ -42,7 +42,7 @@
 - `Inra/HealthProbeView.swift`：M0 诊断探针（保留，不再作为首页）；`Inra/Inra.entitlements`：HealthKit entitlement。
 - `.github/workflows/m0-unsigned-ipa.yml`、`scripts/ci/build-ios-unsigned.sh`：GitHub Actions `xcode-27` 云端编译未签名 IPA；Impactor 本地签名安装。
 - `Inra/Assets.xcassets/`：默认与备选 App 图标、主题色资源；设计源稿与对照见 [图标设计](design/icon-concepts/)。
-- `Inra/InraPageScaffold.swift`、`InraAppearance.swift`、`AppearanceSettingsViews.swift`：滚动联动标题、无缝磨砂顶部、外观与主题设置。
+- `Inra/InraPageScaffold.swift`、`InraAppearance.swift`、`AppearanceSettingsViews.swift`、`AppearancePresets.swift`：滚动联动标题、无缝磨砂顶部、外观与主题设置；5 个官方外观预设，支持把当前显示模式 / 主题色 / 模块色 / 背景（含自定义图片）保存为个人预设并一键应用。
 
 ## 下一步
 
