@@ -136,19 +136,18 @@ extension InraHaptics {
     }
 }
 
-/// A long-press-then-drag gesture. Keeping the press requirement prevents
-/// chart scrubbing from stealing normal vertical scrolling in ScrollViews.
+/// Shared chart scrub gesture. Only horizontal drags select values; vertical
+/// drags are ignored so the gesture doesn't turn into a readout while a
+/// scrolling gesture begins.
 private struct ChartScrubGestureModifier: ViewModifier {
     let action: (CGPoint) -> Void
 
     func body(content: Content) -> some View {
         content.simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.28)
-                .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+            DragGesture(minimumDistance: 8)
                 .onChanged { value in
-                    if case .second(true, let drag?) = value {
-                        action(drag.location)
-                    }
+                    guard abs(value.translation.width) >= abs(value.translation.height) else { return }
+                    action(value.location)
                 }
         )
     }

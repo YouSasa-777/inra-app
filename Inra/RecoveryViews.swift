@@ -985,7 +985,7 @@ struct TrendLineChart: View {
         }
         .onChange(of: range.rawValue) { _, _ in selectedDate = nil }
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("长按图表后拖动可查看某天的数值")
+        .accessibilityHint("在图表上按住拖动可查看某天的数值")
     }
 
     private func xPosition(for date: Date, in size: CGSize) -> CGFloat {
@@ -1148,7 +1148,7 @@ struct TrendSleepChart: View {
         }
         .onChange(of: range.rawValue) { _, _ in selectedDate = nil }
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("长按图表后拖动可查看某晚的睡眠时长")
+        .accessibilityHint("在图表上按住拖动可查看某晚的睡眠时长")
     }
 
     private func xPosition(for date: Date, in size: CGSize) -> CGFloat {

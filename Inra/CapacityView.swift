@@ -836,7 +836,7 @@ struct TrainingLoadChart: View {
         }
         .onChange(of: points.count) { _, _ in selectedIndex = nil }
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("长按图表后拖动可查看某天的参数值")
+        .accessibilityHint("在图表上按住横向拖动可查看某天的参数值")
     }
 
     private func formattedValue(_ value: Double) -> String {

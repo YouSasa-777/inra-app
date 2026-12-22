@@ -1168,7 +1168,7 @@ struct SummaryBodyBatteryDayChart: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("全天身体电量走势。实线为已有数据的估算轨迹，虚线为按当前耗电速度推测至午夜的走势。")
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("长按图表后拖动可查看某个时间点的电量")
+        .accessibilityHint("在图表上按住横向拖动可查看某个时间点的电量")
     }
 
     private var selectedReading: (point: TrendPoint, isForecast: Bool)? {
@@ -1407,7 +1407,7 @@ struct SummarySparkline: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("趋势图")
         .accessibilityValue(accessibilitySelection)
-        .accessibilityHint("长按图表后拖动可查看某天的数值")
+        .accessibilityHint("在图表上按住拖动可查看某天的数值")
     }
 
     private func xPosition(for date: Date, width: CGFloat) -> CGFloat {
