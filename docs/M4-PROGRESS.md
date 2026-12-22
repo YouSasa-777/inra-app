@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`6dfbc05` · `Inra-m4-ride-zones-signed.ipa`  
-> 真机已完成：骑行详情的 Apple 分区胶囊图、时间/路程横轴、可编辑区间、地图编辑器、顶部同步状态、重排耗能/多图表等。
+> 当前已安装构建：`d018bcf` · `Inra-m4-effort-card-signed.ipa`  
+> 真机已完成：按 Apple 参考图逐像素重做「耗能」卡（原图结构：白标题、青色成绩圆、大号色字、递增斜顶条按 1–10 比例填充；无 sRPE 行/无修改按钮，整卡可点按编辑）。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -407,3 +407,16 @@
 - **右上角同步按钮**：显示「未同步 / 同步中 / 已同步」，已同步用绿色勾；点击直接同步 Apple 健康。未写回时正常写回；已写回时走 `replacingExisting: true`（先移除 Inra 之前写入的 workout 再写入，不新增重复记录）。已在已同步状态点按，观察到「同步中」后回到「已同步」。
 - **验证截图**：`m4-ride-zone-heart-distance.png`、`m4-ride-zones-final-heart.png`、`m4-ride-zone-settings.png`、`m4-ride-zones-effort.png`、`m4-ride-map-editor.png`、`m4-ride-map-edited-top.png`、`m4-ride-sync-running.png`、`m4-ride-sync-resynced.png`。
 - **未完成 / 已知问题**：真机自动化连续下拉屏幕顶部未能触发全屏地图（尝试了 SwiftUI 手势、滚动偏移检测、UIKit 平移观察；均未在 HID 手势下打开）。当前可靠入口为顶部「下拉展开地图」按钮与右上角地图按钮；下拉手势未验证通过。
+
+## 第二十二批：耗能卡按 Apple 原图重做
+
+提交 `d018bcf`，CI run `51083559033` 通过，已安装 `Inra-m4-effort-card-signed.ipa`。
+
+对照 `0_IMG_6889.png` 的旧版「耗能」卡，提取实际像素与尺寸后重做：
+
+- 卡片底色 `#1F1F1F`（Apple 参考图实测；不再沿用之前的深黑）
+- 「耗能 ±」：白色 15pt 标题 + 低对比度 plus-minus，不再有右侧「修改」蓝字
+- 成绩：青色 `#7BE3E4` 的 28pt 圆形底（实测 `#264A46`）+ 20pt 圆体数字，右侧 26pt semibold「很吃力」等标签
+- 指示器：Apple 参考图是 4 根**左低右高、递增斜顶**的条，不是 10 根小胶囊；用 Canvas 按参考图比例绘制，青色部分按 `RPE / 10` 从左向右覆盖，其余为暗灰 `#28282A`
+- 删除卡片内可见的 sRPE/「修改」字样；整张卡是按钮，点按仍打开 RPE 评级页（真机已确认）
+- 真机截图：`.downloads/ui-shots/m4-effort-card-apple-match.png`（7 很吃力，条填充约七成）、`m4-effort-card-tap-edit.png`（点卡进入 RPE 输入）
