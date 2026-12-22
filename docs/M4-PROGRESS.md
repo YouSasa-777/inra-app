@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`8f902ad` · `Inra-m4-battery-thick-drain-signed.ipa`  
-> 真机已完成：Body Battery 详情消耗柱加粗且无间隙、交互读数去掉 `/100`；此前已完成运动自动写回、分时段时间轴、首页与体能页全部胶囊图。
+> 当前已安装构建：`dff205f` · `Inra-m4-general-load-signed.ipa`  
+> 真机已完成：体能页「日常训练负荷」sRPE + 心肺体能 VO₂max；此前已完成自动写回、区间、分时段 Body Battery 与全部胶囊图。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -279,3 +279,21 @@
 - 叠加消耗柱宽度由电量柱的窄宽改为每小时槽宽 `plotWidth / 24 + 0.6`，相邻柱互相压住不再留空；
 - 圆角从胶囊半宽改为 2.2pt，保持粗柱并避免顶部过圆导致视觉空隙；
 - CI run `51017905787` 通过；真机截图 `.downloads/ui-shots/m4-battery-drain-thick-gapless.png`。
+
+## 第十六批：不骑车用户的日常训练负荷
+
+提交 `dff205f`，CI run `51019590136` 通过，已安装：
+
+- 从 Apple 健康读取最近 42 天的非骑行 workout，排除 Inra 自己写回的和骑行记录，避免与 TSS 重复；
+- `HealthWorkoutSummary` 增加 `isStrengthTraining`，`HealthSnapshot` 增加 `recentWorkouts` 与 `vo2Max`，旧缓存兼容；
+- 新增 `GeneralTrainingLoadCalculator`：
+  - 每次运动 RPE 1–10 × 时长（分钟）→ sRPE 负荷；
+  - 近 7 天总量（总 / 有氧操课 / 力量训练分开）与 28 天日均；
+  - 28 天每日 sRPE 胶囊趋势（至少 2 天有评分时显示）；
+  - 无评分运动列出并提示「设置 RPE」，不估算未评分的负荷；
+- 新增 `WorkoutRPEInputSheet`（1–10 选择，支持清除），评分写入本地 `WorkoutRPEStore`，可在行动态修改；
+- 体能源页新增「日常训练负荷」区，始终显示，不依赖骑行 TSS；有 VO₂max 时显示「心肺体能 · VO₂max」卡片，明确与 CTL 分开；
+- 真机验证：Apple Health 读取授权更新为过去 30 天；体能页显示 VO₂max `37.6 mL/kg·min`、最近 5 条力量训练（12/16–12/22）；给 38:14 的今日力量训练设 RPE 6 后，力量负荷 `229 sRPE`、近 7 天 `229` 正确出现；
+- 真机截图：`.downloads/ui-shots/m4-general-load-section.png`、`m4-workout-rpe-sheet.png`、`m4-general-load-rated.png`。
+
+未在本批接入：基于连续心率采样时间的 TRIMP；目前通用负荷采用 sRPE，无需心率区间或功率设备。心肺体能只读 Apple 健康 VO₂max，不做推算。
