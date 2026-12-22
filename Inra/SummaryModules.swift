@@ -1286,123 +1286,119 @@ struct SummarySparkline: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            let allValues = points.map(\.value)
-                + (baseline.map { [$0] } ?? [])
-                + (baselineRange.map { [$0.lowerBound, $0.upperBound] } ?? [])
-            let minimum = allValues.min() ?? 0
-            let maximum = allValues.max() ?? 1
-            let span = max(maximum - minimum, 0.0001)
-            let groups = Dictionary(grouping: points, by: \.segment).sorted { $0.key < $1.key }
-            let sortedPoints = points.sorted { $0.date < $1.date }
-            let firstDate = sortedPoints.first?.date ?? Date()
-            let lastDate = sortedPoints.last?.date ?? firstDate
-            let dateSpan = max(lastDate.timeIntervalSince(firstDate), 1)
             let activePoint = selectedPoint
 
-            func xFor(_ date: Date) -> CGFloat {
-                guard sortedPoints.count >= 2 else { return width / 2 }
-                let fraction = date.timeIntervalSince(firstDate) / dateSpan
-                return width * CGFloat(min(max(fraction, 0), 1))
-            }
-            func yFor(_ value: Double) -> CGFloat {
-                height * (1 - CGFloat((value - minimum) / span))
-            }
-
             ZStack(alignment: .topLeading) {
-                if let baselineRange, baselineRange.upperBound > baselineRange.lowerBound {
-                    let upperY = yFor(baselineRange.upperBound)
-                    let lowerY = yFor(baselineRange.lowerBound)
-                    Rectangle()
-                        .fill(tint.opacity(0.13))
-                        .frame(width: width, height: max(1, lowerY - upperY))
-                        .position(x: width / 2, y: (upperY + lowerY) / 2)
-                }
+                Canvas { context, size in
+                    let allValues = points.map(\.value)
+                        + (baseline.map { [$0] } ?? [])
+                        + (baselineRange.map { [$0.lowerBound, $0.upperBound] } ?? [])
+                    guard let minimum = allValues.min(),
+                          let maximum = allValues.max() else { return }
+                    let span = max(maximum - minimum, 0.0001)
+                    let sortedPoints = points.sorted { $0.date < $1.date }
+                    let firstDate = sortedPoints.first?.date ?? Date()
+                    let lastDate = sortedPoints.last?.date ?? firstDate
+                    let dateSpan = max(lastDate.timeIntervalSince(firstDate), 1)
 
-                if let baseline {
-                    let y = yFor(baseline)
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: width, y: y))
+                    func xFor(_ date: Date) -> CGFloat {
+                        guard sortedPoints.count >= 2 else { return size.width / 2 }
+                        let fraction = date.timeIntervalSince(firstDate) / dateSpan
+                        return size.width * CGFloat(min(max(fraction, 0), 1))
                     }
-                    .stroke(
-                        tint.opacity(0.32),
-                        style: StrokeStyle(lineWidth: 0.7, dash: [3, 3])
-                    )
-                }
+                    func yFor(_ value: Double) -> CGFloat {
+                        size.height * (1 - CGFloat((value - minimum) / span))
+                    }
 
-                ForEach(Array(groups.enumerated()), id: \.offset) { _, entry in
-                    let group = entry.value.sorted { $0.date < $1.date }
-                    if group.count >= 2 {
-                        Path { path in
+                    if let baselineRange, baselineRange.upperBound > baselineRange.lowerBound {
+                        let upperY = yFor(baselineRange.upperBound)
+                        let lowerY = yFor(baselineRange.lowerBound)
+                        context.fill(
+                            Path(CGRect(x: 0, y: upperY, width: size.width, height: max(1, lowerY - upperY))),
+                            with: .color(tint.opacity(0.13))
+                        )
+                    }
+
+                    if let baseline {
+                        let y = yFor(baseline)
+                        var path = Path()
+                        path.move(to: CGPoint(x: 0, y: y))
+                        path.addLine(to: CGPoint(x: size.width, y: y))
+                        context.stroke(
+                            path,
+                            with: .color(tint.opacity(0.32)),
+                            style: StrokeStyle(lineWidth: 0.7, dash: [3, 3])
+                        )
+                    }
+
+                    let groups = Dictionary(grouping: points, by: \.segment)
+                        .values
+                        .map { $0.sorted { $0.date < $1.date } }
+                    for group in groups {
+                        if group.count >= 2 {
+                            var path = Path()
                             for (index, point) in group.enumerated() {
-                                let x = xFor(point.date)
-                                let y = yFor(point.value)
+                                let position = CGPoint(x: xFor(point.date), y: yFor(point.value))
                                 if index == 0 {
-                                    path.move(to: CGPoint(x: x, y: y))
+                                    path.move(to: position)
                                 } else {
-                                    path.addLine(to: CGPoint(x: x, y: y))
+                                    path.addLine(to: position)
                                 }
                             }
+                            context.stroke(
+                                path,
+                                with: .color(tint.opacity(0.9)),
+                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                            )
                         }
-                        .stroke(
-                            tint.opacity(0.9),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                        for point in group {
+                            let position = CGPoint(x: xFor(point.date), y: yFor(point.value))
+                            let dot = Path(ellipseIn: CGRect(x: position.x - 2, y: position.y - 2, width: 4, height: 4))
+                            context.fill(dot, with: .color(tint.opacity(0.9)))
+                        }
+                    }
+
+                    if let activePoint {
+                        let px = xFor(activePoint.date)
+                        let py = yFor(activePoint.value)
+                        var guide = Path()
+                        guide.move(to: CGPoint(x: px, y: 0))
+                        guide.addLine(to: CGPoint(x: px, y: size.height))
+                        context.stroke(
+                            guide,
+                            with: .color(tint.opacity(0.45)),
+                            style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
                         )
-                    } else if let point = group.first {
-                        Circle()
-                            .fill(tint.opacity(0.9))
-                            .frame(width: 4, height: 4)
-                            .position(x: xFor(point.date), y: yFor(point.value))
+                        let ring = Path(ellipseIn: CGRect(x: px - 5, y: py - 5, width: 10, height: 10))
+                        context.stroke(ring, with: .color(tint), style: StrokeStyle(lineWidth: 1.6))
+                        let dot = Path(ellipseIn: CGRect(x: px - 2.2, y: py - 2.2, width: 4.4, height: 4.4))
+                        context.fill(dot, with: .color(tint))
                     }
                 }
 
-                if let lastPoint = sortedPoints.last {
-                    Circle()
-                        .fill(tint)
-                        .frame(width: 5, height: 5)
-                        .position(x: xFor(lastPoint.date), y: yFor(lastPoint.value))
-                }
-
                 if let activePoint {
-                    let x = xFor(activePoint.date)
-                    let y = yFor(activePoint.value)
-                    Path { path in
-                        path.move(to: CGPoint(x: x, y: 0))
-                        path.addLine(to: CGPoint(x: x, y: height))
-                    }
-                    .stroke(tint.opacity(0.45), style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
-                    Circle()
-                        .strokeBorder(tint, lineWidth: 1.6)
-                        .frame(width: 10, height: 10)
-                        .position(x: x, y: y)
-                    Circle()
-                        .fill(tint)
-                        .frame(width: 4.4, height: 4.4)
-                        .position(x: x, y: y)
-                }
-            }
-            .frame(width: width, height: height, alignment: .topLeading)
-            .overlay(alignment: .topLeading) {
-                if let activePoint {
-                    let x = xFor(activePoint.date)
                     ChartScrubReadout(
                         date: activePoint.date,
                         value: valueText(activePoint.value),
                         comparison: comparisonText(activePoint.value)
                     )
                     .position(
-                        x: min(max(x, 86), max(86, width - 86)),
+                        x: min(max(xPosition(for: activePoint.date, width: width), 86), max(86, width - 86)),
                         y: height > 60 ? 18 : height / 2
                     )
                     .allowsHitTesting(false)
                 }
             }
+            .frame(width: width, height: height, alignment: .topLeading)
             .contentShape(Rectangle())
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8)
                     .onChanged { value in
-                        guard abs(value.translation.width) >= abs(value.translation.height),
-                              sortedPoints.count >= 2 else { return }
+                        guard abs(value.translation.width) >= abs(value.translation.height) else { return }
+                        let sortedPoints = points.sorted { $0.date < $1.date }
+                        guard sortedPoints.count >= 2 else { return }
+                        let firstDate = sortedPoints.first?.date ?? Date()
+                        let dateSpan = max(sortedPoints.last?.date.timeIntervalSince(firstDate) ?? 1, 1)
                         let fraction = min(max(value.location.x / max(width, 1), 0), 1)
                         let target = firstDate.addingTimeInterval(dateSpan * Double(fraction))
                         guard let nearest = sortedPoints.min(by: {
@@ -1420,6 +1416,15 @@ struct SummarySparkline: View {
         .accessibilityLabel("趋势图")
         .accessibilityValue(accessibilitySelection)
         .accessibilityHint("在图表上按住横向拖动可查看某天的数值")
+    }
+
+    private func xPosition(for date: Date, width: CGFloat) -> CGFloat {
+        let sorted = points.sorted { $0.date < $1.date }
+        guard sorted.count >= 2 else { return width / 2 }
+        let firstDate = sorted.first?.date ?? Date()
+        let dateSpan = max(sorted.last?.date.timeIntervalSince(firstDate) ?? 1, 1)
+        let fraction = date.timeIntervalSince(firstDate) / dateSpan
+        return width * CGFloat(min(max(fraction, 0), 1))
     }
 
     private func valueText(_ value: Double) -> String {
