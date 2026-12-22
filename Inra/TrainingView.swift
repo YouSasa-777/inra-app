@@ -444,6 +444,8 @@ struct RideDetailView: View {
     @State private var showMapEditor = false
     @State private var currentMapRegion: MKCoordinateRegion?
     @State private var isRideSyncActionRunning = false
+    @State private var rideScrollMinY: CGFloat = 0
+    @State private var rideMapPullArmed = true
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -483,15 +485,25 @@ struct RideDetailView: View {
             .padding(.horizontal, 18)
             .padding(.top, 128)
             .padding(.bottom, 40)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 30).onEnded { value in
-                    guard !showMapEditor,
-                          value.translation.height > 84,
-                          abs(value.translation.width) < 120,
-                          value.startLocation.y < 320 else { return }
-                    openMapEditor()
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: RideDetailScrollOffsetKey.self,
+                        value: proxy.frame(in: .named("rideDetailScroll")).minY
+                    )
                 }
-            )
+            }
+        }
+        .coordinateSpace(name: "rideDetailScroll")
+        .onPreferenceChange(RideDetailScrollOffsetKey.self) { value in
+            rideScrollMinY = value
+            if value > 78, rideMapPullArmed, !showMapEditor {
+                rideMapPullArmed = false
+                openMapEditor()
+            }
+            if value < 8 {
+                rideMapPullArmed = true
+            }
         }
         .background(Color.clear)
         .navigationTitle("")
@@ -2817,6 +2829,13 @@ struct RideMapBackdrop: View {
 
 
 // MARK: - Apple-style ride zone charts
+
+private struct RideDetailScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
 
 enum RideChartXAxis: String, CaseIterable, Identifiable {
     case time
