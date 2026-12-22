@@ -2484,26 +2484,28 @@ struct RideMapBackdrop: View {
     let height: CGFloat
 
     var body: some View {
-        Image(uiImage: image)
-            .resizable()
-            .scaledToFill()
-            .frame(maxWidth: .infinity, alignment: .center)
-            .frame(height: height, alignment: .top)
-            .clipped()
-            .overlay {
-                LinearGradient(
-                    colors: [
-                        Color.black.opacity(0.10),
-                        Color.black.opacity(0.26),
-                        Color.black.opacity(0.82),
-                        Color.black,
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .frame(height: height, alignment: .top)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
+        GeometryReader { proxy in
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: proxy.size.width, height: height, alignment: .top)
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.10),
+                            Color.black.opacity(0.26),
+                            Color.black.opacity(0.82),
+                            Color.black,
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .frame(width: proxy.size.width, height: height, alignment: .top)
+        }
+        .frame(height: height)
+        .ignoresSafeArea(edges: .top)
+        .allowsHitTesting(false)
     }
 }
