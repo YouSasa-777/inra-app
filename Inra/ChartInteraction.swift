@@ -156,7 +156,9 @@ private struct ChartHorizontalPanView: UIViewRepresentable {
         )
         pan.delegate = context.coordinator
         pan.maximumNumberOfTouches = 1
-        pan.cancelsTouchesInView = false
+        // Once a horizontal pan is recognized, cancel the touch in the
+        // enclosing SwiftUI NavigationLink so scrubbing doesn't navigate.
+        pan.cancelsTouchesInView = true
         pan.delaysTouchesBegan = false
         pan.delaysTouchesEnded = false
         view.addGestureRecognizer(pan)
