@@ -1509,6 +1509,16 @@ struct TrainingLoadModelDetailView: View {
                         Text(detail)
                             .font(.system(size: 13))
                             .foregroundStyle(Color.inraSecondaryText)
+                        InraTrustStrip(
+                            source: "Inra 训练负荷模型",
+                            updatedAt: latest.map { InraFormat.shortDate($0.date) },
+                            facts: [
+                                InraTrustFact(label: "带 TSS 骑行", value: "\(analytics.tssRideCount) 次"),
+                                InraTrustFact(label: "同步骑行", value: "\(analytics.totalRideCount) 次"),
+                                InraTrustFact(label: "窗口", value: "42 天"),
+                            ],
+                            badge: analytics.hasEnoughHistory ? analytics.status.title : "数据积累中"
+                        )
                     }
                 }
 

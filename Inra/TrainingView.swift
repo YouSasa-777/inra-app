@@ -580,14 +580,23 @@ struct RideDetailView: View {
                 Text("iGPSPORT 活动 ID \(ride.sourceRideId) · 规范源 \(ride.source)")
                     .font(.caption)
                     .foregroundStyle(Color.inraTertiaryText)
-                if let hash = ride.rawSHA256 {
-                    Text("FIT SHA-256 \(hash.prefix(16))…")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(Color.inraTertiaryText)
-                }
-            }
-        }
-    }
+                  if let hash = ride.rawSHA256 {
+                      Text("FIT SHA-256 \(hash.prefix(16))…")
+                          .font(.caption2.monospaced())
+                          .foregroundStyle(Color.inraTertiaryText)
+                  }
+                  InraTrustStrip(
+                      source: "iGPSPORT 国内站 · 原始 FIT",
+                      updatedAt: InraFormat.shortDate(ride.startAt),
+                      facts: [
+                          InraTrustFact(label: "活动 ID", value: ride.sourceRideId),
+                          InraTrustFact(label: "校验", value: ride.rawSHA256 == nil ? "未记录" : "SHA-256 已保存"),
+                      ],
+                      badge: ride.source
+                  )
+              }
+          }
+      }
 
     private func exportChip(_ title: String, icon: String) -> some View {
         HStack(spacing: 4) {
