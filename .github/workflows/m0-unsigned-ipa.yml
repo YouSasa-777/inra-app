@@ -16,8 +16,10 @@ permissions:
 
 jobs:
   build:
-    # HealthKit workout zones (iOS 27) need the Xcode 27 SDK.
-    runs-on: xcode-27
+    # Use the regular, generally available macOS image. The optional iOS 27
+    # HealthKit workout-zone writeback is compiler-gated in HealthKitWriter
+    # with #if swift(>=6.4); Xcode 26.6 skips only that optional block.
+    runs-on: macos-26
     timeout-minutes: 20
 
     steps:

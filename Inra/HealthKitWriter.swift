@@ -104,6 +104,7 @@ final class HealthKitWriter {
             samplesToAdd.append(contentsOf: group.samples)
         }
 
+#if swift(>=6.4)
         if #available(iOS 27.0, *) {
             if let zoneSettings {
                 do {
@@ -115,6 +116,7 @@ final class HealthKitWriter {
                 warnings.append("没有取得 iGPSPORT 的区间配置，本次未写入心率／功率区间。")
             }
         }
+#endif
 
         try await begin(builder, at: start)
         if !samplesToAdd.isEmpty {
@@ -166,6 +168,7 @@ final class HealthKitWriter {
 
         var heartRateZonesWritten = false
         var powerZonesWritten = false
+#if swift(>=6.4)
         if #available(iOS 27.0, *), let zoneSettings {
             let groups = workout.zoneGroupsByType ?? [:]
             if zoneSettings.hasHeartRateZones,
@@ -179,6 +182,7 @@ final class HealthKitWriter {
                 if !powerZonesWritten { warnings.append("HealthKit 没有生成功率区间。") }
             }
         }
+#endif
 
         return HealthKitWritebackOutcome(
             workoutUUID: workout.uuid,
@@ -388,6 +392,7 @@ final class HealthKitWriter {
         return result
     }
 
+#if swift(>=6.4)
     @available(iOS 27.0, *)
     private func configureZones(
         _ builder: HKWorkoutBuilder,
@@ -417,6 +422,7 @@ final class HealthKitWriter {
             try await builder.setCustomZoneConfiguration(zoneConfiguration, for: type)
         }
     }
+#endif
 
     // MARK: Replacing a workout previously written by Inra
 
