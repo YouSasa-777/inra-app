@@ -29,6 +29,13 @@ jobs:
           chmod +x scripts/ci/build-ios-unsigned.sh
           ./scripts/ci/build-ios-unsigned.sh
 
+      - name: M2 snapshot day-boundary tests
+        if: always()
+        run: |
+          set -euo pipefail
+          swiftc Inra/Models.swift scripts/ci/test-m2-snapshot.swift -o "$RUNNER_TEMP/m2-snapshot-tests"
+          "$RUNNER_TEMP/m2-snapshot-tests"
+
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
