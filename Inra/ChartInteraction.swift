@@ -85,12 +85,15 @@ struct ChartScrubReadout: View {
     let value: String
     var comparison: String? = nil
     var includeTime: Bool = false
+    var timeOnly: Bool = false
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(includeTime
-                ? Self.dateTimeFormatter.string(from: date)
-                : Self.dateFormatter.string(from: date))
+            Text(timeOnly
+                ? Self.timeFormatter.string(from: date)
+                : (includeTime
+                    ? Self.dateTimeFormatter.string(from: date)
+                    : Self.dateFormatter.string(from: date)))
                 .foregroundStyle(Color.inraSecondaryText)
             Text(value)
                 .fontWeight(.semibold)
@@ -126,6 +129,13 @@ struct ChartScrubReadout: View {
         formatter.dateFormat = "M月d日 HH:mm"
         return formatter
     }()
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
 }
 
 extension InraHaptics {
@@ -141,9 +151,10 @@ extension InraHaptics {
 /// vertical pan gesture when a scroll starts over a chart.
 private struct ChartHorizontalPanView: UIViewRepresentable {
     let onChanged: (CGPoint) -> Void
+    let onEnded: () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onChanged: onChanged)
+        Coordinator(onChanged: onChanged, onEnded: onEnded)
     }
 
     func makeUIView(context: Context) -> UIView {
@@ -167,13 +178,16 @@ private struct ChartHorizontalPanView: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context: Context) {
         context.coordinator.onChanged = onChanged
+        context.coordinator.onEnded = onEnded
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var onChanged: (CGPoint) -> Void
+        var onEnded: () -> Void
 
-        init(onChanged: @escaping (CGPoint) -> Void) {
+        init(onChanged: @escaping (CGPoint) -> Void, onEnded: @escaping () -> Void) {
             self.onChanged = onChanged
+            self.onEnded = onEnded
         }
 
         @objc func handlePan(_ recognizer: UIPanGestureRecognizer) {
@@ -181,6 +195,8 @@ private struct ChartHorizontalPanView: UIViewRepresentable {
             switch recognizer.state {
             case .began, .changed:
                 onChanged(recognizer.location(in: view))
+            case .ended, .cancelled, .failed:
+                onEnded()
             default:
                 break
             }
@@ -206,10 +222,11 @@ private struct ChartHorizontalPanView: UIViewRepresentable {
 /// drags fall through to the enclosing ScrollView.
 private struct ChartScrubGestureModifier: ViewModifier {
     let action: (CGPoint) -> Void
+    let onEnded: () -> Void
 
     func body(content: Content) -> some View {
         content.overlay {
-            ChartHorizontalPanView(onChanged: action)
+            ChartHorizontalPanView(onChanged: action, onEnded: onEnded)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityHidden(true)
         }
@@ -221,6 +238,7 @@ private struct ChartScrubGestureModifier: ViewModifier {
 /// charts are small summary tiles, so the simpler drag gesture is appropriate.
 private struct LinkedChartScrubGestureModifier: ViewModifier {
     let action: (CGPoint) -> Void
+    let onEnded: () -> Void
 
     func body(content: Content) -> some View {
         content.simultaneousGesture(
@@ -229,6 +247,7 @@ private struct LinkedChartScrubGestureModifier: ViewModifier {
                     guard abs(value.translation.width) >= abs(value.translation.height) else { return }
                     action(value.location)
                 }
+                .onEnded { _ in onEnded() }
         )
     }
 }
@@ -238,14 +257,15 @@ extension View {
     func chartScrubGesture(
         enabled: Bool = true,
         inNavigationLink: Bool = false,
+        onEnded: @escaping () -> Void = {},
         _ action: @escaping (CGPoint) -> Void
     ) -> some View {
         if !enabled {
             self
         } else if inNavigationLink {
-            modifier(LinkedChartScrubGestureModifier(action: action))
+            modifier(LinkedChartScrubGestureModifier(action: action, onEnded: onEnded))
         } else {
-            modifier(ChartScrubGestureModifier(action: action))
+            modifier(ChartScrubGestureModifier(action: action, onEnded: onEnded))
         }
     }
 }

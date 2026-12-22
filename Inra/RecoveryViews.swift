@@ -970,7 +970,7 @@ struct TrendLineChart: View {
                 }
             }
             .contentShape(Rectangle())
-            .chartScrubGesture { location in
+            .chartScrubGesture(onEnded: { selectedDate = nil }) { location in
                 guard let nearest = chartNearestPoint(
                     points: points,
                     atX: location.x,
@@ -1131,7 +1131,7 @@ struct TrendSleepChart: View {
                 }
             }
             .contentShape(Rectangle())
-            .chartScrubGesture { location in
+            .chartScrubGesture(onEnded: { selectedDate = nil }) { location in
                 guard let nearest = chartNearestPoint(
                     points: points,
                     atX: location.x,

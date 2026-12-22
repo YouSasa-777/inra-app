@@ -970,6 +970,7 @@ struct SummaryBodyBatteryDayChart: View {
     /// Summary tiles keep normal vertical scrolling; the detail page remains
     /// scrubbable through the shared direction-locked chart gesture.
     var allowsScrubbing: Bool = true
+    var modeForDate: ((Date) -> String?)? = nil
     @State private var selectedDate: Date?
 
     var body: some View {
@@ -1133,8 +1134,10 @@ struct SummaryBodyBatteryDayChart: View {
                         ChartScrubReadout(
                             date: activeReading.point.date,
                             value: "\(Int(activeReading.point.value.rounded())) / 100",
-                            comparison: activeReading.isForecast ? "预测" : "已观测",
-                            includeTime: true
+                            comparison: activeReading.isForecast
+                                ? "预测"
+                                : (modeForDate?(activeReading.point.date) ?? "日常清醒"),
+                            timeOnly: true
                         )
                         .position(
                             x: min(max(point.x, 88), max(88, width - 88)),
@@ -1144,7 +1147,7 @@ struct SummaryBodyBatteryDayChart: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .chartScrubGesture(enabled: allowsScrubbing) { location in
+                .chartScrubGesture(enabled: allowsScrubbing, onEnded: { selectedDate = nil }) { location in
                     let fraction = min(max(location.x / max(width, 1), 0), 1)
                     let target = dayStart.addingTimeInterval(daySpan * Double(fraction))
                     let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
@@ -1189,8 +1192,11 @@ struct SummaryBodyBatteryDayChart: View {
 
     private var accessibilitySelection: String {
         guard let selectedReading else { return "未选择时间点，可按住横向拖动查看" }
-        let kind = selectedReading.isForecast ? "预测" : "已观测"
-        return "已选 \(InraFormat.shortDate(selectedReading.point.date))，\(Int(selectedReading.point.value.rounded()))，\(kind)"
+        let mode = selectedReading.isForecast
+            ? "预测"
+            : (modeForDate?(selectedReading.point.date) ?? "日常清醒")
+        let time = selectedReading.point.date.formatted(date: .omitted, time: .shortened)
+        return "已选 \(time)，\(Int(selectedReading.point.value.rounded()))，\(mode)"
     }
 
     private func chartPoint(
@@ -1392,7 +1398,7 @@ struct SummarySparkline: View {
             }
             .frame(width: width, height: height, alignment: .topLeading)
             .contentShape(Rectangle())
-            .chartScrubGesture(inNavigationLink: true) { location in
+            .chartScrubGesture(inNavigationLink: true, onEnded: { selectedDate = nil }) { location in
                 let sortedPoints = points.sorted { $0.date < $1.date }
                 guard sortedPoints.count >= 2 else { return }
                 let firstDate = sortedPoints.first?.date ?? Date()

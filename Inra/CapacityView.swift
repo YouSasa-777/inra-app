@@ -811,7 +811,7 @@ struct TrainingLoadChart: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .chartScrubGesture { location in
+                .chartScrubGesture(onEnded: { selectedIndex = nil }) { location in
                     guard count > 0 else { return }
                     let fraction = min(max(location.x / max(plotWidth, 1), 0), 1)
                     let index = min(max(Int((fraction * CGFloat(count - 1)).rounded()), 0), count - 1)

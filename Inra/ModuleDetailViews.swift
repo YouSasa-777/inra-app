@@ -144,10 +144,20 @@ struct RecoveryScoreSummaryCard: View {
 
 struct BodyBatteryDetailView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var showMethod = false
 
     private var assessment: RecoveryAssessment { model.recovery }
 
+    private var battery: BodyBatteryPresentation? {
+        BodyBatteryPresentation.make(
+            assessment: assessment,
+            health: model.health,
+            rides: model.rides
+        )
+    }
+
     var body: some View {
+        let battery = self.battery
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 InraCard {
@@ -157,37 +167,24 @@ struct BodyBatteryDetailView: View {
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
+                            Text("更新于 \(updatedTimeText)")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraSecondaryText)
                         }
 
                         if let current = assessment.bodyBatteryCurrent {
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
                                 Text("\(current)")
-                                    .font(.system(size: 56, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 60, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(Color.inraText)
                                 Text("/ 100")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(Color.inraSecondaryText)
-                                Spacer(minLength: 8)
-                                if let morning = assessment.bodyBatteryMorning {
-                                    VStack(alignment: .trailing, spacing: 2) {
-                                        Text("晨间起点")
-                                            .font(.caption)
-                                            .foregroundStyle(Color.inraSecondaryText)
-                                        Text("\(morning)")
-                                            .font(.system(size: 24, weight: .semibold, design: .rounded))
-                                            .monospacedDigit()
-                                            .foregroundStyle(Color.inraText)
-                                    }
-                                }
                             }
                             ProgressView(value: Double(current), total: 100)
                                 .tint(Color.accentColor)
-                            if let morning = assessment.bodyBatteryMorning {
-                                Text("晨间 \(morning) → 当前 \(current)")
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(Color.inraSecondaryText)
-                            }
                         } else {
                             Text("还没有可用的身体电量估算")
                                 .font(.system(size: 24, weight: .semibold))
@@ -197,74 +194,85 @@ struct BodyBatteryDetailView: View {
                                 .foregroundStyle(Color.inraSecondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-
-                        InraTrustStrip(
-                            source: "Inra 本机估算",
-                            updatedAt: InraFormat.shortDate(assessment.computedAt),
-                            facts: [
-                                InraTrustFact(label: "置信度", value: assessment.confidence.label),
-                                InraTrustFact(label: "晨间起点", value: assessment.bodyBatteryMorning.map(String.init) ?? "—"),
-                                InraTrustFact(label: "今日步数", value: assessment.batterySteps.map { "\(Int($0.rounded()))" } ?? "—"),
-                            ],
-                            badge: "实验性"
-                        )
                     }
                 }
 
                 if assessment.bodyBatteryTimeline.count >= 2 {
                     InraCard {
-                        VStack(alignment: .leading, spacing: 10) {
-                            InraSectionTitle(title: "全天电量", caption: "实线：已有数据 · 虚线：按当前速度推测")
+                        VStack(alignment: .leading, spacing: 8) {
+                            InraSectionTitle(title: "全天电量")
                             SummaryBodyBatteryDayChart(
                                 observed: assessment.bodyBatteryTimeline,
                                 forecast: assessment.bodyBatteryForecast,
-                                tint: Color.accentColor
+                                tint: Color.accentColor,
+                                modeForDate: { battery?.mode(at: $0) }
                             )
                             .frame(height: 170)
-                            Text("实线是按目前数据回推的今日轨迹，虚线是按当前平均耗电速度外推到午夜的推测。夜间回升段也是模型形状，不是连续测量的电量。")
-                                .font(.caption2)
-                                .foregroundStyle(Color.inraSecondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
+                            if let bars = battery?.bars, bars.contains(where: { $0.drain > 0.01 }) {
+                                BodyBatteryDrainBarChart(bars: bars)
+                                    .frame(height: 46)
+                            }
                         }
                     }
                 }
 
-                if assessment.bodyBatteryCurrent != nil {
+                if let battery, assessment.bodyBatteryCurrent != nil {
                     InraCard {
-                        VStack(alignment: .leading, spacing: 12) {
-                            InraSectionTitle(title: "今日消耗", caption: "从晨间起点到当前估算")
-                            ModuleDetailRow(
-                                title: "清醒时长",
-                                value: assessment.batteryAwakeHours.map { String(format: "%.1f 小时", $0) } ?? "—"
-                            )
-                            ModuleDetailRow(
-                                title: "今日步数",
-                                value: assessment.batterySteps.map { "\(Int($0.rounded())) 步" } ?? "—"
-                            )
-                            ModuleDetailRow(
-                                title: "今日训练",
-                                value: "\(Int(assessment.batteryTodayTSS.rounded())) TSS"
-                            )
-                            if let morning = assessment.bodyBatteryMorning,
-                               let current = assessment.bodyBatteryCurrent {
-                                ModuleDetailRow(title: "今日消耗", value: "\(max(0, morning - current)) 分")
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("电量情况")
+                                .font(.system(size: 20, weight: .semibold))
+                                .tracking(-0.2)
+                                .foregroundStyle(Color.inraText)
+                            ForEach(battery.entries) { entry in
+                                HStack(spacing: 12) {
+                                    Image(systemName: entry.symbol)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(Color.inraSecondaryText)
+                                        .frame(width: 28, height: 28)
+                                        .background(Color.inraField, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                        .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(entry.title)
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundStyle(Color.inraText)
+                                        Text(entry.detail)
+                                            .font(.footnote)
+                                            .monospacedDigit()
+                                            .foregroundStyle(Color.inraSecondaryText)
+                                    }
+                                    Spacer(minLength: 8)
+                                    Text(entry.delta > 0 ? "+\(entry.delta)" : "\(entry.delta)")
+                                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(entry.delta >= 0 ? Color.green : Color.inraText)
+                                }
                             }
                         }
                     }
                 }
 
                 InraCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        InraSectionTitle(title: "估算方式", caption: "实验性 v0")
-                        Text("晨间 = 恢复分 × 0.65 + 睡眠分 × 0.35（限制在 5–95）。当前 = 晨间 − min(55, 清醒小时 × 2 + 今日步数 × 0.002 + 今日 TSS × 0.2)。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("只是粗略估算；白天的休息回充还没有计入。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
+                    DisclosureGroup(isExpanded: $showMethod) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("实验性 v0 估算")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.inraText)
+                            Text("晨间 = 恢复分 × 0.65 + 睡眠分 × 0.35（限制在 5–95）。当前 = 晨间 − min(55, 清醒小时 × 2 + 今日步数 × 0.002 + 今日 TSS × 0.2)。")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text("只是粗略估算；白天的休息回充还没有计入。")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, 8)
+                    } label: {
+                        Label("估算方式", systemImage: "function")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
                     }
+                    .tint(Color.inraSecondaryText)
                 }
             }
             .padding(.horizontal, 18)
@@ -275,8 +283,14 @@ struct BodyBatteryDetailView: View {
         .navigationTitle("身体电量")
         .navigationBarTitleDisplayMode(.inline)
     }
-}
 
+    private var updatedTimeText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: assessment.computedAt)
+    }
+}
 // MARK: - Fatigue
 
 struct FatigueDetailView: View {
