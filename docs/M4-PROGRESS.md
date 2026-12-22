@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`dce061e` · `Inra-m4-cycling-rpe-signed.ipa`  
-> 真机已完成：骑行 RPE + 日常训练负荷（含骑行）；此前已完成自动写回、区间、分时段 Body Battery、全部胶囊图与 VO₂max。
+> 当前已安装构建：`2ae0583` · `Inra-m4-ride-pro-signed.ipa`  
+> 真机已完成：运动详情 Apple 风格重构、专业解耦/漂移/多图表/最佳功率、卡片与指标自定义、可配置分享长图。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -309,3 +309,27 @@
 - 真机截图：`.downloads/ui-shots/m4-cycling-rpe-card.png`、`m4-cycling-rpe-sheet.png`、`m4-cycling-rpe-rated.png`、`m4-general-load-cycling-included.png`。
 
 注意：通用训练负荷的 sRPE 与骑行 TSS 仍是两套口径，不互相换算；骑行同时保留 CTL / ATL / TSB。
+
+## 第十八批：运动详情 Apple 风格 + 专业数据 + 自定义 + 长图分享
+
+提交 `2ae0583`，CI run `51024280560` 通过，已安装：
+
+- **Apple Fitness 风格详情**：
+  - hero 从渐变卡改为深色简洁状态卡：图标 + 骑行名称 + 日期，左下方大号荧光绿距离，右侧时长；
+  - 核心数据改为分色数值网格（功率紫、心率红橙、踏频青、速度蓝、热量粉等），新增最大踏频 / 平均速度 / 最高速度 / 下降 / 平均温度；
+  - RPE 卡继续显示 `RPE 8 · sRPE 465`。
+- **iCU 风格专业内容**：
+  - 多图表：心率 / 功率 / 踏频 / 速度按时间聚合为 54 个胶囊柱窗口，各自带平均读数；
+  - 解耦与漂移：功率-心率散点，前/后半段分别着色并画各自回归线；显示有氧解耦 `+2.4%`、心率漂移 `+2.7%`、功率/心率 `0.93`（前半/后半平均功率与心率，解耦为正表示后半效率下降）；
+  - 最佳功率：5 秒 / 1 分钟 / 5 分钟 / 20 分钟最佳平均功率胶囊柱，按已记录功率样本估算（真机 331 / 303 / 187 / 186 W；与 iCU 的 336 / 306 / 186 / 186 接近）。
+- **右上角自定义按钮（slider 图标）**：
+  - 打开「自定义运动详情」：可开关 8 个卡片（RPE、核心数据、多图表、解耦漂移、最佳功率、逐段数据、数据来源、Apple 健康写回）；
+  - 可开关 15 个核心数值，以及多图表指标（心率 / 功率 / 踏频 / 速度）；
+  - 设置持久化到 `RideDetailPreferences` UserDefaults；真机验证关闭 RPE 卡后卡片消失，再打开恢复。
+- **右上角分享按钮**：
+  - 打开「分享长图」：可选择包含核心数据 / RPE / 多图表 / 解耦漂移 / 最佳功率 / 数据来源；
+  - `ImageRenderer` 生成 390pt 宽深色长图（3x），含标题、距离、时长、所选卡片与图表；
+  - 真机确认自动出现「分享这张长图」，点击弹出 iOS 系统分享面板（AirDrop / 保存到文件等）；生成预览截图 `.downloads/ui-shots/m4-ride-share-preview-charts.png`，系统面板 `.downloads/ui-shots/m4-ride-share-sheet.png`。
+- 真机截图：`m4-ride-pro-top.png`、`m4-ride-pro-charts.png`、`m4-ride-config-sheet.png`、`m4-ride-config-hidden-rpe.png`、`m4-ride-share-options.png`、`m4-ride-share-preview-charts.png`、`m4-ride-share-sheet.png`、`m4-ride-pro-restored.png`。
+
+未在本次实现：iCU 的心率延迟(s)、Z2 解耦、W/kg、功率区间时长分布、FIT 细粒度 W′ / CP；最佳功率与解耦是本地记录样本估算，不是医学或训练处方。
