@@ -402,6 +402,8 @@ private struct ThemeWatercolorCard: View {
 
 struct AppearanceModeSettingsView: View {
     @EnvironmentObject private var model: InraAppModel
+    @AppStorage(InraBackgroundStorage.mainColorKey) private var mainColorHex = ""
+    @AppStorage(InraBackgroundStorage.imageTokenKey) private var imageToken = ""
 
     var body: some View {
         List {
@@ -434,7 +436,13 @@ struct AppearanceModeSettingsView: View {
             } header: {
                 Text("显示模式")
             } footer: {
-                Text("「跟随系统」会随 iPhone 的显示与亮度设置自动切换；也可以固定为浅色或深色。")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("「跟随系统」会随 iPhone 的显示与亮度设置自动切换；也可以固定为浅色或深色。")
+                    if let contrastNote {
+                        Text(contrastNote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
             }
         }
         .listStyle(.insetGrouped)
@@ -448,6 +456,16 @@ struct AppearanceModeSettingsView: View {
         guard mode != model.appearanceMode else { return }
         model.setAppearanceMode(mode)
         InraHaptics.impact(.light, intensity: 0.7)
+    }
+
+    private var contrastNote: String? {
+        if !imageToken.isEmpty {
+            return "当前使用自定义图片：文字会自动按深色背景方案显示，以保证可读。"
+        }
+        guard !mainColorHex.isEmpty, let color = UIColor(inraHex: mainColorHex) else { return nil }
+        return color.inraIsLightBackground
+            ? "当前自定义主色是浅色：文字会自动按浅色表面显示。"
+            : "当前自定义主色是深色：文字会自动按深色表面显示，以保证可读。"
     }
 }
 
@@ -549,6 +567,18 @@ struct AppearanceSettingsView: View {
     var body: some View {
         List {
             Section("外观") {
+                NavigationLink {
+                    AppearancePresetsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "rectangle.stack.fill",
+                        tint: Color.inraAccent,
+                        title: "外观预设",
+                        subtitle: "官方预设 · 保存我的搭配"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
                 NavigationLink {
                     AppearanceModeSettingsView()
                 } label: {

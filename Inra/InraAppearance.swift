@@ -573,4 +573,56 @@ enum InraCustomBackgroundImageStore {
         cachedToken = nil
         cachedImage = nil
     }
+
+    // MARK: Per-preset copies
+
+    private static var presetDirectoryURL: URL {
+        let fileManager = FileManager.default
+        let directory = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("InraPresetBackgrounds", isDirectory: true)
+        try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    private static func presetFileURL(for id: String) -> URL {
+        let safeID = id.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
+        return presetDirectoryURL.appendingPathComponent("\(safeID).jpg")
+    }
+
+    /// Copies the current background image so a later image change cannot
+    /// alter an already-saved appearance preset.
+    static func copyCurrentImageToPreset(id: String) -> Bool {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: fileURL.path) else { return false }
+        let destination = presetFileURL(for: id)
+        do {
+            try? fileManager.removeItem(at: destination)
+            try fileManager.copyItem(at: fileURL, to: destination)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    static func removePresetImage(id: String) {
+        try? FileManager.default.removeItem(at: presetFileURL(for: id))
+    }
+
+    /// Makes a preset's image current again and returns a fresh cache token.
+    static func applyPresetImage(id: String) -> String? {
+        let fileManager = FileManager.default
+        let source = presetFileURL(for: id)
+        guard fileManager.fileExists(atPath: source.path),
+              let image = UIImage(contentsOfFile: source.path) else { return nil }
+        do {
+            try? fileManager.removeItem(at: fileURL)
+            try fileManager.copyItem(at: source, to: fileURL)
+            let token = UUID().uuidString
+            cachedToken = token
+            cachedImage = image
+            return token
+        } catch {
+            return nil
+        }
+    }
 }

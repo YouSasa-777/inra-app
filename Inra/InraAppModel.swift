@@ -66,8 +66,9 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var glowTheme: InraGlowTheme = InraGlowTheme.current
     @Published private(set) var glowIntensity: Double = InraGlowTheme.intensity
     @Published private(set) var glowMotionEnabled: Bool = InraGlowTheme.motionEnabled
-    @Published private(set) var moduleColors: [String: String] = [:]
-    @Published private(set) var moduleBackgroundColors: [String: String] = [:]
+    @Published var moduleColors: [String: String] = [:]
+    @Published var moduleBackgroundColors: [String: String] = [:]
+    @Published var userAppearancePresets: [InraAppearancePreset] = InraAppearancePresetStore.loadUserPresets()
     @Published private(set) var trainingLoadFormDisplay: TrainingLoadFormDisplay = TrainingLoadFormDisplay.current
     @Published private(set) var trainingAnalysisEnabled: Bool = UserDefaults.standard.bool(forKey: "inra.training_load_analysis_enabled.v1")
     @Published private(set) var zoneSettings: WorkoutZoneSettings? = nil
@@ -91,8 +92,8 @@ final class InraAppModel: ObservableObject {
     private var lastAutomaticRefreshAt: Date?
     private static let visibleTabsKey = "inra.visible_tabs.v1"
     private static let zoneSettingsKey = "inra.igpsport.zone_settings.v1"
-    private static let moduleColorsKey = "inra.summary_module_colors.v1"
-    private static let moduleBackgroundColorsKey = "inra.summary_module_background_colors.v1"
+    static let moduleColorsKey = "inra.summary_module_colors.v1"
+    static let moduleBackgroundColorsKey = "inra.summary_module_background_colors.v1"
     private static let activityShowRecentKey = "inra.activity.show_recent.v1"
     private static let activityRecentCountKey = "inra.activity.recent_count.v1"
     private static let activityShowTypesKey = "inra.activity.show_types.v1"
