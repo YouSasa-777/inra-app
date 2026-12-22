@@ -2704,7 +2704,7 @@ enum RideMapSnapshotter {
         let snapshot: MKMapSnapshotter.Snapshot
         do {
             let options = MKMapSnapshotter.Options()
-            options.size = CGSize(width: 480, height: 620)
+            options.size = CGSize(width: 480, height: 930)
             options.scale = 3
             options.traitCollection = UITraitCollection(userInterfaceStyle: .dark)
             options.pointOfInterestFilter = .excludingAll
