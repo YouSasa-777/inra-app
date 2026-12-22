@@ -438,22 +438,31 @@ struct RideDetailView: View {
     @State private var analysis = RidePerformanceAnalysis()
     @State private var mapImage: UIImage?
     @StateObject private var locationProvider = RideLocationProvider()
+    @State private var zonePreferences = RideZonePreferences.load()
+    @State private var showZoneSettings = false
+    @State private var zoneSettingsFocus: RideDetailZoneChartKind?
+    @State private var showMapEditor = false
+    @State private var currentMapRegion: MKCoordinateRegion?
+    @State private var isRideSyncActionRunning = false
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if preferences.usesMapBackground, let mapImage {
-                RideMapBackdrop(image: mapImage, height: 620)
+                RideMapBackdrop(image: mapImage, height: 780)
             }
             ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 heroCard
-                if preferences.showsSection(.effort) {
-                    rpeCard
-                }
                 if preferences.showsSection(.coreMetrics),
                    RideMetricKey.allCases.contains(where: { preferences.showsMetric($0) }) {
                     metricsCard
+                }
+                if preferences.showsSection(.effort) {
+                    rpeCard
+                }
+                if preferences.showsSection(.zoneCharts), detail != nil {
+                    zoneChartsSection
                 }
                 if preferences.showsSection(.timeCharts), !analysis.series.isEmpty {
                     rideTimeChartsCard
@@ -464,9 +473,6 @@ struct RideDetailView: View {
                 if preferences.showsSection(.powerCurve), !analysis.powerCurve.isEmpty {
                     ridePowerCurveCard
                 }
-                if preferences.showsSection(.laps) {
-                    parsedCard
-                }
                 if preferences.showsSection(.source) {
                     sourceCard
                 }
@@ -475,14 +481,49 @@ struct RideDetailView: View {
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.top, 4)
+            .padding(.top, 128)
             .padding(.bottom, 40)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 30).onEnded { value in
+                    guard !showMapEditor,
+                          value.translation.height > 84,
+                          abs(value.translation.width) < 120,
+                          value.startLocation.y < 320 else { return }
+                    openMapEditor()
+                }
+            )
         }
         .background(Color.clear)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    openMapEditor()
+                } label: {
+                    Image(systemName: "map")
+                        .foregroundStyle(Color.white)
+                }
+                .accessibilityLabel("打开地图")
+                Button {
+                    syncRideToHealth()
+                } label: {
+                    HStack(spacing: 4) {
+                        if isRideSyncBusy {
+                            ProgressView()
+                                .controlSize(.mini)
+                                .tint(Color.white)
+                        } else {
+                            Image(systemName: isHealthSynced ? "checkmark.circle.fill" : "arrow.triangle.2.circlepath.circle")
+                                .foregroundStyle(isHealthSynced ? Color(red: 0.741, green: 0.992, blue: 0.310) : Color.white)
+                        }
+                        Text(syncToolbarLabel)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(isHealthSynced ? Color(red: 0.741, green: 0.992, blue: 0.310) : Color.white)
+                    }
+                }
+                .disabled(isRideSyncBusy || model.isWritingBack)
+                .accessibilityLabel("Apple 健康同步：\(syncToolbarLabel)")
                 Button {
                     showConfiguration = true
                 } label: {
@@ -534,11 +575,41 @@ struct RideDetailView: View {
                 mapImage: mapImage
             )
         }
+        .sheet(isPresented: $showZoneSettings) {
+            RideZoneSettingsSheet(
+                preferences: $zonePreferences,
+                ride: currentSummary,
+                restingHeartRate: model.health.restingHeartRate?.value,
+                syncedHeartRateBoundaries: model.zoneSettings?.heartRateBoundaries ?? [],
+                syncedPowerBoundaries: model.zoneSettings?.powerBoundaries ?? [],
+                focus: zoneSettingsFocus
+            )
+            .environment(\.colorScheme, .dark)
+        }
+        .fullScreenCover(isPresented: $showMapEditor) {
+            if let currentMapRegion {
+                RideMapEditorView(
+                    route: routeCoordinates,
+                    initialRegion: currentMapRegion
+                ) { updatedRegion in
+                    RideMapRegionStore.save(updatedRegion, for: ride.id)
+                    self.currentMapRegion = updatedRegion
+                    mapImage = nil
+                    Task { await loadMapImage() }
+                }
+                .environment(\.colorScheme, .dark)
+            } else {
+                Color.black.ignoresSafeArea()
+            }
+        }
         .onChange(of: preferences) { _, newValue in
             newValue.save()
             if newValue.usesMapBackground, mapImage == nil {
                 Task { await loadMapImage() }
             }
+        }
+        .onChange(of: zonePreferences) { _, newValue in
+            newValue.save()
         }
         .task(id: ride.id) {
             guard let loaded = model.rideDetail(id: ride.id) else {
@@ -565,6 +636,21 @@ struct RideDetailView: View {
 
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if preferences.usesMapBackground, mapImage != nil {
+                Button {
+                    openMapEditor()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "chevron.down")
+                        Text("下拉展开地图")
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.58))
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 4)
+                .accessibilityLabel("打开可缩放的地图")
+            }
             Text(ride.displayTitle)
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(Color.white)
@@ -621,29 +707,60 @@ struct RideDetailView: View {
     private func loadMapImage() async {
         guard mapImage == nil else { return }
         let route = routeCoordinates
-        let center: CLLocationCoordinate2D?
-        if route.count >= 2 {
-            center = nil
-        } else {
-            center = await locationProvider.currentCoordinate()
+        var center: CLLocationCoordinate2D?
+        var region = RideMapRegionStore.load(for: ride.id)
+        if region == nil {
+            if route.count >= 2 {
+                region = RideMapSnapshotter.region(for: route)
+            } else {
+                center = await locationProvider.currentCoordinate()
+                if let center {
+                    region = MKCoordinateRegion(
+                        center: center,
+                        span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)
+                    )
+                }
+            }
         }
-        guard let image = await RideMapSnapshotter.make(route: route, center: center) else { return }
+        guard let region else { return }
+        currentMapRegion = region
+        guard let image = await RideMapSnapshotter.make(route: route, center: center, regionOverride: region) else { return }
         mapImage = image
+    }
+
+    private func openMapEditor() {
+        if currentMapRegion == nil {
+            if routeCoordinates.count >= 2 {
+                currentMapRegion = RideMapSnapshotter.region(for: routeCoordinates)
+            } else if let loaded = RideMapRegionStore.load(for: ride.id) {
+                currentMapRegion = loaded
+            } else {
+                Task {
+                    await loadMapImage()
+                    if currentMapRegion != nil { showMapEditor = true }
+                }
+                return
+            }
+        }
+        showMapEditor = true
     }
 
     private var rpeCard: some View {
         let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
         let seconds = currentSummary.durationSec ?? ride.durationSec ?? 0
         let load = rpe.map { Int((Double($0) * max(0, seconds) / 60).rounded()) }
-        let purple = Color(red: 0.698, green: 0.455, blue: 0.984)
+        let teal = Color(red: 0.482, green: 0.890, blue: 0.894)
         return RideAppleCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("运动后 RPE")
+                    Text("耗能")
                         .font(.system(size: 15, weight: .regular))
                         .foregroundStyle(Color.white.opacity(0.6))
+                    Image(systemName: "plusminus")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.4))
                     Spacer(minLength: 8)
-                    Button(rpe == nil ? "设置 RPE" : "修改") {
+                    Button(rpe == nil ? "评级" : "修改") {
                         showRPE = true
                     }
                     .font(.system(size: 15, weight: .semibold))
@@ -651,33 +768,60 @@ struct RideDetailView: View {
                     .buttonStyle(.plain)
                 }
                 if let rpe, let load {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("\(rpe)")
-                            .font(.system(size: 40, weight: .semibold, design: .rounded))
+                            .font(.system(size: 32, weight: .semibold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(purple)
-                            .frame(width: 46, height: 46)
-                            .background(purple.opacity(0.28), in: Circle())
+                            .foregroundStyle(teal)
                         Text(rpeLabel(rpe))
                             .font(.system(size: 26, weight: .semibold))
-                            .foregroundStyle(purple)
-                        Spacer(minLength: 6)
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text("sRPE")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Color.white.opacity(0.5))
-                            Text("\(load)")
-                                .font(.system(size: 26, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white)
+                            .foregroundStyle(teal)
+                        Spacer(minLength: 8)
+                        HStack(alignment: .bottom, spacing: 3) {
+                            ForEach(1...10, id: \.self) { step in
+                                Capsule()
+                                    .fill(step <= rpe ? teal : Color.white.opacity(0.16))
+                                    .frame(width: 3, height: CGFloat(5 + step))
+                            }
                         }
+                        .accessibilityHidden(true)
                     }
+                    Text("sRPE \(load) · \(rpe) × \(Int((seconds / 60).rounded())) 分钟")
+                        .font(.system(size: 13))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white.opacity(0.46))
                 } else {
                     Text("这次骑行有多吃力？")
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.86))
+                    Text("点右上角「评级」，选择 1–10 的主观用力程度。")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.white.opacity(0.46))
                 }
             }
+        }
+    }
+    private var isHealthSynced: Bool {
+        currentSummary.hkWorkoutUUID != nil || currentSummary.writebackStatus == "written"
+    }
+
+    private var isRideSyncBusy: Bool {
+        isRideSyncActionRunning || (model.isWritingBack && model.writebackRideID == ride.id)
+    }
+
+    private var syncToolbarLabel: String {
+        if isRideSyncBusy { return "同步中" }
+        return isHealthSynced ? "已同步" : "未同步"
+    }
+
+    private func syncRideToHealth() {
+        guard !isRideSyncBusy, !model.isWritingBack else { return }
+        Task { @MainActor in
+            isRideSyncActionRunning = true
+            defer { isRideSyncActionRunning = false }
+            let alreadyWritten = isHealthSynced
+            await model.writeRideToHealthKit(id: ride.id, replacingExisting: alreadyWritten)
+            detail = model.rideDetail(id: ride.id)
         }
     }
 
@@ -733,6 +877,46 @@ struct RideDetailView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var zoneChartsSection: some View {
+        let records = detail?.records ?? []
+        let kinds = preferences.orderedZoneCharts.filter(preferences.showsZoneChart)
+        if records.count > 1, !kinds.isEmpty {
+            ForEach(kinds) { kind in
+                zoneChartCard(kind, records: records)
+            }
+        }
+    }
+
+    private func zoneChartCard(_ kind: RideDetailZoneChartKind, records: [RideRecordPoint]) -> some View {
+        let boundaries = RideZoneResolver.boundaries(
+            for: kind,
+            preferences: zonePreferences,
+            ride: currentSummary,
+            restingHeartRate: model.health.restingHeartRate?.value,
+            zoneSettings: model.zoneSettings
+        )
+        let axis = preferences.zoneAxis(for: kind)
+        let data = RideZoneChartData(records: records, kind: kind, axis: axis, boundaries: boundaries)
+        let colors = RideZonePalette.colors(for: kind, zoneCount: boundaries.count + 1)
+        return RideZoneChartCard(
+            kind: kind,
+            data: data,
+            boundaries: boundaries,
+            colors: colors,
+            axis: axis,
+            onAxisChange: { newAxis in
+                var updated = preferences
+                updated.setZoneChartAxis(newAxis, for: kind)
+                preferences = updated
+            },
+            onEditZones: {
+                zoneSettingsFocus = kind
+                showZoneSettings = true
+            }
+        )
     }
 
     private var rideTimeChartsCard: some View {
@@ -1147,10 +1331,10 @@ struct RidePerformanceAnalysis {
 enum RideDetailSection: String, CaseIterable, Identifiable {
     case effort
     case coreMetrics
+    case zoneCharts
     case timeCharts
     case decoupling
     case powerCurve
-    case laps
     case source
     case health
 
@@ -1159,10 +1343,10 @@ enum RideDetailSection: String, CaseIterable, Identifiable {
         switch self {
         case .effort: return "运动后 RPE / sRPE"
         case .coreMetrics: return "核心数据"
+        case .zoneCharts: return "速度 / 心率 / 功率区间图"
         case .timeCharts: return "心率 / 功率 / 多图表"
         case .decoupling: return "解耦与漂移"
         case .powerCurve: return "最佳功率"
-        case .laps: return "逐段数据与导出"
         case .source: return "数据来源"
         case .health: return "Apple 健康写回"
         }
@@ -1171,10 +1355,10 @@ enum RideDetailSection: String, CaseIterable, Identifiable {
         switch self {
         case .effort: return "RPE、sRPE 与修改入口"
         case .coreMetrics: return "功率、心率、踏频、速度等数值网格"
+        case .zoneCharts: return "苹果胶囊柱、时间/路程横轴与自定义区间"
         case .timeCharts: return "按时间聚合的胶囊柱多图表"
         case .decoupling: return "功率心率散点、效率解耦、心率漂移"
         case .powerCurve: return "5 秒 / 1 / 5 / 20 分钟最佳平均功率"
-        case .laps: return "记录数、lap 数、逐段浏览、CSV / JSON"
         case .source: return "iGPSPORT FIT、活动 ID、SHA、Trust"
         case .health: return "写回 Apple 健康与重新写回"
         }
@@ -1248,6 +1432,9 @@ struct RideDetailPreferences: Codable, Equatable {
     var hiddenMetrics: Set<String> = []
     var chartMetrics: Set<String> = Set([RideChartMetric.heartRate.rawValue, RideChartMetric.power.rawValue, RideChartMetric.cadence.rawValue])
     var mapBackgroundEnabled: Bool? = true
+    var zoneChartOrder: [String]? = nil
+    var hiddenZoneCharts: Set<String>? = nil
+    var zoneChartAxes: [String: String]? = nil
 
     private static let key = "inra.ride_detail.preferences.v1"
 
@@ -1262,6 +1449,37 @@ struct RideDetailPreferences: Codable, Equatable {
     }
     var usesMapBackground: Bool {
         mapBackgroundEnabled ?? true
+    }
+    var orderedZoneCharts: [RideDetailZoneChartKind] {
+        let saved = (zoneChartOrder ?? []).compactMap(RideDetailZoneChartKind.init(rawValue:))
+        let unique = saved.reduce(into: [RideDetailZoneChartKind]()) { result, kind in
+            if !result.contains(kind) { result.append(kind) }
+        }
+        return unique + RideDetailZoneChartKind.allCases.filter { !unique.contains($0) }
+    }
+    func showsZoneChart(_ kind: RideDetailZoneChartKind) -> Bool {
+        !(hiddenZoneCharts ?? []).contains(kind.rawValue)
+    }
+    func zoneAxis(for kind: RideDetailZoneChartKind) -> RideChartXAxis {
+        RideChartXAxis(rawValue: zoneChartAxes?[kind.rawValue] ?? "") ?? .time
+    }
+    mutating func setZoneChartAxis(_ axis: RideChartXAxis, for kind: RideDetailZoneChartKind) {
+        var updated = zoneChartAxes ?? [:]
+        updated[kind.rawValue] = axis.rawValue
+        zoneChartAxes = updated
+    }
+    mutating func setZoneChartVisible(_ kind: RideDetailZoneChartKind, visible: Bool) {
+        var updated = hiddenZoneCharts ?? []
+        if visible { updated.remove(kind.rawValue) } else { updated.insert(kind.rawValue) }
+        hiddenZoneCharts = updated
+    }
+    mutating func moveZoneChart(_ kind: RideDetailZoneChartKind, by offset: Int) {
+        var order = orderedZoneCharts
+        guard let index = order.firstIndex(of: kind) else { return }
+        let target = index + offset
+        guard order.indices.contains(target) else { return }
+        order.swapAt(index, target)
+        zoneChartOrder = order.map(\.rawValue)
     }
     mutating func setSection(_ section: RideDetailSection, enabled: Bool) {
         if enabled { hiddenSections.remove(section.rawValue) } else { hiddenSections.insert(section.rawValue) }
@@ -1700,6 +1918,42 @@ struct RideDetailSettingsSheet: View {
                             .padding(.vertical, 3)
                         }
                     }
+                    settingsGroup(title: "区间图表顺序与显示") {
+                        ForEach(preferences.orderedZoneCharts) { kind in
+                            HStack(spacing: 10) {
+                                VStack(spacing: 4) {
+                                    Button {
+                                        var updated = preferences
+                                        updated.moveZoneChart(kind, by: -1)
+                                        preferences = updated
+                                    } label: {
+                                        Image(systemName: "chevron.up")
+                                    }
+                                    Button {
+                                        var updated = preferences
+                                        updated.moveZoneChart(kind, by: 1)
+                                        preferences = updated
+                                    } label: {
+                                        Image(systemName: "chevron.down")
+                                    }
+                                }
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.62))
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("调整\(kind.title)图顺序")
+                                Toggle(isOn: zoneChartVisibilityBinding(kind)) {
+                                    Text(kind.title)
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundStyle(Color.inraText)
+                                }
+                                .tint(Color.accentColor)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        Text("在骑行页的每张图里切换「时间 / 路程」并打开「区间设置」。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
                     settingsGroup(title: "核心数据里显示哪些数值") {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 4) {
                             ForEach(RideMetricKey.allCases) { metric in
@@ -1789,6 +2043,16 @@ struct RideDetailSettingsSheet: View {
             set: { newValue in
                 var updated = preferences
                 updated.mapBackgroundEnabled = newValue
+                preferences = updated
+            }
+        )
+    }
+    private func zoneChartVisibilityBinding(_ kind: RideDetailZoneChartKind) -> Binding<Bool> {
+        Binding(
+            get: { preferences.showsZoneChart(kind) },
+            set: { newValue in
+                var updated = preferences
+                updated.setZoneChartVisible(kind, visible: newValue)
                 preferences = updated
             }
         )
@@ -2434,7 +2698,8 @@ final class RideLocationProvider: NSObject, ObservableObject, CLLocationManagerD
 enum RideMapSnapshotter {
     static func make(
         route: [CLLocationCoordinate2D],
-        center: CLLocationCoordinate2D?
+        center: CLLocationCoordinate2D?,
+        regionOverride: MKCoordinateRegion? = nil
     ) async -> UIImage? {
         let snapshot: MKMapSnapshotter.Snapshot
         do {
@@ -2444,7 +2709,9 @@ enum RideMapSnapshotter {
             options.traitCollection = UITraitCollection(userInterfaceStyle: .dark)
             options.pointOfInterestFilter = .excludingAll
             options.showsBuildings = true
-            if route.count >= 2 {
+            if let regionOverride {
+                options.region = regionOverride
+            } else if route.count >= 2 {
                 options.region = region(for: route)
             } else if let center {
                 options.region = MKCoordinateRegion(
@@ -2499,7 +2766,7 @@ enum RideMapSnapshotter {
         }
     }
 
-    private static func region(for route: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
+    static func region(for route: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
         let latitudes = route.map(\.latitude)
         let longitudes = route.map(\.longitude)
         guard let minLat = latitudes.min(), let maxLat = latitudes.max(),
@@ -2545,5 +2812,876 @@ struct RideMapBackdrop: View {
         .frame(height: height)
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
+    }
+}
+
+
+// MARK: - Apple-style ride zone charts
+
+enum RideChartXAxis: String, CaseIterable, Identifiable {
+    case time
+    case distance
+
+    var id: String { rawValue }
+    var title: String { self == .time ? "时间" : "路程" }
+}
+
+enum RideDetailZoneChartKind: String, CaseIterable, Identifiable, Codable {
+    case speed
+    case heartRate
+    case power
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .speed: return "速度"
+        case .heartRate: return "心率"
+        case .power: return "功率"
+        }
+    }
+    var unit: String {
+        switch self {
+        case .speed: return "公里/时"
+        case .heartRate: return "次/分"
+        case .power: return "瓦"
+        }
+    }
+    var averageColor: Color {
+        switch self {
+        case .speed: return Color(red: 0.482, green: 0.890, blue: 0.894)
+        case .heartRate: return Color(red: 0.918, green: 0.298, blue: 0.184)
+        case .power: return Color(red: 0.741, green: 0.992, blue: 0.310)
+        }
+    }
+    func value(from record: RideRecordPoint) -> Double? {
+        switch self {
+        case .speed: return record.speedMPS.map { $0 * 3.6 }
+        case .heartRate: return record.heartRate
+        case .power: return record.power
+        }
+    }
+    func formatValue(_ value: Double) -> String {
+        self == .speed ? String(format: "%.1f", value) : String(format: "%.0f", value)
+    }
+}
+
+enum RideHeartRateZoneMethod: String, CaseIterable, Identifiable {
+    case synced, reserve, maxHR, lthr, custom
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .synced: return "iGPSPORT 同步区间"
+        case .reserve: return "储备心率（最大 + 静息）"
+        case .maxHR: return "最大心率百分比"
+        case .lthr: return "乳酸阈值心率 LTHR"
+        case .custom: return "自定义分界"
+        }
+    }
+}
+
+enum RidePowerZoneMethod: String, CaseIterable, Identifiable {
+    case synced, custom
+    var id: String { rawValue }
+    var title: String { self == .synced ? "iGPSPORT 同步区间" : "自定义分界" }
+}
+
+enum RideSpeedZoneMethod: String, CaseIterable, Identifiable {
+    case average, custom
+    var id: String { rawValue }
+    var title: String { self == .average ? "按平均速度自动" : "自定义分界" }
+}
+
+struct RideZonePreferences: Codable, Equatable {
+    var heartRateMethod = RideHeartRateZoneMethod.synced.rawValue
+    var maxHeartRate = ""
+    var restingHeartRate = ""
+    var lactateThreshold = ""
+    var customHeartRate = ""
+    var powerMethod = RidePowerZoneMethod.synced.rawValue
+    var customPower = ""
+    var speedMethod = RideSpeedZoneMethod.average.rawValue
+    var customSpeed = ""
+
+    private static let key = "inra.ride_detail.zone_preferences.v1"
+
+    var heartRateZoneMethod: RideHeartRateZoneMethod {
+        RideHeartRateZoneMethod(rawValue: heartRateMethod) ?? .synced
+    }
+    var powerZoneMethod: RidePowerZoneMethod {
+        RidePowerZoneMethod(rawValue: powerMethod) ?? .synced
+    }
+    var speedZoneMethod: RideSpeedZoneMethod {
+        RideSpeedZoneMethod(rawValue: speedMethod) ?? .average
+    }
+
+    static func load() -> RideZonePreferences {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let value = try? JSONDecoder().decode(RideZonePreferences.self, from: data) else { return RideZonePreferences() }
+        return value
+    }
+    func save() {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        UserDefaults.standard.set(data, forKey: Self.key)
+    }
+}
+
+enum RideZonePalette {
+    static let blue = Color(red: 0.345, green: 0.627, blue: 0.941)
+    static let cyan = Color(red: 0.471, green: 0.910, blue: 0.886)
+    static let lime = Color(red: 0.784, green: 0.973, blue: 0.314)
+    static let yellow = Color(red: 0.973, green: 0.878, blue: 0.282)
+    static let orange = Color(red: 0.910, green: 0.533, blue: 0.188)
+    static let pink = Color(red: 0.910, green: 0.188, blue: 0.408)
+    static let magenta = Color(red: 0.847, green: 0.220, blue: 0.816)
+
+    static func colors(for kind: RideDetailZoneChartKind, zoneCount: Int) -> [Color] {
+        let heartRatePalette = [blue, cyan, lime, orange, pink]
+        let powerPalette = [blue, cyan, lime, yellow, orange, pink, magenta]
+        let base: [Color]
+        if kind == .power {
+            base = powerPalette
+        } else if zoneCount <= heartRatePalette.count {
+            base = Array(heartRatePalette.prefix(max(zoneCount, 1)))
+        } else {
+            base = powerPalette
+        }
+        guard zoneCount > 0 else { return [] }
+        if zoneCount <= base.count { return Array(base.prefix(zoneCount)) }
+        return (0..<zoneCount).map { base[$0 % base.count] }
+    }
+}
+
+enum RideZoneResolver {
+    static func boundaries(
+        for kind: RideDetailZoneChartKind,
+        preferences: RideZonePreferences,
+        ride: RideSummary,
+        restingHeartRate: Double?,
+        zoneSettings: WorkoutZoneSettings?
+    ) -> [Double] {
+        switch kind {
+        case .heartRate:
+            return heartRateBoundaries(
+                preferences: preferences,
+                ride: ride,
+                restingHeartRate: restingHeartRate,
+                synced: zoneSettings?.heartRateBoundaries ?? []
+            )
+        case .power:
+            return powerBoundaries(
+                preferences: preferences,
+                ride: ride,
+                synced: zoneSettings?.powerBoundaries ?? []
+            )
+        case .speed:
+            return speedBoundaries(preferences: preferences, ride: ride)
+        }
+    }
+
+    private static func number(_ text: String) -> Double? {
+        let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        return value.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    }
+
+    static func parse(_ text: String) -> [Double] {
+        let parts = text.components(separatedBy: CharacterSet(charactersIn: ",，;； \n\t"))
+        let numbers = parts.compactMap { number($0) }
+        let unique = Array(Set(numbers)).sorted()
+        guard !unique.isEmpty, unique.count <= 8 else { return [] }
+        return unique
+    }
+
+    private static func reserveBoundaries(maxHR: Double, restingHR: Double) -> [Double] {
+        guard maxHR > restingHR else { return [] }
+        let reserve = maxHR - restingHR
+        return [0.6, 0.7, 0.8, 0.9].map { restingHR + $0 * reserve }
+    }
+
+    private static func heartRateBoundaries(
+        preferences: RideZonePreferences,
+        ride: RideSummary,
+        restingHeartRate: Double?,
+        synced: [Double]
+    ) -> [Double] {
+        let maxHR = number(preferences.maxHeartRate) ?? ride.maxHR ?? 190
+        let resting = number(preferences.restingHeartRate) ?? restingHeartRate ?? max(45, min(60, maxHR * 0.32))
+        let fallback: [Double] = synced.count >= 1
+            ? synced
+            : reserveBoundaries(maxHR: maxHR, restingHR: resting)
+        switch preferences.heartRateZoneMethod {
+        case .synced:
+            return synced.isEmpty ? fallback : synced
+        case .reserve:
+            let boundaries = reserveBoundaries(maxHR: maxHR, restingHR: resting)
+            return boundaries.isEmpty ? fallback : boundaries
+        case .maxHR:
+            return [0.6, 0.7, 0.8, 0.9].map { maxHR * $0 }
+        case .lthr:
+            let lthr = number(preferences.lactateThreshold) ?? maxHR * 0.9
+            return [0.81, 0.89, 0.93, 0.99].map { lthr * $0 }
+        case .custom:
+            let custom = parse(preferences.customHeartRate)
+            return custom.isEmpty ? fallback : custom
+        }
+    }
+
+    private static func powerBoundaries(
+        preferences: RideZonePreferences,
+        ride: RideSummary,
+        synced: [Double]
+    ) -> [Double] {
+        let ftp = ride.normalizedPower ?? ride.avgPower ?? 200
+        let fallback = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50].map { ftp * $0 }
+        switch preferences.powerZoneMethod {
+        case .synced:
+            return synced.isEmpty ? fallback : synced
+        case .custom:
+            let custom = parse(preferences.customPower)
+            return custom.isEmpty ? (synced.isEmpty ? fallback : synced) : custom
+        }
+    }
+
+    private static func speedBoundaries(preferences: RideZonePreferences, ride: RideSummary) -> [Double] {
+        let average = (ride.avgSpeedMPS ?? 8) * 3.6
+        let fallback = [0.7, 0.85, 1.0, 1.15].map { average * $0 }
+        switch preferences.speedZoneMethod {
+        case .average:
+            return fallback
+        case .custom:
+            let custom = parse(preferences.customSpeed)
+            return custom.isEmpty ? fallback : custom
+        }
+    }
+
+    static func zoneIndex(value: Double, boundaries: [Double]) -> Int {
+        for (index, boundary) in boundaries.enumerated() where value < boundary { return index }
+        return boundaries.count
+    }
+}
+
+struct RideZoneChartPoint: Identifiable, Equatable {
+    let id: Int
+    let x: Double
+    let value: Double
+}
+
+struct RideZoneChartData {
+    var points: [RideZoneChartPoint] = []
+    var maximum: Double = 0
+    var average: Double = 0
+    var zoneDurations: [Double] = []
+    var maximumX: Double = 0
+    var startDate: Date? = nil
+    var axis: RideChartXAxis = .time
+    var unitLabel: String = ""
+}
+
+extension RideZoneChartData {
+    init(records: [RideRecordPoint], kind: RideDetailZoneChartKind, axis: RideChartXAxis, boundaries: [Double]) {
+        let sorted = records.sorted { $0.timestamp < $1.timestamp }
+        guard let firstDate = sorted.first?.timestamp, let lastDate = sorted.last?.timestamp, lastDate > firstDate else { return }
+        let zoneCount = max(boundaries.count + 1, 1)
+        var durations = [Double](repeating: 0, count: zoneCount)
+        for index in 1..<sorted.count {
+            let dt = sorted[index].timestamp.timeIntervalSince(sorted[index - 1].timestamp)
+            guard dt > 0, dt < 30 else { continue }
+            let value = kind.value(from: sorted[index - 1]) ?? 0
+            let zone = RideZoneResolver.zoneIndex(value: value, boundaries: boundaries)
+            if durations.indices.contains(zone) { durations[zone] += dt }
+        }
+
+        let timeSpan = lastDate.timeIntervalSince(firstDate)
+        let startDistance = sorted.compactMap(\.distanceMeters).first ?? 0
+        let lastDistance = sorted.compactMap(\.distanceMeters).last ?? startDistance
+        let distanceSpan = max(0, lastDistance - startDistance)
+        let span = axis == .time ? timeSpan : distanceSpan
+        guard span > 0 else {
+            self.points = []
+            self.maximum = 0
+            self.average = 0
+            self.zoneDurations = durations
+            self.maximumX = 0
+            self.startDate = axis == .time ? firstDate : nil
+            self.axis = axis
+            self.unitLabel = kind.unit
+            return
+        }
+
+        let bucketCount = 72
+        var sums = [Double](repeating: 0, count: bucketCount)
+        var counts = [Int](repeating: 0, count: bucketCount)
+        var values: [Double] = []
+        for record in sorted {
+            guard let value = kind.value(from: record), value.isFinite, value >= 0 else { continue }
+            let x: Double
+            if axis == .time {
+                x = record.timestamp.timeIntervalSince(firstDate)
+            } else {
+                guard let distance = record.distanceMeters else { continue }
+                x = distance - startDistance
+            }
+            guard x.isFinite, x >= 0, x <= span else { continue }
+            let index = min(bucketCount - 1, max(0, Int(x / span * Double(bucketCount))))
+            sums[index] += value
+            counts[index] += 1
+            values.append(value)
+        }
+        let bucketSpan = span / Double(bucketCount)
+        let builtPoints = (0..<bucketCount).compactMap { index -> RideZoneChartPoint? in
+            guard counts[index] > 0 else { return nil }
+            return RideZoneChartPoint(id: index, x: (Double(index) + 0.5) * bucketSpan, value: sums[index] / Double(counts[index]))
+        }
+        self.points = builtPoints
+        self.maximum = values.max() ?? 0
+        self.average = values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
+        self.zoneDurations = durations
+        self.maximumX = span
+        self.startDate = axis == .time ? firstDate : nil
+        self.axis = axis
+        self.unitLabel = kind.unit
+    }
+}
+
+
+func rideZoneClock(_ seconds: Double) -> String {
+    let total = max(0, Int(seconds.rounded()))
+    if total >= 3600 {
+        return String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+    }
+    return String(format: "%02d:%02d", total / 60, total % 60)
+}
+
+struct RideZoneChartCard: View {
+    let kind: RideDetailZoneChartKind
+    let data: RideZoneChartData
+    let boundaries: [Double]
+    let colors: [Color]
+    let axis: RideChartXAxis
+    let onAxisChange: (RideChartXAxis) -> Void
+    let onEditZones: () -> Void
+
+    private var zoneCount: Int { max(boundaries.count + 1, 1) }
+
+    var body: some View {
+        RideAppleCard {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(kind.title)
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(Color.white)
+                    Spacer(minLength: 8)
+                    if data.maximum > 0 {
+                        Text(kind.formatValue(data.maximum))
+                            .font(.system(size: 15, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.white.opacity(0.55))
+                    }
+                }
+
+                HStack(spacing: 6) {
+                    ForEach(RideChartXAxis.allCases) { option in
+                        Button {
+                            onAxisChange(option)
+                        } label: {
+                            Text(option.title)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(axis == option ? Color.white : Color.white.opacity(0.5))
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 5)
+                                .background(
+                                    axis == option ? Color.white.opacity(0.16) : Color.clear,
+                                    in: Capsule()
+                                )
+                                .overlay {
+                                    Capsule().strokeBorder(Color.white.opacity(axis == option ? 0 : 0.12), lineWidth: 0.6)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(axis == option ? .isSelected : [])
+                    }
+                    Spacer(minLength: 8)
+                    Button {
+                        onEditZones()
+                    } label: {
+                        Label("区间设置", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.68))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("自定义\(kind.title)区间")
+                }
+
+                if data.points.isEmpty {
+                    Text(axis == .distance ? "这条记录里没有可用的路程数据。" : "这条记录里没有可用的\(kind.title)数据。")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color.white.opacity(0.48))
+                        .frame(maxWidth: .infinity, minHeight: 96, alignment: .center)
+                } else {
+                    RideZoneCapsuleChart(kind: kind, data: data, boundaries: boundaries, colors: colors, axis: axis)
+                    Text("平均\(kind.formatValue(data.average)) \(kind.unit)")
+                        .font(.system(size: 13, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(kind.averageColor)
+                        .padding(.top, -4)
+
+                    VStack(spacing: 8) {
+                        ForEach(0..<zoneCount, id: \.self) { zone in
+                            zoneRow(zone)
+                        }
+                    }
+                    .padding(.top, 2)
+
+                    Text("每个\(kind.title)区间的估计时间。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.white.opacity(0.4))
+                        .padding(.top, 1)
+                }
+            }
+        }
+    }
+
+    private func zoneRow(_ zone: Int) -> some View {
+        let color = colors.indices.contains(zone) ? colors[zone] : Color.white.opacity(0.4)
+        let duration = data.zoneDurations.indices.contains(zone) ? data.zoneDurations[zone] : 0
+        return HStack(spacing: 6) {
+            Text("区间\(zone + 1)")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 55, alignment: .leading)
+            Capsule()
+                .fill(color)
+                .frame(width: 29, height: 7)
+            Text(rideZoneClock(duration))
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.white)
+            Spacer(minLength: 6)
+            Text(rangeLabel(zone))
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(Color.white.opacity(0.46))
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(kind.title)区间\(zone + 1)，\(rideZoneClock(duration))，\(rangeLabel(zone))")
+    }
+
+    private func rangeLabel(_ zone: Int) -> String {
+        guard !boundaries.isEmpty else { return "—" }
+        if zone == 0 { return "<\(kind.formatValue(boundaries[0])) \(kind.unit)" }
+        if zone >= boundaries.count { return "\(kind.formatValue(boundaries.last!))+ \(kind.unit)" }
+        return "\(kind.formatValue(boundaries[zone - 1]))–\(kind.formatValue(boundaries[zone])) \(kind.unit)"
+    }
+}
+
+struct RideZoneCapsuleChart: View {
+    let kind: RideDetailZoneChartKind
+    let data: RideZoneChartData
+    let boundaries: [Double]
+    let colors: [Color]
+    let axis: RideChartXAxis
+    @State private var selectedIndex: Int?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            let topPad: CGFloat = 8
+            let bottomPad: CGFloat = 22
+            let leftPad: CGFloat = 2
+            let rightPad: CGFloat = 2
+            let plotWidth = max(1, width - leftPad - rightPad)
+            let plotHeight = max(20, height - topPad - bottomPad)
+            let maximum = max(data.points.map(\.value).max() ?? 1, 1)
+            let slotWidth = plotWidth / CGFloat(max(data.points.count, 1))
+            let barWidth = min(3.6, max(1.5, slotWidth * 0.58))
+            let span = max(data.maximumX, 1)
+
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    let baselineY = topPad + plotHeight
+                    for fraction in [CGFloat(0), 1.0 / 3.0, 2.0 / 3.0, 1.0] {
+                        var line = Path()
+                        let xx = leftPad + plotWidth * fraction
+                        line.move(to: CGPoint(x: xx, y: topPad))
+                        line.addLine(to: CGPoint(x: xx, y: baselineY))
+                        context.stroke(line, with: .color(Color.white.opacity(fraction == 0 ? 0.14 : 0.055)), style: StrokeStyle(lineWidth: 0.6))
+                    }
+                    var bottom = Path()
+                    bottom.move(to: CGPoint(x: leftPad, y: baselineY))
+                    bottom.addLine(to: CGPoint(x: leftPad + plotWidth, y: baselineY))
+                    context.stroke(bottom, with: .color(Color.white.opacity(0.18)), style: StrokeStyle(lineWidth: 0.7))
+
+                    for (index, point) in data.points.enumerated() {
+                        let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
+                        let barHeight = max(2, plotHeight * CGFloat(min(max(point.value / maximum, 0), 1)))
+                        let rect = CGRect(x: xx - barWidth / 2, y: baselineY - barHeight, width: barWidth, height: barHeight)
+                        let zone = RideZoneResolver.zoneIndex(value: point.value, boundaries: boundaries)
+                        let color = colors.indices.contains(zone) ? colors[zone] : Color.white.opacity(0.35)
+                        let dim = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.3
+                        context.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(color.opacity(dim)))
+                    }
+
+                    let labelY = size.height - 6
+                    let anchors: [(Double, UnitPoint)] = [(0, .leading), (span / 2, .center), (span, .trailing)]
+                    for (distance, anchor) in anchors {
+                        let xx = leftPad + plotWidth * CGFloat(min(max(distance / span, 0), 1))
+                        context.draw(
+                            Text(xLabel(distance))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(Color.white.opacity(0.42)),
+                            at: CGPoint(x: xx, y: labelY),
+                            anchor: anchor
+                        )
+                    }
+                }
+                .contentShape(Rectangle())
+                .chartScrubGesture(onEnded: { selectedIndex = nil }) { location in
+                    guard !data.points.isEmpty else { return }
+                    let fraction = min(max((location.x - leftPad) / plotWidth, 0), 0.9999)
+                    let index = min(max(Int(fraction * CGFloat(data.points.count)), 0), data.points.count - 1)
+                    if selectedIndex != index {
+                        selectedIndex = index
+                        InraHaptics.selection()
+                    }
+                }
+
+                if let selectedIndex, data.points.indices.contains(selectedIndex) {
+                    let point = data.points[selectedIndex]
+                    Text("\(xLabel(point.x)) · \(kind.formatValue(point.value)) \(kind.unit)")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.78), in: Capsule())
+                        .padding(.top, 1)
+                        .padding(.leading, 4)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .frame(height: 150)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(kind.title)区间胶囊柱图，\(boundaries.count + 1) 个区间")
+        .accessibilityValue(axis == .time ? "横轴为时间" : "横轴为路程")
+        .accessibilityHint("按住横向拖动查看每一根的数值")
+    }
+
+    private func xLabel(_ x: Double) -> String {
+        if axis == .time, let startDate = data.startDate {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = "HH:mm"
+            return formatter.string(from: startDate.addingTimeInterval(x))
+        }
+        return String(format: "%.1f km", x / 1000)
+    }
+}
+
+// MARK: - Ride zone settings
+
+struct RideZoneSettingsSheet: View {
+    @Binding var preferences: RideZonePreferences
+    let ride: RideSummary
+    let restingHeartRate: Double?
+    let syncedHeartRateBoundaries: [Double]
+    let syncedPowerBoundaries: [Double]
+    let focus: RideDetailZoneChartKind?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let focus {
+                    Section {
+                        Text("正在调整：\(focus.title)图区间")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                }
+                heartRateSection
+                powerSection
+                speedSection
+                Section {
+                    Button("恢复默认区间") {
+                        preferences = RideZonePreferences()
+                    }
+                    .foregroundStyle(Color.white.opacity(0.7))
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("区间设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private var heartRateSection: some View {
+        Section {
+            Picker("划分方式", selection: heartRateMethodBinding) {
+                ForEach(RideHeartRateZoneMethod.allCases) { method in
+                    Text(method.title).tag(method.rawValue)
+                }
+            }
+            if preferences.heartRateZoneMethod == .synced {
+                Text(syncedHeartRateBoundaries.isEmpty
+                     ? "暂未同步到 iGPSPORT 心率区间，将自动回退到储备心率。"
+                     : "使用 iGPSPORT 同步的 \(syncedHeartRateBoundaries.count + 1) 个心率区间。")
+                    .font(.footnote)
+                    .foregroundStyle(Color.white.opacity(0.55))
+            }
+            if preferences.heartRateZoneMethod == .reserve || preferences.heartRateZoneMethod == .maxHR {
+                numberField("最大心率", placeholder: ride.maxHR.map { String(format: "%.0f", $0) } ?? "190", text: textBinding(\.maxHeartRate))
+            }
+            if preferences.heartRateZoneMethod == .reserve {
+                numberField("静息心率", placeholder: restingHeartRate.map { String(format: "%.0f", $0) } ?? "60", text: textBinding(\.restingHeartRate))
+            }
+            if preferences.heartRateZoneMethod == .lthr {
+                numberField("乳酸阈值心率", placeholder: "170", text: textBinding(\.lactateThreshold))
+            }
+            if preferences.heartRateZoneMethod == .custom {
+                TextField("例如 120,140,155,170", text: textBinding(\.customHeartRate))
+                    .keyboardType(.numbersAndPunctuation)
+            }
+            Text("当前分界：\(boundariesText(.heartRate))")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Color.white.opacity(0.46))
+            Text("储备心率 = 静息心率 + 最大心率与静息心率之差 × 60% / 70% / 80% / 90%；LTHR 使用 81% / 89% / 93% / 99%。")
+                .font(.caption2)
+                .foregroundStyle(Color.white.opacity(0.36))
+        } header: {
+            Text("心率区间")
+        }
+    }
+
+    private var powerSection: some View {
+        Section {
+            Picker("划分方式", selection: powerMethodBinding) {
+                ForEach(RidePowerZoneMethod.allCases) { method in
+                    Text(method.title).tag(method.rawValue)
+                }
+            }
+            if preferences.powerZoneMethod == .synced {
+                Text(syncedPowerBoundaries.isEmpty
+                     ? "暂未同步到 iGPSPORT 功率区间，将按 FTP 估算的 7 个区间。"
+                     : "使用 iGPSPORT 同步的 \(syncedPowerBoundaries.count + 1) 个功率区间。")
+                    .font(.footnote)
+                    .foregroundStyle(Color.white.opacity(0.55))
+            }
+            if preferences.powerZoneMethod == .custom {
+                TextField("例如 110,150,185,220,260,320", text: textBinding(\.customPower))
+                    .keyboardType(.numbersAndPunctuation)
+            }
+            Text("当前分界：\(boundariesText(.power))")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Color.white.opacity(0.46))
+        } header: {
+            Text("功率区间")
+        }
+    }
+
+    private var speedSection: some View {
+        Section {
+            Picker("划分方式", selection: speedMethodBinding) {
+                ForEach(RideSpeedZoneMethod.allCases) { method in
+                    Text(method.title).tag(method.rawValue)
+                }
+            }
+            if preferences.speedZoneMethod == .custom {
+                TextField("例如 20,25,30,35", text: textBinding(\.customSpeed))
+                    .keyboardType(.numbersAndPunctuation)
+            } else {
+                Text("使用此骑行平均速度的 70% / 85% / 100% / 115% 作为 5 个区间分界。")
+                    .font(.footnote)
+                    .foregroundStyle(Color.white.opacity(0.55))
+            }
+            Text("当前分界：\(boundariesText(.speed))")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Color.white.opacity(0.46))
+        } header: {
+            Text("速度区间")
+        } footer: {
+            Text("自定义分界用逗号分隔，输入 1–8 个正数，自动按升序分为 2–9 个区间。图表中按住胶囊柱可查看数值。")
+        }
+    }
+
+    private func numberField(_ title: String, placeholder: String, text: Binding<String>) -> some View {
+        HStack {
+            Text(title)
+            Spacer(minLength: 8)
+            TextField(placeholder, text: text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 100)
+        }
+    }
+
+    private func currentBoundaries(_ kind: RideDetailZoneChartKind) -> [Double] {
+        RideZoneResolver.boundaries(
+            for: kind,
+            preferences: preferences,
+            ride: ride,
+            restingHeartRate: restingHeartRate,
+            zoneSettings: WorkoutZoneSettings(
+                heartRateBoundaries: syncedHeartRateBoundaries,
+                powerBoundaries: syncedPowerBoundaries
+            )
+        )
+    }
+
+    private func boundariesText(_ kind: RideDetailZoneChartKind) -> String {
+        currentBoundaries(kind).map { kind.formatValue($0) }.joined(separator: " / ")
+    }
+
+    private func textBinding(_ keyPath: WritableKeyPath<RideZonePreferences, String>) -> Binding<String> {
+        Binding(
+            get: { preferences[keyPath: keyPath] },
+            set: { value in
+                var updated = preferences
+                updated[keyPath: keyPath] = value
+                preferences = updated
+            }
+        )
+    }
+
+    private var heartRateMethodBinding: Binding<String> {
+        Binding(get: { preferences.heartRateMethod }, set: { preferences.heartRateMethod = $0 })
+    }
+    private var powerMethodBinding: Binding<String> {
+        Binding(get: { preferences.powerMethod }, set: { preferences.powerMethod = $0 })
+    }
+    private var speedMethodBinding: Binding<String> {
+        Binding(get: { preferences.speedMethod }, set: { preferences.speedMethod = $0 })
+    }
+}
+
+// MARK: - Interactive ride map editor
+
+private struct StoredRideMapRegion: Codable {
+    let latitude: Double
+    let longitude: Double
+    let latitudeDelta: Double
+    let longitudeDelta: Double
+}
+
+enum RideMapRegionStore {
+    private static func key(for rideID: Int64) -> String {
+        "inra.ride.map_region.v1.\(rideID)"
+    }
+
+    static func load(for rideID: Int64) -> MKCoordinateRegion? {
+        guard let data = UserDefaults.standard.data(forKey: key(for: rideID)),
+              let stored = try? JSONDecoder().decode(StoredRideMapRegion.self, from: data),
+              stored.latitude.isFinite, stored.longitude.isFinite,
+              stored.latitudeDelta.isFinite, stored.longitudeDelta.isFinite,
+              abs(stored.latitude) <= 90, abs(stored.longitude) <= 180,
+              stored.latitudeDelta > 0, stored.longitudeDelta > 0 else { return nil }
+        return MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: stored.latitude, longitude: stored.longitude),
+            span: MKCoordinateSpan(latitudeDelta: stored.latitudeDelta, longitudeDelta: stored.longitudeDelta)
+        )
+    }
+
+    static func save(_ region: MKCoordinateRegion, for rideID: Int64) {
+        guard region.center.latitude.isFinite, region.center.longitude.isFinite,
+              region.span.latitudeDelta.isFinite, region.span.longitudeDelta.isFinite,
+              region.span.latitudeDelta > 0, region.span.longitudeDelta > 0 else { return }
+        let stored = StoredRideMapRegion(
+            latitude: region.center.latitude,
+            longitude: region.center.longitude,
+            latitudeDelta: region.span.latitudeDelta,
+            longitudeDelta: region.span.longitudeDelta
+        )
+        guard let data = try? JSONEncoder().encode(stored) else { return }
+        UserDefaults.standard.set(data, forKey: key(for: rideID))
+    }
+}
+
+struct RideMapEditorView: View {
+    let route: [CLLocationCoordinate2D]
+    let initialRegion: MKCoordinateRegion
+    let onCommit: (MKCoordinateRegion) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var position: MapCameraPosition
+    @State private var editedRegion: MKCoordinateRegion
+
+    init(
+        route: [CLLocationCoordinate2D],
+        initialRegion: MKCoordinateRegion,
+        onCommit: @escaping (MKCoordinateRegion) -> Void
+    ) {
+        self.route = route
+        self.initialRegion = initialRegion
+        self.onCommit = onCommit
+        _position = State(initialValue: .region(initialRegion))
+        _editedRegion = State(initialValue: initialRegion)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .bottom) {
+                Map(position: $position) {
+                    if route.count >= 2 {
+                        MapPolyline(coordinates: route)
+                            .stroke(Color(red: 0.741, green: 0.992, blue: 0.310), lineWidth: 5)
+                    } else {
+                        Annotation("", coordinate: initialRegion.center) {
+                            Circle()
+                                .fill(Color(red: 0.741, green: 0.992, blue: 0.310))
+                                .frame(width: 20, height: 20)
+                                .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 3))
+                                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
+                        }
+                    }
+                }
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted))
+                .mapControls {
+                    MapCompass()
+                    MapScaleView()
+                }
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    editedRegion = context.region
+                }
+
+                VStack(spacing: 9) {
+                    Label("拖动调整位置 · 双指缩放", systemImage: "hand.draw")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.7))
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("使用此地图")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.black)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(Color(red: 0.741, green: 0.992, blue: 0.310), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(14)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+            }
+            .navigationTitle("地图")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+            .onDisappear {
+                onCommit(editedRegion)
+            }
+        }
     }
 }
