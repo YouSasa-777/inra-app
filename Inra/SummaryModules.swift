@@ -975,9 +975,8 @@ struct SummaryBodyBatteryDayChart: View {
 
     var body: some View {
         let calendar = Calendar.current
-        let dayStart = observed.first?.date ?? calendar.startOfDay(for: Date())
-        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)
-            ?? dayStart.addingTimeInterval(86_400)
+        let dayStart = calendar.startOfDay(for: observed.first?.date ?? forecast.first?.date ?? Date())
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
         let daySpan = max(dayEnd.timeIntervalSince(dayStart), 1)
 
         VStack(spacing: 2) {
@@ -985,147 +984,112 @@ struct SummaryBodyBatteryDayChart: View {
                 let width = proxy.size.width
                 let height = proxy.size.height
                 let activeReading = selectedReading
+                let sortedObserved = observed.sorted { $0.date < $1.date }
+                let sortedForecast = forecast.sorted { $0.date < $1.date }
 
-                ZStack {
-                    if observed.count >= 2 {
-                        let area = areaPath(
-                            observed,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
-                        area.fill(
-                            LinearGradient(
-                                colors: [tint.opacity(0.17), tint.opacity(0.015)],
-                                startPoint: .top,
-                                endPoint: .bottom
+                ZStack(alignment: .topLeading) {
+                    Canvas { context, size in
+                        let topPad: CGFloat = 28
+                        let bottomPad: CGFloat = 2
+                        let plotHeight = max(20, size.height - topPad - bottomPad)
+                        let plotWidth = max(20, size.width - 4)
+                        let left: CGFloat = 2
+                        let all = sortedObserved + sortedForecast
+                        let typicalGap = zip(all, all.dropFirst()).map { max($1.date.timeIntervalSince($0.date), 1) }.sorted()
+                        let medianGap = typicalGap.isEmpty ? daySpan / 48 : typicalGap[typicalGap.count / 2]
+                        let slotWidth = plotWidth * CGFloat(medianGap / daySpan)
+                        let barWidth = min(12, max(2, slotWidth * 0.64))
+
+                        func x(_ date: Date) -> CGFloat {
+                            let fraction = min(max(date.timeIntervalSince(dayStart) / daySpan, 0), 1)
+                            return left + plotWidth * CGFloat(fraction)
+                        }
+                        func y(_ value: Double) -> CGFloat {
+                            let level = min(max(value / 100.0, 0), 1)
+                            return topPad + plotHeight * CGFloat(1 - level)
+                        }
+                        func draw(_ point: TrendPoint, isForecast: Bool) {
+                            let xx = x(point.date)
+                            let valueTop = y(point.value)
+                            let rect = CGRect(
+                                x: xx - barWidth / 2,
+                                y: valueTop,
+                                width: barWidth,
+                                height: max(3, size.height - bottomPad - valueTop)
                             )
-                        )
-                        linePath(
-                            observed,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
-                        .stroke(
-                            tint.opacity(0.92),
-                            style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
-                        )
-                    }
-
-                    if forecast.count >= 2 {
-                        linePath(
-                            forecast,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
-                        .stroke(
-                            tint.opacity(0.55),
-                            style: StrokeStyle(
-                                lineWidth: 1.8,
-                                lineCap: .round,
-                                lineJoin: .round,
-                                dash: [5, 4]
+                            let palette = capsuleColors(for: point.value, isForecast: isForecast)
+                            context.fill(
+                                Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                                with: .linearGradient(
+                                    Gradient(colors: palette),
+                                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                                )
                             )
-                        )
+                            if let activeReading, activeReading.point.date == point.date, activeReading.isForecast == isForecast {
+                                context.stroke(
+                                    Path(roundedRect: rect.insetBy(dx: -1.3, dy: -1.3), cornerRadius: barWidth / 2 + 1.3),
+                                    with: .color(Color.white.opacity(0.82)),
+                                    style: StrokeStyle(lineWidth: 1.1)
+                                )
+                            }
+                        }
+
+                        for point in sortedObserved { draw(point, isForecast: false) }
+                        for point in sortedForecast where point.date > (sortedObserved.last?.date ?? .distantPast) {
+                            draw(point, isForecast: true)
+                        }
+
+                        if let activeReading {
+                            let xx = x(activeReading.point.date)
+                            var guide = Path()
+                            guide.move(to: CGPoint(x: xx, y: topPad))
+                            guide.addLine(to: CGPoint(x: xx, y: size.height - bottomPad))
+                            context.stroke(
+                                guide,
+                                with: .color(Color.white.opacity(0.24)),
+                                style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
+                            )
+                        }
                     }
 
-                    if let now = observed.last {
-                        let point = chartPoint(
-                            now,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
-                        Circle()
-                            .fill(tint)
-                            .frame(width: 6, height: 6)
-                            .position(point)
-                    }
-
-                    if let first = observed.first {
-                        let point = chartPoint(
-                            first,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
+                    // Keep only three meaningful labels: start, peak, forecast end.
+                    if let first = sortedObserved.first {
+                        let point = position(first.date, value: first.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(first.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 26, alignment: .center)
-                            .position(x: point.x, y: point.y - 11)
+                            .position(x: max(15, point.x), y: max(12, point.y - 11))
+                            .allowsHitTesting(false)
                     }
-
-                    if let peak = observed.max(by: { $0.value < $1.value }) {
-                        let point = chartPoint(
-                            peak,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
+                    if let peak = sortedObserved.max(by: { $0.value < $1.value }) {
+                        let point = position(peak.date, value: peak.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(peak.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraText)
                             .frame(width: 26, alignment: .center)
-                            .position(x: point.x, y: point.y - 12)
+                            .position(x: point.x, y: max(12, point.y - 12))
+                            .allowsHitTesting(false)
                     }
-
-                    if let last = forecast.last {
-                        let point = chartPoint(
-                            last,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
+                    if let last = sortedForecast.last ?? sortedObserved.last {
+                        let point = position(last.date, value: last.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(last.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 26, alignment: .center)
-                            .position(x: point.x, y: point.y - 11)
-                    }
-
-                    if let activeReading {
-                        let point = chartPoint(
-                            activeReading.point,
-                            width: width,
-                            height: height,
-                            dayStart: dayStart,
-                            daySpan: daySpan
-                        )
-                        Path { path in
-                            path.move(to: CGPoint(x: point.x, y: 8))
-                            path.addLine(to: CGPoint(x: point.x, y: height))
-                        }
-                        .stroke(
-                            Color.inraSecondaryText.opacity(0.45),
-                            style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
-                        )
-                        Circle()
-                            .strokeBorder(tint, lineWidth: 1.6)
-                            .frame(width: 11, height: 11)
-                            .position(point)
-                        Circle()
-                            .fill(tint)
-                            .frame(width: 4.8, height: 4.8)
-                            .position(point)
+                            .position(x: min(max(15, width - 14), point.x), y: max(12, point.y - 11))
+                            .allowsHitTesting(false)
                     }
                 }
                 .overlay(alignment: .topLeading) {
                     if let activeReading {
-                        let point = chartPoint(
-                            activeReading.point,
+                        let point = position(
+                            activeReading.point.date,
+                            value: activeReading.point.value,
                             width: width,
                             height: height,
                             dayStart: dayStart,
@@ -1150,7 +1114,7 @@ struct SummaryBodyBatteryDayChart: View {
                 .chartScrubGesture(enabled: allowsScrubbing, onEnded: { selectedDate = nil }) { location in
                     let fraction = min(max(location.x / max(width, 1), 0), 1)
                     let target = dayStart.addingTimeInterval(daySpan * Double(fraction))
-                    let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
+                    let candidates = sortedObserved.map { ($0, false) } + sortedForecast.map { ($0, true) }
                     guard let nearest = candidates.min(by: { lhs, rhs in
                         let ld = abs(lhs.0.date.timeIntervalSince(target))
                         let rd = abs(rhs.0.date.timeIntervalSince(target))
@@ -1174,7 +1138,7 @@ struct SummaryBodyBatteryDayChart: View {
             .foregroundStyle(Color.inraTertiaryText)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("全天身体电量走势。实线为已有数据的估算轨迹，虚线为按当前耗电速度推测至午夜的走势。")
+        .accessibilityLabel("全天身体电量胶囊柱。实心柱为按时间分段的已有估算，淡色柱为之后按日常清醒速率的外推。")
         .accessibilityValue(accessibilitySelection)
         .accessibilityHint("在图表上按住横向拖动可查看某个时间点的电量")
     }
@@ -1199,76 +1163,36 @@ struct SummaryBodyBatteryDayChart: View {
         return "已选 \(time)，\(Int(selectedReading.point.value.rounded()))，\(mode)"
     }
 
-    private func chartPoint(
-        _ point: TrendPoint,
+    private func capsuleColors(for value: Double, isForecast: Bool) -> [Color] {
+        let top: Color
+        if value >= 60 {
+            top = tint
+        } else if value >= 35 {
+            top = Color(red: 1.0, green: 0.76, blue: 0.35)
+        } else {
+            top = Color(red: 1.0, green: 0.47, blue: 0.38)
+        }
+        return [top.opacity(isForecast ? 0.44 : 0.96), top.opacity(isForecast ? 0.16 : 0.52)]
+    }
+
+    private func position(
+        _ date: Date,
+        value: Double,
         width: CGFloat,
         height: CGFloat,
         dayStart: Date,
         daySpan: TimeInterval
     ) -> CGPoint {
-        let fraction = min(max(point.date.timeIntervalSince(dayStart) / daySpan, 0), 1)
-        let level = min(max(point.value / 100.0, 0), 1)
-        // Keep the plot lower inside the tile so it balances the value block
-        // anchored at the bottom-left instead of crowding the title row.
-        let topPad: CGFloat = 40
+        let fraction = min(max(date.timeIntervalSince(dayStart) / daySpan, 0), 1)
+        let level = min(max(value / 100.0, 0), 1)
+        let topPad: CGFloat = 28
         let bottomPad: CGFloat = 2
         return CGPoint(
-            x: width * CGFloat(fraction),
+            x: 2 + max(20, width - 4) * CGFloat(fraction),
             y: topPad + (height - topPad - bottomPad) * CGFloat(1 - level)
         )
     }
-
-    private func linePath(
-        _ points: [TrendPoint],
-        width: CGFloat,
-        height: CGFloat,
-        dayStart: Date,
-        daySpan: TimeInterval
-    ) -> Path {
-        let sorted = points.sorted { $0.date < $1.date }
-        return Path { path in
-            for (index, point) in sorted.enumerated() {
-                let location = chartPoint(
-                    point,
-                    width: width,
-                    height: height,
-                    dayStart: dayStart,
-                    daySpan: daySpan
-                )
-                if index == 0 {
-                    path.move(to: location)
-                } else {
-                    path.addLine(to: location)
-                }
-            }
-        }
-    }
-
-    private func areaPath(
-        _ points: [TrendPoint],
-        width: CGFloat,
-        height: CGFloat,
-        dayStart: Date,
-        daySpan: TimeInterval
-    ) -> Path {
-        let sorted = points.sorted { $0.date < $1.date }
-        var path = linePath(
-            sorted,
-            width: width,
-            height: height,
-            dayStart: dayStart,
-            daySpan: daySpan
-        )
-        guard let first = sorted.first, let last = sorted.last else { return path }
-        let firstPoint = chartPoint(first, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
-        let lastPoint = chartPoint(last, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
-        path.addLine(to: CGPoint(x: lastPoint.x, y: height))
-        path.addLine(to: CGPoint(x: firstPoint.x, y: height))
-        path.closeSubpath()
-        return path
-    }
 }
-
 // MARK: - Sparkline
 
 struct SummarySparkline: View {
@@ -1302,7 +1226,10 @@ struct SummarySparkline: View {
                         + (baselineRange.map { [$0.lowerBound, $0.upperBound] } ?? [])
                     guard let minimum = allValues.min(),
                           let maximum = allValues.max() else { return }
-                    let span = max(maximum - minimum, 0.0001)
+                    let rawSpan = max(maximum - minimum, max(abs(maximum) * 0.02, 0.0001))
+                    let low = minimum - rawSpan * 0.1
+                    let high = maximum + rawSpan * 0.1
+                    let span = max(high - low, 0.0001)
                     let sortedPoints = points.sorted { $0.date < $1.date }
                     let firstDate = sortedPoints.first?.date ?? Date()
                     let lastDate = sortedPoints.last?.date ?? firstDate
@@ -1314,7 +1241,7 @@ struct SummarySparkline: View {
                         return size.width * CGFloat(min(max(fraction, 0), 1))
                     }
                     func yFor(_ value: Double) -> CGFloat {
-                        size.height * (1 - CGFloat((value - minimum) / span))
+                        size.height * (1 - CGFloat(min(max((value - low) / span, 0), 1)))
                     }
 
                     if let baselineRange, baselineRange.upperBound > baselineRange.lowerBound {
@@ -1322,64 +1249,50 @@ struct SummarySparkline: View {
                         let lowerY = yFor(baselineRange.lowerBound)
                         context.fill(
                             Path(CGRect(x: 0, y: upperY, width: size.width, height: max(1, lowerY - upperY))),
-                            with: .color(tint.opacity(0.13))
+                            with: .color(tint.opacity(0.10))
                         )
                     }
 
-                    if let baseline {
-                        let y = yFor(baseline)
-                        var path = Path()
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: size.width, y: y))
-                        context.stroke(
-                            path,
-                            with: .color(tint.opacity(0.32)),
-                            style: StrokeStyle(lineWidth: 0.7, dash: [3, 3])
+                    let gaps = zip(sortedPoints, sortedPoints.dropFirst()).map { max($1.date.timeIntervalSince($0.date), 1) }.sorted()
+                    let medianGap = gaps.isEmpty ? dateSpan : gaps[gaps.count / 2]
+                    let barWidth = min(10, max(1.5, size.width * CGFloat(medianGap / dateSpan) * 0.58))
+                    for point in sortedPoints {
+                        let xx = xFor(point.date)
+                        let top = yFor(point.value)
+                        let rect = CGRect(
+                            x: xx - barWidth / 2,
+                            y: top,
+                            width: barWidth,
+                            height: max(2.5, size.height - top)
                         )
-                    }
-
-                    let groups = Dictionary(grouping: points, by: \.segment)
-                        .values
-                        .map { $0.sorted { $0.date < $1.date } }
-                    for group in groups {
-                        if group.count >= 2 {
-                            var path = Path()
-                            for (index, point) in group.enumerated() {
-                                let position = CGPoint(x: xFor(point.date), y: yFor(point.value))
-                                if index == 0 {
-                                    path.move(to: position)
-                                } else {
-                                    path.addLine(to: position)
-                                }
-                            }
-                            context.stroke(
-                                path,
-                                with: .color(tint.opacity(0.9)),
-                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                        let opacity = activePoint?.date == point.date ? 1.0 : 0.88
+                        context.fill(
+                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                            with: .linearGradient(
+                                Gradient(colors: [tint.opacity(opacity), tint.opacity(opacity * 0.42)]),
+                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
                             )
-                        }
-                        for point in group {
-                            let position = CGPoint(x: xFor(point.date), y: yFor(point.value))
-                            let dot = Path(ellipseIn: CGRect(x: position.x - 2, y: position.y - 2, width: 4, height: 4))
-                            context.fill(dot, with: .color(tint.opacity(0.9)))
+                        )
+                        if activePoint?.date == point.date {
+                            context.stroke(
+                                Path(roundedRect: rect.insetBy(dx: -1.1, dy: -1.1), cornerRadius: barWidth / 2 + 1.1),
+                                with: .color(Color.white.opacity(0.78)),
+                                style: StrokeStyle(lineWidth: 1)
+                            )
                         }
                     }
 
                     if let activePoint {
                         let px = xFor(activePoint.date)
-                        let py = yFor(activePoint.value)
                         var guide = Path()
                         guide.move(to: CGPoint(x: px, y: 0))
                         guide.addLine(to: CGPoint(x: px, y: size.height))
                         context.stroke(
                             guide,
-                            with: .color(tint.opacity(0.45)),
+                            with: .color(Color.white.opacity(0.3)),
                             style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
                         )
-                        let ring = Path(ellipseIn: CGRect(x: px - 5, y: py - 5, width: 10, height: 10))
-                        context.stroke(ring, with: .color(tint), style: StrokeStyle(lineWidth: 1.6))
-                        let dot = Path(ellipseIn: CGRect(x: px - 2.2, y: py - 2.2, width: 4.4, height: 4.4))
-                        context.fill(dot, with: .color(tint))
                     }
                 }
 
@@ -1416,7 +1329,7 @@ struct SummarySparkline: View {
         }
         .onChange(of: points.count) { _, _ in selectedDate = nil }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("趋势图")
+        .accessibilityLabel("胶囊趋势图")
         .accessibilityValue(accessibilitySelection)
         .accessibilityHint("在图表上按住拖动可查看某天的数值")
     }

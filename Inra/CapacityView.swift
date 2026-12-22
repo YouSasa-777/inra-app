@@ -738,41 +738,38 @@ struct TrainingLoadChart: View {
                         )
                     }
 
-                    ForEach(Array(series.enumerated()), id: \.offset) { _, line in
-                        if line.fillOpacity > 0 {
-                            areaPath(line.values, plotWidth: plotWidth, height: chartHeight)
-                                .fill(line.color.opacity(line.fillOpacity))
-                        }
-                        if zones.isEmpty {
-                            linePath(line.values, plotWidth: plotWidth, height: chartHeight)
-                                .stroke(
-                                    line.color,
-                                    style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                                )
-                        } else {
-                            ForEach(0..<max(0, min(line.values.count, count) - 1), id: \.self) { index in
-                                let first = line.values[index]
-                                let second = line.values[index + 1]
-                                let midpoint = (first + second) / 2
-                                let segment = Path { path in
-                                    path.move(to: CGPoint(
-                                        x: xPosition(index, count: count, plotWidth: plotWidth),
-                                        y: plotY(first, height: chartHeight)
-                                    ))
-                                    path.addLine(to: CGPoint(
-                                        x: xPosition(index + 1, count: count, plotWidth: plotWidth),
-                                        y: plotY(second, height: chartHeight)
-                                    ))
-                                }
-                                segment
-                                    .stroke(
-                                        zoneColor(for: midpoint) ?? line.color,
-                                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+                    ForEach(Array(series.enumerated()), id: \.offset) { seriesIndex, row in
+                        let pointCount = min(row.values.count, count)
+                        let seriesCount = max(series.count, 1)
+                        let slotWidth = count > 1 ? plotWidth / CGFloat(count - 1) : plotWidth
+                        let groupWidth = min(18, max(2, slotWidth * 0.56))
+                        let barWidth = seriesCount > 1
+                            ? max(1.5, (groupWidth - CGFloat(seriesCount - 1)) / CGFloat(seriesCount))
+                            : groupWidth
+                        let baselineValue = yDomain.contains(0) ? 0 : yDomain.lowerBound
+                        let baselineY = plotY(baselineValue, height: chartHeight)
+                        ForEach(0..<max(0, pointCount), id: \.self) { index in
+                            let value = row.values[index]
+                            let valueY = plotY(value, height: chartHeight)
+                            let top = min(valueY, baselineY)
+                            let bottom = max(valueY, baselineY)
+                            let offset = CGFloat(seriesIndex) - CGFloat(seriesCount - 1) / 2
+                            let barColor = zones.isEmpty ? row.color : (zoneColor(for: value) ?? row.color)
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [barColor.opacity(0.96), barColor.opacity(0.48)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
                                     )
-                            }
+                                )
+                                .frame(width: barWidth, height: max(2, bottom - top))
+                                .position(
+                                    x: xPosition(index, count: count, plotWidth: plotWidth) + offset * (barWidth + 1),
+                                    y: (top + bottom) / 2
+                                )
                         }
                     }
-
                     if let activeIndex, points.indices.contains(activeIndex), count > 0 {
                         let px = xPosition(activeIndex, count: count, plotWidth: plotWidth)
                         Rectangle()
@@ -858,7 +855,7 @@ struct TrainingLoadChart: View {
     }
 
     private func xPosition(_ index: Int, count: Int, plotWidth: CGFloat) -> CGFloat {
-        count > 1 ? plotWidth * CGFloat(index) / CGFloat(count - 1) : plotWidth / 2
+        count > 0 ? plotWidth * (CGFloat(index) + 0.5) / CGFloat(count) : plotWidth / 2
     }
 
     private func zoneColor(for value: Double) -> Color? {

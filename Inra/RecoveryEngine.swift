@@ -91,6 +91,12 @@ extension RecoveryTrendData {
 
 /// M2's daily estimate. Every number is deliberately explainable and is
 /// labelled as an estimate, never as a diagnosis or a readiness verdict.
+struct BodyBatteryRideWindow: Equatable {
+    let start: Date
+    let end: Date
+    let tss: Double
+}
+
 struct RecoveryAssessment: Equatable {
     var hrvRecentMedian: Double?
     var hrvBaselineMedian: Double?
@@ -139,6 +145,8 @@ struct RecoveryAssessment: Equatable {
     var batteryAwakeHours: Double?
     var batterySteps: Double?
     var batteryTodayTSS: Double = 0
+    var batteryHourlySteps: [HealthStepBucket] = []
+    var batteryRideWindows: [BodyBatteryRideWindow] = []
 
     var hrvWindowStart: Date?
     var hrvBaselineWindowEnd: Date?
@@ -197,18 +205,58 @@ extension RecoveryAssessment {
         }
         append(wake, Double(morning))
 
-        // Awake decline: morning start → current estimate.
+        // Awake decline is settled by time buckets: awake base grows with
+        // elapsed time, steps are consumed in their own hour, and a ride's TSS
+        // drains only during that ride. A later ride therefore cannot change
+        // the earlier points of the day.
         let awakeSpan = end.timeIntervalSince(wake)
         guard awakeSpan > 0 else { return points }
+        let rawBase = awakeSpan / 3600 * 2.0
+        let steps = max(0, batterySteps ?? 0)
+        let rawSteps = steps * 0.002
+        let rawTraining = max(0, batteryTodayTSS) * 0.2
+        let wakeHourStart = calendar.dateInterval(of: .hour, for: wake)?.start ?? wake
+        let stepBuckets = batteryHourlySteps.filter {
+            $0.hourStart >= wakeHourStart && $0.hourStart < end && $0.count > 0
+        }
+        let bucketSteps = stepBuckets.reduce(0.0) { $0 + max(0, $1.count) }
+        let bucketScale = bucketSteps > 0 ? steps / bucketSteps : 0
+        let rideWeight = batteryRideWindows.reduce(0.0) { $0 + max(0, $1.tss) }
+
+        func drain(at time: Date) -> Double {
+            let elapsed = max(0, min(time, end).timeIntervalSince(wake))
+            var total = rawBase * elapsed / awakeSpan
+            if bucketSteps > 0 {
+                for bucket in stepBuckets {
+                    let fraction = min(max(time.timeIntervalSince(bucket.hourStart) / 3600, 0), 1)
+                    total += bucket.count * bucketScale * fraction * 0.002
+                }
+            } else if awakeSpan > 0 {
+                total += rawSteps * elapsed / awakeSpan
+            }
+            if rawTraining > 0, rideWeight > 0 {
+                for window in batteryRideWindows {
+                    let span = max(window.end.timeIntervalSince(window.start), 1)
+                    let overlap = max(0, min(time, window.end).timeIntervalSince(window.start))
+                    total += rawTraining * (max(0, window.tss) / rideWeight) * min(overlap / span, 1)
+                }
+            }
+            return total
+        }
+
+        func value(at time: Date) -> Double {
+            max(5, Double(morning) - min(55, drain(at: time)))
+        }
+
         var date = wake
         while true {
             guard let next = calendar.date(byAdding: .minute, value: 30, to: date),
                   next < end else { break }
-            let progress = min(max(next.timeIntervalSince(wake) / awakeSpan, 0), 1)
-            let value = Double(morning) - Double(morning - current) * progress
-            append(next, value)
+            append(next, value(at: next))
             date = next
         }
+        // Keep the last point exact even when hourly steps are missing or an
+        // older cached snapshot has no buckets at all.
         append(end, Double(current))
         return points
     }
@@ -227,11 +275,10 @@ extension RecoveryAssessment {
         guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart),
               now < dayEnd else { return [] }
 
-        let awakeHours = max(batteryAwakeHours ?? 0, 0)
-        let morning = Double(bodyBatteryMorning ?? current)
-        let drained = max(0, morning - Double(current))
-        let rawRate = awakeHours >= 0.25 ? drained / awakeHours : 2.0
-        let rate = min(max(rawRate, 0.8), 8.0)
+        // Forecast at the normal awake burn rate instead of the whole-day
+        // average. Otherwise a hard afternoon ride would make the rest of the
+        // evening look like it is draining as fast as the ride.
+        let rate = 2.0
 
         var points: [TrendPoint] = [TrendPoint(date: now, value: Double(current), segment: 0)]
         var date = now
@@ -265,11 +312,13 @@ enum RecoveryEngine {
         rides: [RideSummary],
         checkIn: DailyCheckIn?,
         stepsToday: Double?,
+        hourlySteps: [HealthStepBucket] = [],
         now: Date = Date()
     ) -> RecoveryAssessment {
         var assessment = RecoveryAssessment()
         assessment.computedAt = now
         assessment.stepsToday = stepsToday
+        assessment.batteryHourlySteps = hourlySteps
         assessment.checkIn = checkIn
         assessment.subjectiveScore = checkIn?.subjectiveScore
 
@@ -629,6 +678,21 @@ enum RecoveryEngine {
             assessment.batteryAwakeHours = awakeHours
             assessment.batterySteps = steps
             assessment.batteryTodayTSS = assessment.todayLoadTSS
+            let rideStart = calendar.startOfDay(for: now)
+            assessment.batteryRideWindows = rides.compactMap { ride in
+                guard let start = ride.startAt,
+                      start >= rideStart,
+                      start <= now,
+                      let duration = ride.durationSec,
+                      duration > 0,
+                      let tss = ride.tss,
+                      tss > 0 else { return nil }
+                return BodyBatteryRideWindow(
+                    start: start,
+                    end: start.addingTimeInterval(duration),
+                    tss: tss
+                )
+            }
         }
 
         return assessment

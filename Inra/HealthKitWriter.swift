@@ -27,6 +27,8 @@ struct HealthKitWritebackOutcome: Sendable {
     let samplesWritten: Int
     let routeSaved: Bool
     let warnings: [String]
+    let heartRateZonesWritten: Bool
+    let powerZonesWritten: Bool
 }
 
 /// Saves one Inra ride into Apple Health as a single cycling workout.
@@ -162,17 +164,19 @@ final class HealthKitWriter {
             }
         }
 
+        var heartRateZonesWritten = false
+        var powerZonesWritten = false
         if #available(iOS 27.0, *), let zoneSettings {
             let groups = workout.zoneGroupsByType ?? [:]
             if zoneSettings.hasHeartRateZones,
-               let type = HKObjectType.quantityType(forIdentifier: .heartRate),
-               groups[type] == nil {
-                warnings.append("HealthKit 没有生成心率区间。")
+               let type = HKObjectType.quantityType(forIdentifier: .heartRate) {
+                heartRateZonesWritten = groups[type] != nil
+                if !heartRateZonesWritten { warnings.append("HealthKit 没有生成心率区间。") }
             }
             if zoneSettings.hasPowerZones,
-               let type = HKObjectType.quantityType(forIdentifier: .cyclingPower),
-               groups[type] == nil {
-                warnings.append("HealthKit 没有生成功率区间。")
+               let type = HKObjectType.quantityType(forIdentifier: .cyclingPower) {
+                powerZonesWritten = groups[type] != nil
+                if !powerZonesWritten { warnings.append("HealthKit 没有生成功率区间。") }
             }
         }
 
@@ -180,7 +184,9 @@ final class HealthKitWriter {
             workoutUUID: workout.uuid,
             samplesWritten: samplesToAdd.count,
             routeSaved: routeSaved,
-            warnings: warnings
+            warnings: warnings,
+            heartRateZonesWritten: heartRateZonesWritten,
+            powerZonesWritten: powerZonesWritten
         )
     }
 

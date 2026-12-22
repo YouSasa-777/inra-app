@@ -326,6 +326,7 @@ final class InraAppModel: ObservableObject {
                 rides: rides,
                 checkIn: checkIn,
                 stepsToday: health.stepsToday,
+                hourlySteps: health.hourlySteps ?? [],
                 now: now
             )
             trendData = RecoveryEngine.trends(
@@ -717,11 +718,13 @@ final class InraAppModel: ObservableObject {
         let pending = page.rows.filter { !existing.contains($0.rideId) }
         guard !pending.isEmpty else {
             syncMessage = "已是最新 · iGPSPORT 共 \(page.totalRows) 条活动"
+            await autoWriteBackRecentRides()
             return
         }
 
         let batch = Array(pending.prefix(Self.newRidesPerSync))
         var failures: [String] = []
+        var importedIDs: [Int64] = []
         for (index, activity) in batch.enumerated() {
             syncMessage = "正在同步 \(index + 1)/\(batch.count) · \(activity.title)"
             do {
@@ -732,7 +735,7 @@ final class InraAppModel: ObservableObject {
                 let filename = try db.storeRawFit(fitData, rideId: activity.rideId)
                 let hash = SHA256.hash(data: fitData).map { String(format: "%02x", $0) }.joined()
                 let title = (detail.title?.isEmpty == false ? detail.title! : activity.title)
-                _ = try db.insertParsedRide(
+                let savedRide = try db.insertParsedRide(
                     source: "igpsport",
                     sourceRideId: activity.rideId,
                     title: title,
@@ -740,6 +743,7 @@ final class InraAppModel: ObservableObject {
                     rawFilename: filename,
                     rawSHA256: hash
                 )
+                importedIDs.append(savedRide.id)
             } catch {
                 failures.append("\(activity.rideId): \(Self.describe(error))")
             }
@@ -747,6 +751,7 @@ final class InraAppModel: ObservableObject {
 
         rides = (try? db.fetchRideSummaries()) ?? rides
         rebuildRecoveryState()
+        await autoWriteBackRecentRides(importedIDs: importedIDs)
         let imported = batch.count - failures.count
         let failureText = failures.isEmpty ? "" : " · \(failures.count) 条失败（\(failures[0])）"
         let remaining = max(0, page.totalRows - rides.count)
@@ -836,6 +841,10 @@ final class InraAppModel: ObservableObject {
             }
             var message = (replacingExisting ? "已重新写入" : "已写入") + " Apple 健康 · \(outcome.samplesWritten) 条样本"
             if outcome.routeSaved { message += " · 路线已保存" }
+            var zoneLabels: [String] = []
+            if outcome.heartRateZonesWritten { zoneLabels.append("心率区间") }
+            if outcome.powerZonesWritten { zoneLabels.append("功率区间") }
+            if !zoneLabels.isEmpty { message += " · " + zoneLabels.joined(separator: "/") + "已写入" }
             if let warningText { message += " · \(warningText)" }
             writebackMessage = message
         } catch {
@@ -849,6 +858,28 @@ final class InraAppModel: ObservableObject {
                 }
             }
             writebackMessage = "写入失败：\(message)"
+        }
+    }
+
+    /// After the iGPSPORT sync imports a ride, write it to Apple Health without
+    /// waiting for a manual tap. Only recent rides are swept so a first login
+    /// with a long history does not flood Apple Health with old workouts.
+    private func autoWriteBackRecentRides(importedIDs: [Int64] = []) async {
+        let now = Date()
+        let recentCutoff = now.addingTimeInterval(-48 * 3600)
+        let importedSet = Set(importedIDs)
+        let candidates = rides.filter { ride in
+            guard ride.hkWorkoutUUID == nil,
+                  ride.writebackStatus != "written",
+                  let start = ride.startAt,
+                  start >= recentCutoff,
+                  start <= now.addingTimeInterval(300) else { return false }
+            return importedSet.contains(ride.id) || start >= recentCutoff
+        }
+        .sorted { ($0.startAt ?? .distantPast) > ($1.startAt ?? .distantPast) }
+        for ride in candidates.prefix(3) {
+            guard !isWritingBack else { break }
+            await writeRideToHealthKit(id: ride.id)
         }
     }
 
