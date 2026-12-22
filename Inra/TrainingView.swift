@@ -765,59 +765,60 @@ struct RideDetailView: View {
 
     private var rpeCard: some View {
         let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
-        let seconds = currentSummary.durationSec ?? ride.durationSec ?? 0
-        let load = rpe.map { Int((Double($0) * max(0, seconds) / 60).rounded()) }
         let teal = Color(red: 0.482, green: 0.890, blue: 0.894)
-        return RideAppleCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
+        let disc = Color(red: 0.149, green: 0.290, blue: 0.275)
+        return Button {
+            showRPE = true
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("耗能")
                         .font(.system(size: 15, weight: .regular))
-                        .foregroundStyle(Color.white.opacity(0.6))
+                        .foregroundStyle(Color.white)
                     Image(systemName: "plusminus")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.4))
-                    Spacer(minLength: 8)
-                    Button(rpe == nil ? "评级" : "修改") {
-                        showRPE = true
-                    }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.04, green: 0.52, blue: 1.0))
-                    .buttonStyle(.plain)
+                        .foregroundStyle(Color.white.opacity(0.38))
+                    Spacer(minLength: 0)
                 }
-                if let rpe, let load {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let rpe {
+                    HStack(alignment: .bottom, spacing: 10) {
                         Text("\(rpe)")
-                            .font(.system(size: 32, weight: .semibold, design: .rounded))
+                            .font(.system(size: 20, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(teal)
+                            .frame(width: 28, height: 28)
+                            .background(disc, in: Circle())
                         Text(rpeLabel(rpe))
                             .font(.system(size: 26, weight: .semibold))
                             .foregroundStyle(teal)
                         Spacer(minLength: 8)
-                        HStack(alignment: .bottom, spacing: 3) {
-                            ForEach(1...10, id: \.self) { step in
-                                Capsule()
-                                    .fill(step <= rpe ? teal : Color.white.opacity(0.16))
-                                    .frame(width: 3, height: CGFloat(5 + step))
-                            }
-                        }
-                        .accessibilityHidden(true)
+                        RideEffortMeterView(fillFraction: Double(rpe) / 10)
+                            .frame(width: 54, height: 36)
+                            .padding(.bottom, 3)
                     }
-                    Text("sRPE \(load) · \(rpe) × \(Int((seconds / 60).rounded())) 分钟")
-                        .font(.system(size: 13))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.white.opacity(0.46))
                 } else {
-                    Text("这次骑行有多吃力？")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.86))
-                    Text("点右上角「评级」，选择 1–10 的主观用力程度。")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.46))
+                    HStack(alignment: .bottom, spacing: 10) {
+                        Text("未评级")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.58))
+                        Spacer(minLength: 8)
+                        RideEffortMeterView(fillFraction: 0)
+                            .frame(width: 54, height: 36)
+                            .padding(.bottom, 3)
+                    }
                 }
             }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Color(red: 0.122, green: 0.122, blue: 0.122),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("耗能，\(rpe.map(rpeLabel) ?? "未评级")")
+        .accessibilityHint("点按修改耗能评级")
     }
     private var isHealthSynced: Bool {
         currentSummary.hkWorkoutUUID != nil || currentSummary.writebackStatus == "written"
@@ -2835,6 +2836,69 @@ struct RideMapBackdrop: View {
 
 
 // MARK: - Apple-style ride zone charts
+
+/// The small ascending silhouette at the trailing edge of Apple's 「耗能」 card.
+/// The rating fills it left-to-right as a proportion of 10.
+struct RideEffortMeterView: View {
+    let fillFraction: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let unlit = Color(red: 0.157, green: 0.157, blue: 0.165)
+            let lit = Color(red: 0.482, green: 0.890, blue: 0.894)
+            let specs: [(x: CGFloat, width: CGFloat, height: CGFloat)] = [
+                (0.00, 0.26, 0.24),
+                (0.30, 0.26, 0.55),
+                (0.60, 0.18, 0.78),
+                (0.82, 0.18, 1.00),
+            ]
+            let paths: [Path] = specs.map { spec in
+                    let rect = CGRect(
+                        x: spec.x * size.width,
+                        y: size.height * (1 - spec.height),
+                        width: spec.width * size.width,
+                        height: spec.height * size.height
+                    )
+                    return RideEffortBarShape().path(in: rect)
+            }
+            for path in paths {
+                context.fill(path, with: .color(unlit))
+            }
+            let fraction = min(max(fillFraction, 0), 1)
+            guard fraction > 0 else { return }
+            context.drawLayer { layer in
+                layer.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * fraction, height: size.height)))
+                for path in paths {
+                    layer.fill(path, with: .color(lit))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct RideEffortBarShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = min(rect.width / 2, 3.2)
+        let topRight = rect.minY
+        let topLeft = rect.minY + rect.height * 0.23
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: topLeft + radius))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + radius, y: topLeft + min(1.5, radius * 0.35)),
+            control: CGPoint(x: rect.minX, y: topLeft)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX - radius, y: topRight))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: topRight + radius),
+            control: CGPoint(x: rect.maxX, y: topRight)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
 
 private struct RideDetailScrollOffsetKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
