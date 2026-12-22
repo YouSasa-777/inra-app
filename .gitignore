@@ -23,4 +23,6 @@ DerivedData/
 .env
 .env.*
 .gh-config/
+.gh-state/
+.gh-cache/
 .downloads/
