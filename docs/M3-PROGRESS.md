@@ -2,7 +2,7 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（早于基准窗口 12-28）  
 > 目标：可信、可读与全量交互  
-> 当前已安装构建：`75338ba` · `Inra-m3-trust-charts-signed.ipa`
+> 当前已安装构建：`7630a49` · `Inra-m3-charts-batch2-signed.ipa`（第二批真机拖动待解锁后验证）
 
 ## 已完成的第一批
 
@@ -40,12 +40,31 @@
 
 截图：`.downloads/ui-shots/m3-hrv-trust.png`
 
+### M3-3（第二批，已编译安装，真机验证待锁屏解除）
+
+构建 `7630a49` 新增：
+
+- `SummaryBodyBatteryDayChart` 全天图支持横向拖动：
+  - 选择最近的真实 observed / forecast 时间点；
+  - 顶部显示日期时间、身体电量、`已观测` / `预测`；
+  - 虚线、选中点高亮与触觉反馈。
+- `TrainingLoadChart`（体能 / 疲劳 / 状态 / 坡度）支持横向拖动：
+  - 选中点竖向参考线和每个系列的数据点圆环；
+  - 读数显示日期与系列名称/数值（如「疲劳 21.2 · 体能 13.4」）；
+  - 42 天训练负荷数据使用原有固定窗口。
+- 折线图和睡眠图的拖动改为 `simultaneousGesture` + 方向判断：横向拖动读数，纵向拖动仍可滚动页面。
+- 修复/补充 `TrainingLoadSeries.title`，所有调用点提供语义名称。
+- 所有新交互带 `accessibilityValue` 与 `accessibilityHint`。
+
+> 真机说明：第二批已成功构建并安装；在尝试打开身体电量详情时 iPhone 已锁定，未继续进行 HID 操作或解锁尝试。真机拖动验证留到下一轮。
+
 ### 验证
 
 - GitHub Actions run：构建通过 + M2 snapshot day-boundary tests 通过；
 - 真机 iPhone 17 / iOS 27.4 Beta；
 - 测试后恢复用户的浅色设置、深色主色、原模块颜色和运动设置；
 - 当前只验证了 HRV 主图和 14 天切换；静息心率、睡眠和身体趋势页共用同一组件，待逐页截图确认。
+- 第二批 `7630a49` 的 GitHub Actions 构建 + M2 snapshot tests 通过；真机 UI 验证被锁屏打断，待继续。
 
 ## 还没做（M3 继续）
 
