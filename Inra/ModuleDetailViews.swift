@@ -302,7 +302,6 @@ struct FatigueDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 heroCard
-                meaningCard
                 factorsCard
                 methodCard
             }
@@ -356,32 +355,6 @@ struct FatigueDetailView: View {
                 }
             }
         }
-    }
-
-    private var meaningCard: some View {
-        InraCard {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 7) {
-                    Image(systemName: "lightbulb.max.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                    Text("这意味着什么")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.inraText)
-                }
-                Text(meaningText)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private var meaningText: String {
-        if let score = assessment.fatigueScore {
-            return score >= 50 ? "今天可优先考虑恢复。" : "当前疲劳负担不高。"
-        }
-        return "还需要更多的晨间感受、训练负荷或 HRV 数据，才能给出疲劳估算。"
     }
 
     private var factorsCard: some View {
@@ -685,7 +658,6 @@ private struct HealthMetricDetailScreen: View {
             VStack(alignment: .leading, spacing: 18) {
                 heroCard
                 chartCard
-                insightCard
                 detailCard
                 methodCard
             }
@@ -803,47 +775,6 @@ private struct HealthMetricDetailScreen: View {
             }
         case .sleep:
             return String(format: "参考时长 %.0f 小时", assessment.sleepReferenceHours)
-        }
-    }
-
-    private var insightCard: some View {
-        InraCard {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 7) {
-                    Image(systemName: "lightbulb.max.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                    Text("这意味着什么")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.inraText)
-                }
-                Text(insightText)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private var insightText: String {
-        switch kind {
-        case .hrv:
-            if assessment.hrvBelowBaselineStreak >= 2 {
-                return "近 7 天中位数已连续 \(assessment.hrvBelowBaselineStreak) 天低于个人基线。先观察恢复、睡眠和主观疲劳，训练安排可以保守一些；这不是医疗诊断。"
-            }
-            if let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient {
-                let direction = ratio >= 1 ? "高" : "低"
-                return "近 7 天中位数比 60 天基线\(direction) \(String(format: "%.0f", abs(ratio - 1) * 100))%。HRV 更适合和自己的基线比较，单日波动不必过度解读。"
-            }
-            return "还需要更多连续天数，才能判断相对于个人基线的位置。"
-        case .restingHeartRate:
-            if let delta = assessment.restingHRDelta {
-                let direction = delta >= 0 ? "高" : "低"
-                return "近期静息心率比 60 天基线\(direction) \(String(format: "%.1f", abs(delta))) 次/分。持续变化更值得关注，单次读数可能受睡眠、压力和训练影响。"
-            }
-            return "还需要更多连续天数，才能判断相对于个人基线的位置。"
-        case .sleep:
-            return "昨夜睡眠 \(primaryValue) 小时，通用参考时长约 \(String(format: "%.0f", assessment.sleepReferenceHours)) 小时。它只是参考，不是你的个人目标。"
         }
     }
 
@@ -1664,14 +1595,6 @@ struct TrainingLoadModelDetailView: View {
                 InraCard {
                     DisclosureGroup(isExpanded: $showUnderstanding) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(explanation)
-                                .font(.caption)
-                                .foregroundStyle(Color.inraSecondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(analytics.status.detail)
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(analytics.status.tint)
-                                .fixedSize(horizontal: false, vertical: true)
                             Text("只使用已同步骑行中的 TSS；至少需要 14 天、3 次带 TSS 的骑行。")
                                 .font(.caption)
                                 .foregroundStyle(Color.inraTertiaryText)
@@ -1689,7 +1612,7 @@ struct TrainingLoadModelDetailView: View {
                         }
                         .padding(.top, 8)
                     } label: {
-                        Label("怎么理解", systemImage: "doc.text.magnifyingglass")
+                        Label("数据说明", systemImage: "doc.text.magnifyingglass")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                     }

@@ -384,7 +384,6 @@ struct RecoveryDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 RecoveryScoreSummaryCard()
-                guidanceCard
                 factorsCard
                 loadCard
                 explanationCard
@@ -396,25 +395,6 @@ struct RecoveryDetailView: View {
         .background(InraAmbientBackground())
         .navigationTitle("恢复程度")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var guidanceCard: some View {
-        InraCard {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 7) {
-                    Image(systemName: "lightbulb.max.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                    Text("这意味着什么")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.inraText)
-                }
-                Text(model.recovery.guidance)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 
     private var factorsCard: some View {

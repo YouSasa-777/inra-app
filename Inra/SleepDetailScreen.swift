@@ -852,7 +852,6 @@ struct SleepDetailScreen: View {
             VStack(alignment: .leading, spacing: 18) {
                 heroCard
                 sleepDetailCard
-                sleepAnalysisCard
                 recentSleepCard
                 methodCard
             }
@@ -952,27 +951,6 @@ struct SleepDetailScreen: View {
     }
 
     @ViewBuilder
-    private var sleepAnalysisCard: some View {
-        if let todayNight {
-            InraCard {
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "lightbulb.max.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
-                        Text("睡眠分析")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                    }
-                    Text(analysisText(todayNight))
-                        .font(.footnote)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
     private var recentSleepCard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -1074,25 +1052,5 @@ struct SleepDetailScreen: View {
         return "\(rounded)%"
     }
 
-    private func analysisText(_ night: SleepNightSummary) -> String {
-        let hours = (assessment.lastNightSleepSeconds ?? night.asleepSeconds) / 3600
-        let reference = assessment.sleepReferenceHours
-        let duration = InraFormat.duration(assessment.lastNightSleepSeconds ?? night.asleepSeconds)
-        let deep = night.seconds(for: .deep)
-        let rem = night.seconds(for: .rem)
-        let awake = night.seconds(for: .awake)
-        var parts: [String] = ["昨夜睡眠 \(duration)，参考时长约 \(String(format: "%.0f", reference)) 小时。"]
-        if hours < reference - 1 {
-            parts.append("睡眠时长比参考少 \(String(format: "%.1f", reference - hours)) 小时；今天如果安排训练，先看自己的精力和恢复感。")
-        } else {
-            parts.append("睡眠时长达到或高于参考值；仍要结合白天的精力和恢复感。")
-        }
-        if deep > 0 || rem > 0 {
-            parts.append("昨夜深睡 \(InraFormat.duration(deep))、REM \(InraFormat.duration(rem))。这些阶段没有统一的“好 / 坏”线，更适合看自己的长期变化。")
-        }
-        if awake > 0 {
-            parts.append("夜间记录到清醒 \(InraFormat.duration(awake))。")
-        }
-        return parts.joined(separator: "")
-    }
+
 }
