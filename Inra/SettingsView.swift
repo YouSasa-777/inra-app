@@ -174,7 +174,7 @@ struct SettingsView: View {
                 .font(.caption.weight(.medium))
                 .tracking(1.5)
                 .foregroundStyle(Color.inraSecondaryText)
-            Text("M1 · 数据底座")
+            Text("M3 · 可信与交互")
                 .font(.caption2)
                 .foregroundStyle(Color.inraTertiaryText)
                 .padding(.top, 4)
@@ -241,7 +241,7 @@ struct AppSettingsView: View {
                 }
                 .listRowBackground(Color.inraCard)
 
-                Text("读取 HRV、静息心率、睡眠和训练；骑行写回包含 HealthKit 允许的全部字段。")
+                Text("详细读取/写回清单、实际覆盖和权限排查见「健康数据访问」。")
                     .font(.caption)
                     .foregroundStyle(Color.inraSecondaryText)
                     .listRowBackground(Color.inraCard)

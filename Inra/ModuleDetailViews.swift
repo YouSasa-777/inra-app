@@ -117,14 +117,6 @@ struct RecoveryScoreSummaryCard: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(Color.inraSecondaryText)
                     Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("置信度")
-                            .font(.caption2)
-                            .foregroundStyle(Color.inraTertiaryText)
-                        Text(assessment.confidence.label)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.inraSecondaryText)
-                    }
                 }
                 if let score = assessment.recoveryScore {
                     ProgressView(value: Double(score), total: 100)
@@ -165,9 +157,6 @@ struct BodyBatteryDetailView: View {
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
-                            Text("实验性估算")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(Color.inraTertiaryText)
                         }
 
                         if let current = assessment.bodyBatteryCurrent {
