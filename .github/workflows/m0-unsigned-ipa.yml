@@ -36,6 +36,13 @@ jobs:
           swiftc Inra/Models.swift scripts/ci/test-m2-snapshot.swift -o "$RUNNER_TEMP/m2-snapshot-tests"
           "$RUNNER_TEMP/m2-snapshot-tests"
 
+      - name: M3 local insight rule and budget tests
+        if: always()
+        run: |
+          set -euo pipefail
+          swiftc Inra/LocalInsights.swift scripts/ci/test-m3-insights.swift -o "$RUNNER_TEMP/m3-insight-tests"
+          "$RUNNER_TEMP/m3-insight-tests"
+
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
