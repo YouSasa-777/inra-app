@@ -433,7 +433,7 @@ struct RideDetailView: View {
             .padding(.bottom, 40)
         }
         .background(Color.black.ignoresSafeArea())
-        .navigationTitle(ride.displayTitle)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -441,16 +441,19 @@ struct RideDetailView: View {
                     showConfiguration = true
                 } label: {
                     Image(systemName: "slider.horizontal.3")
+                        .foregroundStyle(Color.white)
                 }
                 .accessibilityLabel("选择显示的数据和卡片")
                 Button {
                     showShareOptions = true
                 } label: {
                     Image(systemName: "square.and.arrow.up")
+                        .foregroundStyle(Color.white)
                 }
                 .accessibilityLabel("分享长图")
             }
         }
+        .tint(Color.white)
         .alert("重新写回 Apple 健康？", isPresented: $showRewriteConfirmation) {
             Button("重新写回", role: .destructive) {
                 Task {
@@ -507,95 +510,137 @@ struct RideDetailView: View {
     }
 
     private var heroCard: some View {
-        RideAppleCard {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "figure.indoor.cycle")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.63, green: 0.98, blue: 0.08))
-                    Text(ride.displayTitle)
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(Color.white)
-                    Spacer(minLength: 8)
-                    Text(InraFormat.shortDate(ride.startAt))
-                        .font(.system(size: 15, weight: .regular))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.white.opacity(0.54))
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(distanceNumber)
-                        .font(.system(size: 46, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .tracking(-1.5)
-                        .foregroundStyle(Color(red: 0.63, green: 0.98, blue: 0.08))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text("公里")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.58))
-                    Spacer(minLength: 8)
-                    Text(InraFormat.compactDuration(ride.durationSec))
-                        .font(.system(size: 26, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.white)
-                }
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(ride.displayTitle)
+                .font(.system(size: 32, weight: .bold))
+                .foregroundStyle(Color.white)
+            Text(distanceLineText)
+                .font(.system(size: 40, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color(red: 0.63, green: 0.98, blue: 0.08))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(dateRangeText)
+                .font(.system(size: 15, weight: .regular))
+                .monospacedDigit()
+                .foregroundStyle(Color.white.opacity(0.54))
+                .padding(.top, 2)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+    }
+
+    private var distanceLineText: String {
+        guard let meters = ride.distanceM, meters.isFinite else { return "— 公里" }
+        return String(format: "%.2f 公里", meters / 1000)
+    }
+
+    private var dateRangeText: String {
+        guard let start = ride.startAt else { return "—" }
+        let seconds = currentSummary.durationSec ?? ride.durationSec ?? 0
+        let end = start.addingTimeInterval(max(0, seconds))
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "zh_CN")
+        day.dateFormat = "yyyy年M月d日 HH:mm"
+        let time = DateFormatter()
+        time.locale = Locale(identifier: "zh_CN")
+        time.dateFormat = "HH:mm"
+        let sameDay = Calendar.current.isDate(start, inSameDayAs: end)
+        return sameDay
+            ? "\(day.string(from: start))–\(time.string(from: end))"
+            : "\(day.string(from: start))–\(day.string(from: end))"
     }
     private var rpeCard: some View {
         let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
         let seconds = currentSummary.durationSec ?? ride.durationSec ?? 0
         let load = rpe.map { Int((Double($0) * max(0, seconds) / 60).rounded()) }
+        let purple = Color(red: 0.68, green: 0.52, blue: 1.0)
         return RideAppleCard {
-            HStack(spacing: 12) {
-                Image(systemName: "gauge.with.dots.needle.50percent")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.8))
-                    .frame(width: 34, height: 34)
-                    .background(Color.white.opacity(0.1), in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
                     Text("运动后 RPE")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                    if let rpe, let load {
-                        Text("RPE \(rpe) · sRPE \(load)")
-                            .font(.system(size: 15, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(Color(red: 0.68, green: 0.48, blue: 1.0))
-                    } else {
-                        Text("这次骑行有多吃力？")
-                            .font(.system(size: 15))
-                            .foregroundStyle(Color.white.opacity(0.58))
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundStyle(Color.white.opacity(0.6))
+                    Spacer(minLength: 8)
+                    Button(rpe == nil ? "设置 RPE" : "修改") {
+                        showRPE = true
                     }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.04, green: 0.52, blue: 1.0))
+                    .buttonStyle(.plain)
                 }
-                Spacer(minLength: 8)
-                Button(rpe == nil ? "设置 RPE" : "修改") {
-                    showRPE = true
+                if let rpe, let load {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(rpe)")
+                            .font(.system(size: 40, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(purple)
+                            .frame(width: 46, height: 46)
+                            .background(purple.opacity(0.28), in: Circle())
+                        Text(rpeLabel(rpe))
+                            .font(.system(size: 26, weight: .semibold))
+                            .foregroundStyle(purple)
+                        Spacer(minLength: 6)
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text("sRPE")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color.white.opacity(0.5))
+                            Text("\(load)")
+                                .font(.system(size: 26, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.white)
+                        }
+                    }
+                } else {
+                    Text("这次骑行有多吃力？")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.86))
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color(red: 0.04, green: 0.52, blue: 1.0))
-                .buttonStyle(.plain)
             }
+        }
+    }
+
+    private func rpeLabel(_ rpe: Int) -> String {
+        switch rpe {
+        case 1: return "很轻"
+        case 2: return "轻"
+        case 3: return "轻松"
+        case 4: return "适中"
+        case 5: return "有点吃力"
+        case 6: return "吃力"
+        case 7: return "很吃力"
+        case 8: return "困难"
+        case 9: return "非常困难"
+        case 10: return "极限"
+        default: return "—"
         }
     }
     private var distanceNumber: String {
         guard let meters = ride.distanceM, meters.isFinite else { return "—" }
-        return String(format: "%.1f", meters / 1000.0)
+        return String(format: "%.2f", meters / 1000.0)
     }
 
     private var metricsCard: some View {
         let visible = RideMetricKey.allCases.filter { preferences.showsMetric($0) }
-        return RideAppleCard {
-            VStack(alignment: .leading, spacing: 18) {
-                RideAppleSectionTitle(title: "核心数据")
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text("体能训练详细信息")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Color.white)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.5))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 4)
+            RideAppleCard {
                 LazyVGrid(
                     columns: [
                         GridItem(.flexible(), spacing: 14, alignment: .topLeading),
                         GridItem(.flexible(), spacing: 14, alignment: .topLeading),
                     ],
                     alignment: .leading,
-                    spacing: 18
+                    spacing: 20
                 ) {
                     ForEach(visible) { metric in
                         RideMetricView(
@@ -1062,12 +1107,14 @@ enum RideDetailSection: String, CaseIterable, Identifiable {
 }
 
 enum RideMetricKey: String, CaseIterable, Identifiable {
-    case calories, avgPower, maxPower, normalizedPower, avgHR, maxHR, avgCadence, maxCadence
+    case duration, distance, calories, avgPower, maxPower, normalizedPower, avgHR, maxHR, avgCadence, maxCadence
     case avgSpeed, maxSpeed, tss, intensityFactor, ascent, descent, avgTemperature
 
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .duration: return "体能训练时间"
+        case .distance: return "距离"
         case .calories: return "活动热量"
         case .avgPower: return "平均功率"
         case .maxPower: return "最大功率"
@@ -1087,6 +1134,8 @@ enum RideMetricKey: String, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
+        case .duration: return Color(red: 1.0, green: 0.86, blue: 0.22)
+        case .distance: return Color(red: 0.18, green: 0.65, blue: 1.0)
         case .avgPower, .maxPower, .normalizedPower: return Color(red: 0.82, green: 0.96, blue: 0.10)
         case .avgHR, .maxHR: return Color(red: 1.0, green: 0.40, blue: 0.27)
         case .avgCadence, .maxCadence: return Color(red: 0.24, green: 0.80, blue: 0.86)
@@ -1098,6 +1147,8 @@ enum RideMetricKey: String, CaseIterable, Identifiable {
     }
     func value(for ride: RideSummary) -> String {
         switch self {
+        case .duration: return InraFormat.compactDuration(ride.durationSec)
+        case .distance: return ride.distanceM.map { String(format: "%.2f 公里", $0 / 1000) } ?? "—"
         case .calories: return ride.calories.map { "\(Int($0.rounded())) kcal" } ?? "—"
         case .avgPower: return InraFormat.watts(ride.avgPower)
         case .maxPower: return InraFormat.watts(ride.maxPower)
