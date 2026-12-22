@@ -5,6 +5,7 @@
 
 | 日期 | 标记 | 对应 commit | 已安装构建 | 主要改动 | 验证 | 已知问题 / 未完成 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 0.2-m2-final | `11e8f63` | `Inra-m2-final-signed.ipa` | **M2 收口**：快照步数/睡眠跨天安全、浅/深色自适应背景、CI 快照测试；加上背景性能与二级页面样板 | 构建 + CI 测试通过；真机冷启动/回前台自动同步、手动刷新、Light/Dark、14 天数据统计通过；详见 `docs/M2-RESULT.md` | Dynamic Type 全量、VoiceOver 逐控件走查、Reduce Motion 全量、故障状态真机重演、自定义主题色自动对比度护栏转 M4/M10 |
 | 2026-12-22 | 0.2-activity-types-simple | `e07a75f` | `Inra-m6-activity-types-simple-signed.ipa` | 运动类型页移除右上角「排序」、独立排序模式与可见上下箭头；保留长按拖动和 VoiceOver 上移/下移动作 | 构建成功；真机确认右上角按钮消失，已开启项仍保留拖动提示与开关 | 长按拖动仅保留标准拖放手势路径，尚未完成动态字体/对比度全量审计 |
 | 2026-12-22 | 0.2-secondary-samples | `a2e1cc9` | `Inra-m6-secondary-samples-v2-signed.ipa` | HRV 详情按新阅读顺序重排（三个健康指标共用模板）；运动类型排序加入上移/下移替代操作；补齐技能审阅记录 | 真机：HRV 首屏主数字 + 主图；明细下移；计算口径可展开；运动类型上下箭头调整顺序并持久化；测试后恢复你的原顺序 | 只做了 HRV/RHR/睡眠共用详情模板与运动类型排序；其余二级页仍按原结构；动态字体/对比度全面审计未做 |
 | 2026-12-22 | 0.2-secondary-audit | `a22201a` | `Inra-m6-secondary-samples-signed.ipa` | 用 frontend-design 与 ui-ux-pro-max 审阅二级页面规范；补 ASCII 线框、无障碍替代、触控/对比度规则；HRV 样板初版；运动类型可访问性动作 | 构建成功；真机打开新 HRV 与排序页 | 关系句颜色在下一提交修正；其余样例待完成 |

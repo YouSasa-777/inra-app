@@ -1,6 +1,6 @@
 # Inra
 
-一个只用于自用的健康、训练与饮食应用（先做 iOS，后续 Android）。**M0 / M1 已通过；M2 功能已落地、待验收收口。** 下一步先完成 M2 收口，再进入 **M3 可信、可读与全量交互**。
+一个只用于自用的健康、训练与饮食应用（先做 iOS，后续 Android）。**M0 / M1 / M2 已完成并通过验收（M2 于 2026-12-22 收口）。** 下一步进入 **M3 可信、可读与全量交互**。
 
 ## 项目计划与验证记录
 
@@ -13,6 +13,9 @@
 - [已归档路线图 v0.7](docs/archive/ROADMAP-v0.7.md)
 - [M0 路线 C 验证记录](docs/M0-C-RUNBOOK.md)
 - [M1 验收记录](docs/M1-RESULT.md)
+- [M2 验收记录](docs/M2-RESULT.md)
+- [安装构建 / 版本记录](docs/VERSIONS.md)
+- [二级页面设计规范 v0.2](docs/SECONDARY-PAGES-DESIGN.md)
 
 ## 当前已验证的事实
 
@@ -29,10 +32,10 @@
 
 ## 当前内容
 
-- `Inra/RootView.swift`：五标签根视图（摘要 / 身体 / 运动 / 体能 / 我的），标签显示项可自定义并持久化。
+- `Inra/RootView.swift`：四标签根视图（摘要 / 运动 / 体能 / 我的；2026-12-22 已移除身体页），标签显示项可自定义并持久化。
 - `Inra/SummaryView.swift`、`SummaryModules.swift`、`SummaryLayoutEditorView.swift`：模块化摘要、长按布局编辑、独立模块详情入口。
 - `Inra/RecoveryEngine.swift`、`RecoveryViews.swift`、`ModuleDetailViews.swift`：恢复 / 疲劳 / 身体电量 / HRV / 静息心率 / 睡眠等指标与各自详情页。
-- `Inra/BodyView.swift`、`TrainingView.swift`、`CapacityView.swift`、`SettingsView.swift`：正式界面与导航栏修改。
+- `Inra/TrainingView.swift`、`CapacityView.swift`、`SettingsView.swift`：正式界面与导航栏修改；运动页已改为可编辑的「近期运动 / 运动类型」，身体页不再路由。
 - `Inra/IGPSPORTClient.swift`、`FITParser.swift`、`Models.swift`、`InraAppModel.swift`：iGPSPORT 同步、Keychain、FIT 解析、训练区间配置和状态管理。
 - `Inra/RideDatabase.swift`、`RideExporter.swift`、`RawRideView.swift`：SQLite 骑行/健康样本、原始浏览器、CSV/JSON 导出。
 - `Inra/HealthSummaryService.swift`、`HealthKitSyncService.swift`、`HealthKitWriter.swift`：HealthKit 读取/锚定历史、完整写回。
@@ -43,9 +46,9 @@
 
 ## 下一步
 
-1. **M2 收口**：今日快照持久化、回前台自动同步、14 天真实数据、缺数据/无权限、Light/Dark、Dynamic Type、VoiceOver 与稳定性验收；产出 `docs/M2-RESULT.md`。
-2. **M3 可信、可读与全量交互**：来源/样本/置信度统一组件、解释卡、所有曲线统一交互（拖动读数/范围切换）、规则洞察、HealthKit 授权范围提示。
-3. 之后按 v0.9 推进 **M4 视觉系统 v2（身体/运动重构）→ M5 骑行专业分析 → M6 数据联通（Garmin/迈金/华为/小米）→ M7 力量 → M8 饮食 → M9 AI 与「探察」→ M10 个人 1.0 → M11 Android → M12 皮肤与主题系统**。
+1. **M3 可信、可读与全量交互**：来源/样本/置信度统一组件、解释卡、所有曲线统一交互（拖动读数/范围切换）、规则洞察、HealthKit 授权范围提示。
+2. 之后按 v0.9 推进 **M4 视觉系统 v2 → M5 骑行专业分析 → M6 数据联通（Garmin/迈金/华为/小米）→ M7 力量 → M8 饮食 → M9 AI 与「探察」→ M10 个人 1.0 → M11 Android → M12 皮肤与主题系统**。
+3. M2 的非阻塞遗留（Dynamic Type 全量适配、VoiceOver 逐控件走查、Reduce Motion 全量转场等）记录在 [M2-RESULT](docs/M2-RESULT.md)，在 M4 / M10 处理。
 4. 详细范围和验收见 [路线图 v0.9](docs/ROADMAP.md)；为什么重排见 [竞品调研](docs/COMPETITIVE-RESEARCH-2026-12.md) 与 [v0.8 归档](docs/archive/ROADMAP-v0.8.md)。
 
 > 安全提醒：构建机登录凭据、Apple ID 数据和下载的临时工具都只放在已被 `.gitignore` 忽略的本地目录（`.gh-config/`、`.downloads/`），不要提交到仓库。Apple ID 密码和双重验证码只在本机终端输入，不发给任何人。
