@@ -76,6 +76,7 @@ final class HealthSummaryService {
         )
         snapshot.sleepSeconds = try? await sleepSecondsLastNight()
         snapshot.stepsToday = try? await stepsToday()
+        snapshot.hourlySteps = try? await hourlyStepsToday()
         snapshot.latestWorkout = try? await latestWorkout()
         return snapshot
     }
@@ -211,6 +212,41 @@ final class HealthSummaryService {
                 } else {
                     continuation.resume(returning: statistics?.sumQuantity()?.doubleValue(for: .count()))
                 }
+            }
+            store.execute(query)
+        }
+    }
+
+    /// Hourly cumulative step buckets for today. Body Battery uses these to
+    /// place the walking share in the hour it actually happened instead of
+    /// spreading today's total evenly across every awake hour.
+    private func hourlyStepsToday() async throws -> [HealthStepBucket]? {
+        guard let type = HKObjectType.quantityType(forIdentifier: .stepCount) else { return nil }
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: Date())
+        let now = Date()
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: now, options: .strictStartDate)
+        var interval = DateComponents()
+        interval.hour = 1
+        let query = HKStatisticsCollectionQuery(
+            quantityType: type,
+            quantitySamplePredicate: predicate,
+            options: .cumulativeSum,
+            anchorDate: start,
+            intervalComponents: interval
+        )
+        return try await withCheckedThrowingContinuation { continuation in
+            query.initialResultsHandler = { _, results, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                var buckets: [HealthStepBucket] = []
+                results?.enumerateStatistics(from: start, to: now) { statistics, _ in
+                    let count = statistics.sumQuantity()?.doubleValue(for: .count()) ?? 0
+                    buckets.append(HealthStepBucket(hourStart: statistics.startDate, count: count))
+                }
+                continuation.resume(returning: buckets.isEmpty ? nil : buckets)
             }
             store.execute(query)
         }

@@ -44,6 +44,13 @@ jobs:
           swiftc Inra/LocalInsights.swift scripts/ci/test-m3-insights.swift -o "$RUNNER_TEMP/m3-insight-tests"
           "$RUNNER_TEMP/m3-insight-tests"
 
+      - name: M4 body battery ledger and drain tests
+        if: always()
+        run: |
+          set -euo pipefail
+          swiftc Inra/BodyBatteryPresentation.swift scripts/ci/test-m4-bodybattery.swift -o "$RUNNER_TEMP/m4-bodybattery-tests"
+          "$RUNNER_TEMP/m4-bodybattery-tests"
+
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:

@@ -61,6 +61,12 @@ struct BodyBatteryPresentation {
         let rawTraining = tss * 0.2
         let rawTotal = rawBase + rawSteps + rawTraining
         let scale = rawTotal > 0 ? Double(totalDrain) / rawTotal : 0
+        let stepBuckets = health.hourlySteps ?? []
+        let wakeHourStart = calendar.dateInterval(of: .hour, for: wakeTime)?.start ?? wakeTime
+        let awakeStepBuckets = stepBuckets.filter {
+            $0.hourStart >= wakeHourStart && $0.hourStart < computedAt
+        }
+        let totalBucketSteps = awakeStepBuckets.reduce(0) { $0 + max(0, $1.count) }
 
         let todayRides = rides.compactMap { ride -> (ride: RideSummary, start: Date, duration: Double)? in
             guard let start = ride.startAt,
@@ -146,6 +152,23 @@ struct BodyBatteryPresentation {
         var drainDrafts: [LedgerDraft] = zip(activityDrafts, activityCosts).map { activity, cost in
             LedgerDraft(id: activity.id, title: activity.title, symbol: activity.symbol, detail: activity.detail, cost: cost)
         }
+        let allocatedTraining = zip(activityDrafts, activityCosts).reduce(0.0) { partial, pair in
+            let tssShare: Double = {
+                guard tss > 0, pair.0.tss > 0 else { return 0 }
+                return rawTraining * scale * pair.0.tss / tss
+            }()
+            return partial + tssShare
+        }
+        let remainingTraining = max(0, rawTraining * scale - allocatedTraining)
+        if remainingTraining > 0.01 {
+            drainDrafts.append(LedgerDraft(
+                id: "training-residual",
+                title: "训练负荷",
+                symbol: "bolt.fill",
+                detail: "未归入单次训练的 TSS",
+                cost: remainingTraining
+            ))
+        }
         if steps > 0, rawSteps * scale > 0 {
             drainDrafts.append(LedgerDraft(
                 id: "steps",
@@ -212,7 +235,14 @@ struct BodyBatteryPresentation {
             let observedEnd = min(slotEnd, computedAt)
             let awakeOverlap = overlapHours(from: max(slotStart, wakeTime), to: observedEnd)
             var drain = rawBase * scale * (awakeOverlap / max(awakeHours, 0.01))
-            if awakeHours > 0 {
+            if totalBucketSteps > 0 {
+                let bucketSteps = awakeStepBuckets.reduce(0) { partial, bucket in
+                    guard bucket.hourStart >= slotStart, bucket.hourStart < slotEnd else { return partial }
+                    return partial + max(0, bucket.count)
+                }
+                drain += rawSteps * scale * (bucketSteps / totalBucketSteps)
+            } else if awakeHours > 0 {
+                // Older cached snapshots have no hourly buckets yet.
                 drain += rawSteps * scale * (awakeOverlap / awakeHours)
             }
             for item in todayRides {
@@ -256,8 +286,14 @@ struct BodyBatteryPresentation {
             let order = safeCosts.indices.sorted {
                 (safeCosts[$0] - floor(safeCosts[$0])) > (safeCosts[$1] - floor(safeCosts[$1]))
             }
-            for index in order.prefix(remainder) {
-                result[index] += 1
+            var pending = remainder
+            var passes = 0
+            while pending > 0, passes < 10 {
+                for index in order where pending > 0 {
+                    result[index] += 1
+                    pending -= 1
+                }
+                passes += 1
             }
         }
         return result
