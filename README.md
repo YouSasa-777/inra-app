@@ -1,6 +1,6 @@
 # Inra
 
-一个只用于自用的健康、训练与饮食应用（先做 iOS，后续 Android）。**M0 / M1 / M2 已完成并通过验收（M2 于 2026-12-22 收口）。** 下一步进入 **M3 可信、可读与全量交互**。
+一个只用于自用的健康、训练与饮食应用（先做 iOS，后续 Android）。**M0 / M1 / M2 已完成并通过验收（M2 于 2026-12-22 收口）。** 当前 **M3 可信、可读与全量交互进行中**。
 
 ## 项目计划与验证记录
 
@@ -14,6 +14,7 @@
 - [M0 路线 C 验证记录](docs/M0-C-RUNBOOK.md)
 - [M1 验收记录](docs/M1-RESULT.md)
 - [M2 验收记录](docs/M2-RESULT.md)
+- [M3 进度记录](docs/M3-PROGRESS.md)
 - [安装构建 / 版本记录](docs/VERSIONS.md)
 - [二级页面设计规范 v0.2](docs/SECONDARY-PAGES-DESIGN.md)
 
