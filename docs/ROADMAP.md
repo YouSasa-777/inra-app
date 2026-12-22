@@ -1,7 +1,7 @@
 # Inra 产品与开发路线图
 
 > **版本：v0.9（产品方向与周期重排）+ 2026-12-22 M2 收口状态更新**  
-> **状态：M0 / M1 / M2 / M3 已完成并通过验收（M3 于 2026-12-22 收口，带非阻塞遗留）。下一步：M4 视觉系统 v2 × 身体 / 运动页重构。** M2 验收见 [M2-RESULT.md](M2-RESULT.md)；M3 验收见 [M3-RESULT.md](M3-RESULT.md)，过程见 [M3-PROGRESS.md](M3-PROGRESS.md)。  
+> **状态：M0 / M1 / M2 / M3 已完成并通过验收；M4 视觉系统 v2 × 身体 / 运动页重构进行中（2026-12-22 启动，第一项为二级页面标准 v0.3 与身体电量样板）。** M3 验收见 [M3-RESULT.md](M3-RESULT.md)；M4 过程见 [M4-PROGRESS.md](M4-PROGRESS.md)，二级页面标准见 [SECONDARY-PAGES-DESIGN.md](SECONDARY-PAGES-DESIGN.md)。  
 > 上一版：[v0.8](archive/ROADMAP-v0.8.md) · [竞品调研](COMPETITIVE-RESEARCH-2026-12.md) · [M1 验收](M1-RESULT.md) · [M0 验证](M0-C-RUNBOOK.md)
 
 ## 0. 本版为什么重排
