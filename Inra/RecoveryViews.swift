@@ -420,7 +420,7 @@ struct RecoveryDetailView: View {
     private var factorsCard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 14) {
-                InraSectionTitle(title: "恢复分由什么组成", caption: "权重在可用项之间归一化")
+                InraSectionTitle(title: "恢复分由什么组成")
                 ForEach(Array(model.recovery.factors.enumerated()), id: \.element.id) { index, factor in
                     if index > 0 {
                         Rectangle()

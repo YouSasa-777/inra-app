@@ -924,6 +924,7 @@ private struct HealthMetricDetailScreen: View {
 struct MorningCheckInDetailView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var showSheet = false
+    @State private var showDetails = false
 
     var body: some View {
         ScrollView {
@@ -931,23 +932,20 @@ struct MorningCheckInDetailView: View {
                 if let checkIn = model.todayCheckIn {
                     InraCard {
                         VStack(alignment: .leading, spacing: 14) {
-                            InraSectionTitle(
-                                title: "今日晨间感受",
-                                caption: "更新于 \(checkIn.updatedAt.formatted(date: .omitted, time: .shortened))"
-                            )
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("今日晨间感受")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(Color.inraText)
+                                Spacer(minLength: 8)
+                                Text("更新于 \(timeText(checkIn.updatedAt))")
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
                             CheckInDetailValueRow(title: "精力", value: checkIn.energy)
                             CheckInDetailValueRow(title: "疲劳", value: checkIn.fatigue)
                             CheckInDetailValueRow(title: "酸痛", value: checkIn.soreness)
                             CheckInDetailValueRow(title: "压力", value: checkIn.stress)
-                            InraTrustStrip(
-                                source: "本机记录 · 晨间打卡",
-                                updatedAt: InraFormat.shortDate(checkIn.updatedAt),
-                                facts: [
-                                    InraTrustFact(label: "类型", value: "主观记录"),
-                                    InraTrustFact(label: "用途", value: "恢复与疲劳估算"),
-                                ],
-                                badge: "手动"
-                            )
                         }
                     }
                     Button {
@@ -975,10 +973,29 @@ struct MorningCheckInDetailView: View {
                 }
 
                 InraCard {
-                    Text("晨间感受只会影响恢复估算中的「晨间感受」一项（15%）与疲劳估算中的「晨间疲劳」一项；保存打卡不会改动 Apple 健康里的任何数据。")
-                        .font(.caption)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    DisclosureGroup(isExpanded: $showDetails) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("晨间感受只会影响恢复估算中的「晨间感受」一项（15%）与疲劳估算中的「晨间疲劳」一项；保存打卡不会改动 Apple 健康里的任何数据。")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                            InraTrustStrip(
+                                source: "本机记录 · 晨间打卡",
+                                updatedAt: model.todayCheckIn.map { InraFormat.shortDate($0.updatedAt) },
+                                facts: [
+                                    InraTrustFact(label: "类型", value: "主观记录"),
+                                    InraTrustFact(label: "用途", value: "恢复与疲劳估算"),
+                                ],
+                                badge: "手动"
+                            )
+                        }
+                        .padding(.top, 8)
+                    } label: {
+                        Label("数据说明", systemImage: "doc.text.magnifyingglass")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                    }
+                    .tint(Color.inraSecondaryText)
                 }
             }
             .padding(.horizontal, 18)
@@ -992,6 +1009,13 @@ struct MorningCheckInDetailView: View {
             MorningCheckInSheet(prefill: model.todayCheckIn)
                 .environmentObject(model)
         }
+    }
+
+    private func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
     }
 }
 
@@ -1021,6 +1045,7 @@ private struct CheckInDetailValueRow: View {
 
 struct StepsDetailView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var showDetails = false
 
     var body: some View {
         ScrollView {
@@ -1032,6 +1057,10 @@ struct StepsDetailView: View {
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
+                            Text("更新于 \(updatedTimeText)")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraSecondaryText)
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—")
@@ -1044,34 +1073,33 @@ struct StepsDetailView: View {
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(Color.inraSecondaryText)
                         }
-                        Text(model.healthIsShowingCachedSnapshot
-                            ? "上次快照 · 来自 Apple 健康"
-                            : "今天累计 · 来自 Apple 健康")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
-
-                        InraTrustStrip(
-                            source: "Apple 健康",
-                            updatedAt: model.healthUpdatedAt.map(InraFormat.shortDate),
-                            facts: [
-                                InraTrustFact(label: "口径", value: "今天累计"),
-                                InraTrustFact(label: "历史", value: "不补造趋势"),
-                            ],
-                            badge: model.healthIsShowingCachedSnapshot ? "快照" : nil
-                        )
                     }
                 }
 
                 InraCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("步数在 Inra 里的用途")
-                            .font(.system(size: 17, weight: .semibold))
+                    DisclosureGroup(isExpanded: $showDetails) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("今天的步数是身体电量当前估算的消耗项之一，会与清醒时长、今日 TSS 一起作用。Inra 目前只读取今天累计的步数，不补造历史趋势。")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                            InraTrustStrip(
+                                source: "Apple 健康",
+                                updatedAt: model.healthUpdatedAt.map(InraFormat.shortDate),
+                                facts: [
+                                    InraTrustFact(label: "口径", value: "今天累计"),
+                                    InraTrustFact(label: "历史", value: "不补造趋势"),
+                                ],
+                                badge: model.healthIsShowingCachedSnapshot ? "快照" : nil
+                            )
+                        }
+                        .padding(.top, 8)
+                    } label: {
+                        Label("数据说明", systemImage: "doc.text.magnifyingglass")
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
-                        Text("今天的步数是身体电量当前估算的消耗项之一，会与清醒时长、今日 TSS 一起作用。Inra 目前只读取今天累计的步数，不补造历史趋势。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .tint(Color.inraSecondaryText)
                 }
             }
             .padding(.horizontal, 18)
@@ -1082,12 +1110,21 @@ struct StepsDetailView: View {
         .navigationTitle("今日步数")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private var updatedTimeText: String {
+        guard let date = model.healthUpdatedAt else { return "—" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
 }
 
 // MARK: - Apple健身
 
 struct AppleWorkoutDetailView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var showDetails = false
 
     var body: some View {
         ScrollView {
@@ -1095,39 +1132,24 @@ struct AppleWorkoutDetailView: View {
                 if let workout = model.health.latestWorkout {
                     InraCard {
                         VStack(alignment: .leading, spacing: 14) {
-                            HStack(alignment: .center, spacing: 12) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(Color.accentColor.opacity(0.13))
-                                        .frame(width: 44, height: 44)
-                                    Image(systemName: "figure.highintensity.intervaltraining")
-                                        .font(.system(size: 18, weight: .medium))
-                                        .foregroundStyle(Color.accentColor)
-                                }
-                                .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Apple 健身")
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(Color.inraSecondaryText)
-                                    Text(workout.title)
-                                        .font(.system(size: 24, weight: .semibold))
-                                        .foregroundStyle(Color.inraText)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
+                            HStack(alignment: .firstTextBaseline) {
+                                Label("Apple 健身", systemImage: "figure.highintensity.intervaltraining")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(Color.inraText)
+                                Spacer(minLength: 8)
+                                Text("开始于 \(InraFormat.shortDate(workout.start))")
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.inraSecondaryText)
                             }
-                            ModuleDetailRow(title: "时间", value: InraFormat.shortDate(workout.start))
+                            Text(workout.title)
+                                .font(.system(size: 28, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                                .fixedSize(horizontal: false, vertical: true)
                             ModuleDetailRow(title: "时长", value: InraFormat.compactDuration(workout.durationSec))
                             ModuleDetailRow(
                                 title: "活动热量",
                                 value: workout.calories.map { "\(Int($0.rounded())) kcal" } ?? "—"
-                            )
-                            InraTrustStrip(
-                                source: "Apple 健康",
-                                updatedAt: InraFormat.shortDate(workout.start),
-                                facts: [
-                                    InraTrustFact(label: "范围", value: "最近一次训练"),
-                                    InraTrustFact(label: "口径", value: "阅读并展示原记录"),
-                                ]
                             )
                         }
                     }
@@ -1136,10 +1158,28 @@ struct AppleWorkoutDetailView: View {
                 }
 
                 InraCard {
-                    Text("这里显示 Apple 健康里最近的一次训练。Inra 只读取并展示这条记录，不会修改 Apple 健康里的原始数据。")
-                        .font(.caption)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    DisclosureGroup(isExpanded: $showDetails) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("这里显示 Apple 健康里最近的一次训练。Inra 只读取并展示这条记录，不会修改 Apple 健康里的原始数据。")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                            InraTrustStrip(
+                                source: "Apple 健康",
+                                updatedAt: model.health.latestWorkout.map { InraFormat.shortDate($0.start) },
+                                facts: [
+                                    InraTrustFact(label: "范围", value: "最近一次训练"),
+                                    InraTrustFact(label: "口径", value: "阅读并展示原记录"),
+                                ]
+                            )
+                        }
+                        .padding(.top, 8)
+                    } label: {
+                        Label("数据说明", systemImage: "doc.text.magnifyingglass")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                    }
+                    .tint(Color.inraSecondaryText)
                 }
             }
             .padding(.horizontal, 18)
