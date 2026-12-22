@@ -169,11 +169,6 @@ struct RecentActivitiesSettingsView: View {
 /// Secondary page for “运动类型”: master switch + the 35-sport selector.
 struct ActivityTypesSettingsView: View {
     @EnvironmentObject private var model: InraAppModel
-    @State private var editMode: EditMode = .inactive
-
-    private var isSorting: Bool {
-        editMode == .active
-    }
 
     private var showBinding: Binding<Bool> {
         Binding(
@@ -203,18 +198,8 @@ struct ActivityTypesSettingsView: View {
                         .listRowBackground(Color.inraCard)
                 } else {
                     ForEach(model.enabledActivitySports) { sport in
-                        ActivitySportToggleRow(
-                            sport: sport,
-                            isEnabled: true,
-                            isSorting: isSorting,
-                            enabledIndex: model.activityEnabledSportIDs.firstIndex(of: sport.id),
-                            enabledCount: model.enabledActivitySports.count
-                        )
+                        ActivitySportToggleRow(sport: sport, isEnabled: true)
                             .listRowBackground(Color.inraCard)
-                    }
-                    .onMove { offsets, destination in
-                        model.moveActivitySports(fromOffsets: offsets, toOffset: destination)
-                        InraHaptics.impact(.light, intensity: 0.55)
                     }
                 }
             } header: {
@@ -222,17 +207,13 @@ struct ActivityTypesSettingsView: View {
                     Text("已开启 · \(model.enabledActivitySports.count)")
                     Spacer()
                     if !model.enabledActivitySports.isEmpty {
-                        Text(isSorting ? "拖动右侧把手" : "长按拖动排序")
+                        Text("长按拖动排序")
                             .font(.caption2.weight(.regular))
                             .foregroundStyle(Color.inraTertiaryText)
                     }
                 }
             } footer: {
-                Text(
-                    isSorting
-                        ? "拖动最右侧横线，或点每行的上下箭头调整顺序；点右上角「完成」退出排序。"
-                        : "已开启的运动显示在前面。长按任意一行即可拖动；也可以点右上角「排序」再拖动把手或用上下箭头调整。新顺序会立刻保存到运动页。"
-                )
+                Text("已开启的运动显示在前面。长按任意一行即可拖动，松开后新顺序会立刻保存到运动页。")
             }
 
             Section {
@@ -251,18 +232,6 @@ struct ActivityTypesSettingsView: View {
         .background(InraAmbientBackground())
         .navigationTitle("运动类型")
         .navigationBarTitleDisplayMode(.inline)
-        .environment(\.editMode, $editMode)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(isSorting ? "完成" : "排序") {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        editMode = isSorting ? .inactive : .active
-                    }
-                }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.inraAccent)
-            }
-        }
     }
 }
 
@@ -270,9 +239,6 @@ private struct ActivitySportToggleRow: View {
     @EnvironmentObject private var model: InraAppModel
     let sport: ActivitySportType
     let isEnabled: Bool
-    var isSorting = false
-    var enabledIndex: Int? = nil
-    var enabledCount = 0
     @State private var isDropTargeted = false
 
     private var binding: Binding<Bool> {
@@ -283,15 +249,7 @@ private struct ActivitySportToggleRow: View {
     }
 
     var body: some View {
-        if isEnabled && isSorting {
-            sortingRowContent
-                .accessibilityAction(named: Text("上移")) {
-                    move(by: -1)
-                }
-                .accessibilityAction(named: Text("下移")) {
-                    move(by: 1)
-                }
-        } else if isEnabled {
+        if isEnabled {
             rowContent
                 .draggable(sport.id)
                 .dropDestination(for: String.self) { items, _ in
@@ -319,55 +277,6 @@ private struct ActivitySportToggleRow: View {
         }
         .tint(Color.inraAccent)
         .background(isDropTargeted ? Color.inraAccent.opacity(0.08) : Color.clear)
-    }
-
-    private var sortingRowContent: some View {
-        HStack(spacing: 6) {
-            rowLabel(showsHandle: false)
-            moveButtons
-        }
-            .padding(.vertical, 2)
-    }
-
-    private var canMoveUp: Bool {
-        guard isEnabled, let enabledIndex else { return false }
-        return enabledIndex > 0
-    }
-
-    private var canMoveDown: Bool {
-        guard isEnabled, let enabledIndex else { return false }
-        return enabledIndex < enabledCount - 1
-    }
-
-    private var moveButtons: some View {
-        HStack(spacing: 2) {
-            Button {
-                move(by: -1)
-            } label: {
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!canMoveUp)
-            .opacity(canMoveUp ? 1 : 0.28)
-            .accessibilityLabel("\(sport.title)上移")
-
-            Button {
-                move(by: 1)
-            } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!canMoveDown)
-            .opacity(canMoveDown ? 1 : 0.28)
-            .accessibilityLabel("\(sport.title)下移")
-        }
-        .foregroundStyle(Color.inraAccent)
     }
 
     private func move(by offset: Int) {

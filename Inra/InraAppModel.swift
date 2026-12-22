@@ -619,14 +619,6 @@ final class InraAppModel: ObservableObject {
         UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
     }
 
-    func moveActivitySports(fromOffsets: IndexSet, toOffset: Int) {
-        var updated = activityEnabledSportIDs
-        updated.move(fromOffsets: fromOffsets, toOffset: toOffset)
-        guard updated != activityEnabledSportIDs else { return }
-        activityEnabledSportIDs = updated
-        UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
-    }
-
     /// Single-pointer / VoiceOver alternative to dragging an enabled sport.
     @discardableResult
     func moveActivitySport(_ id: String, by offset: Int) -> Bool {
