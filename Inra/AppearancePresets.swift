@@ -363,6 +363,7 @@ struct AppearancePresetsView: View {
 }
 
 private struct AppearancePresetRow: View {
+    @EnvironmentObject private var model: InraAppModel
     let preset: InraAppearancePreset
 
     var body: some View {
@@ -392,7 +393,7 @@ private struct AppearancePresetRow: View {
             Spacer(minLength: 8)
             Text("应用")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.inraAccent)
+                .foregroundStyle(model.themeColor.accent)
         }
         .contentShape(Rectangle())
     }
