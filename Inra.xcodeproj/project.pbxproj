@@ -43,6 +43,7 @@
 		A20000000000000000000034 /* ActivityCustomization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000036 /* ActivityCustomization.swift */; };
 		A20000000000000000000035 /* ActivitySettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* ActivitySettingsViews.swift */; };
 		A20000000000000000000036 /* AppearancePresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* AppearancePresets.swift */; };
+		A20000000000000000000037 /* ChartInteraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000039 /* ChartInteraction.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -84,6 +85,7 @@
 		A10000000000000000000036 /* ActivityCustomization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCustomization.swift; sourceTree = "<group>"; };
 		A10000000000000000000037 /* ActivitySettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySettingsViews.swift; sourceTree = "<group>"; };
 		A10000000000000000000038 /* AppearancePresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearancePresets.swift; sourceTree = "<group>"; };
+		A10000000000000000000039 /* ChartInteraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartInteraction.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -143,6 +145,7 @@
 				A10000000000000000000036 /* ActivityCustomization.swift */,
 				A10000000000000000000037 /* ActivitySettingsViews.swift */,
 				A10000000000000000000038 /* AppearancePresets.swift */,
+				A10000000000000000000039 /* ChartInteraction.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -261,6 +264,7 @@
 				A20000000000000000000034 /* ActivityCustomization.swift in Sources */,
 				A20000000000000000000035 /* ActivitySettingsViews.swift in Sources */,
 				A20000000000000000000036 /* AppearancePresets.swift in Sources */,
+				A20000000000000000000037 /* ChartInteraction.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

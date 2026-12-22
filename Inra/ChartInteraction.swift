@@ -1,0 +1,127 @@
+import SwiftUI
+import UIKit
+
+struct InraTrustFact: Identifiable {
+    let id = UUID()
+    let label: String
+    let value: String
+}
+
+/// A compact, reusable evidence strip for M3 pages: source, freshness,
+/// coverage / sample size and confidence / experimental labels.
+struct InraTrustStrip: View {
+    let source: String
+    var updatedAt: String? = nil
+    var facts: [InraTrustFact] = []
+    var badge: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.inraSecondaryText)
+                Text(source)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.inraSecondaryText)
+                if let badge {
+                    Text(badge)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.inraField, in: Capsule())
+                }
+                Spacer(minLength: 6)
+                if let updatedAt {
+                    Text("更新于 \(updatedAt)")
+                        .font(.caption2)
+                        .foregroundStyle(Color.inraTertiaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+            }
+
+            if !facts.isEmpty {
+                Text(facts.map { "\($0.label) \($0.value)" }.joined(separator: " · "))
+                    .font(.caption2)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            ([source, badge, updatedAt.map { "更新于 \($0)" }].compactMap { $0 }
+                + facts.map { "\($0.label) \($0.value)" }).joined(separator: "，")
+        )
+    }
+}
+
+func chartNearestPoint(
+    points: [TrendPoint],
+    atX x: CGFloat,
+    in size: CGSize,
+    range: TrendRange,
+    plotLeading: CGFloat = 34,
+    plotInset: CGFloat = 42
+) -> TrendPoint? {
+    guard !points.isEmpty else { return nil }
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: Date())
+    let domainStart = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: today) ?? today
+    let domainEnd = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+    let plot = CGRect(x: plotLeading, y: 8, width: max(20, size.width - plotInset), height: max(20, size.height - 32))
+    let fraction = min(max((x - plot.minX) / max(plot.width, 1), 0), 1)
+    let target = domainStart.addingTimeInterval(
+        TimeInterval(fraction) * domainEnd.timeIntervalSince(domainStart)
+    )
+    return points.min {
+        abs($0.date.timeIntervalSince(target)) < abs($1.date.timeIntervalSince(target))
+    }
+}
+
+struct ChartScrubReadout: View {
+    let date: Date
+    let value: String
+    var comparison: String? = nil
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(Self.dateFormatter.string(from: date))
+                .foregroundStyle(Color.inraSecondaryText)
+            Text(value)
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .foregroundStyle(Color.inraText)
+            if let comparison {
+                Text(comparison)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .lineLimit(1)
+            }
+        }
+        .font(.caption2)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(Color.inraModuleStroke.opacity(0.8), lineWidth: 0.6)
+        }
+        .fixedSize()
+        .accessibilityHidden(true)
+    }
+
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter
+    }()
+}
+
+extension InraHaptics {
+    static func selection() {
+        let generator = UISelectionFeedbackGenerator()
+        generator.prepare()
+        generator.selectionChanged()
+    }
+}

@@ -617,9 +617,6 @@ private struct HealthMetricDetailScreen: View {
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 34, height: 34)
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    Text("来自 APPLE 健康")
-                        .font(.caption)
-                        .foregroundStyle(Color.inraSecondaryText)
                     Spacer(minLength: 8)
                     if let status {
                         Text(status)
@@ -655,7 +652,49 @@ private struct HealthMetricDetailScreen: View {
                             .lineLimit(2)
                     }
                 }
+
+                InraTrustStrip(
+                    source: "Apple 健康",
+                    updatedAt: trustUpdatedDate.map(InraFormat.shortDate),
+                    facts: trustFacts,
+                    badge: model.healthIsShowingCachedSnapshot ? "含快照值" : nil
+                )
             }
+        }
+    }
+
+    private var trustUpdatedDate: Date? {
+        switch kind {
+        case .hrv: return model.health.hrv?.date
+        case .restingHeartRate: return model.health.restingHeartRate?.date
+        case .sleep: return model.healthUpdatedAt
+        }
+    }
+
+    private var trustFacts: [InraTrustFact] {
+        let today = Calendar.current.startOfDay(for: Date())
+        let recentStart = Calendar.current.date(byAdding: .day, value: -6, to: today) ?? today
+        let recentCount = allPoints.filter { $0.date >= recentStart }.count
+        switch kind {
+        case .hrv:
+            let missing = max(0, 7 - assessment.hrvRecentDays)
+            return [
+                InraTrustFact(label: "近 7 天", value: "\(assessment.hrvRecentDays)/7 天有效"),
+                InraTrustFact(label: "基线", value: "\(assessment.hrvBaselineDays) 天有效"),
+                InraTrustFact(label: "缺失", value: missing == 0 ? "无" : "\(missing) 天"),
+            ]
+        case .restingHeartRate:
+            let missing = max(0, 7 - recentCount)
+            return [
+                InraTrustFact(label: "近 7 天", value: "\(recentCount)/7 天有效"),
+                InraTrustFact(label: "基线", value: "\(assessment.restingHRBaselineDays) 天有效"),
+                InraTrustFact(label: "缺失", value: missing == 0 ? "无" : "\(missing) 天"),
+            ]
+        case .sleep:
+            return [
+                InraTrustFact(label: "近 7 天", value: "\(recentCount)/7 晚有数据"),
+                InraTrustFact(label: "缺失", value: recentCount >= 7 ? "无" : "\(7 - recentCount) 晚"),
+            ]
         }
     }
 
@@ -838,15 +877,18 @@ private struct HealthMetricDetailScreen: View {
     @ViewBuilder
     private var chart: some View {
         if kind == .sleep {
-            TrendSleepChart(points: points, range: range)
+            TrendSleepChart(points: points, range: range, valueFormat: "%.1f", unit: "小时")
                 .accessibilityLabel("睡眠时长趋势，\(points.count) 天有数据")
         } else {
             TrendLineChart(
                 points: points,
                 baseline: baseline,
-                        color: Color.accentColor,
+                color: Color.accentColor,
                 range: range,
-                baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil
+                baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil,
+                valueFormat: kind == .restingHeartRate ? "%.0f" : "%.1f",
+                unit: kind == .hrv ? "ms" : (kind == .restingHeartRate ? "次/分" : "小时"),
+                baselineLabel: "60 天基线"
             )
                 .accessibilityLabel("\(kind.title)趋势，\(points.count) 天有数据")
         }
