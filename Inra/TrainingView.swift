@@ -390,6 +390,7 @@ struct RideDetailView: View {
     @State private var exportJSON: URL?
     @State private var exportError: String?
     @State private var showRewriteConfirmation = false
+    @State private var showSource = false
 
     var body: some View {
         ScrollView {
@@ -441,21 +442,16 @@ struct RideDetailView: View {
         InraHeroCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(InraFormat.dayAndTime(ride.startAt))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.white.opacity(0.55))
+                    Text(ride.displayTitle)
+                        .font(.system(size: 29, weight: .bold))
+                        .tracking(-0.6)
+                        .foregroundStyle(.white)
                     Spacer(minLength: 8)
-                    Text("iGPSPORT")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .tracking(0.6)
-                        .foregroundStyle(Color.white.opacity(0.58))
+                    Text(InraFormat.shortDate(ride.startAt))
+                        .font(.caption.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white.opacity(0.62))
                 }
-
-                Text(ride.displayTitle)
-                    .font(.system(size: 29, weight: .bold))
-                    .tracking(-0.6)
-                    .foregroundStyle(.white)
-                    .padding(.top, 10)
 
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(distanceNumber)
@@ -469,21 +465,15 @@ struct RideDetailView: View {
                         .font(.system(size: 17, weight: .medium, design: .rounded))
                         .foregroundStyle(.white.opacity(0.5))
                     Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("计时")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.45))
-                        Text(InraFormat.compactDuration(ride.durationSec))
-                            .font(.system(size: 18, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
+                    Text(InraFormat.compactDuration(ride.durationSec))
+                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white.opacity(0.9))
                 }
-                .padding(.top, 8)
+                .padding(.top, 14)
             }
         }
     }
-
     private var distanceNumber: String {
         guard let meters = ride.distanceM, meters.isFinite else { return "—" }
         return String(format: "%.1f", meters / 1000.0)
@@ -492,7 +482,7 @@ struct RideDetailView: View {
     private var metricsCard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 18) {
-                InraSectionTitle(title: "这次骑行", caption: "来自 FIT 的 session 汇总")
+                InraSectionTitle(title: "这次骑行")
                 LazyVGrid(
                     columns: [
                         GridItem(.flexible(), spacing: 14, alignment: .topLeading),
@@ -501,8 +491,8 @@ struct RideDetailView: View {
                     alignment: .leading,
                     spacing: 18
                 ) {
-                    RideMetricView(title: "距离", value: InraFormat.distance(ride.distanceM))
-                    RideMetricView(title: "计时", value: InraFormat.compactDuration(ride.durationSec))
+                    
+                    
                     RideMetricView(title: "活动热量", value: ride.calories.map { "\(Int($0.rounded())) kcal" } ?? "—")
                     RideMetricView(title: "平均功率", value: InraFormat.watts(ride.avgPower))
                     RideMetricView(title: "最大功率", value: InraFormat.watts(ride.maxPower))
@@ -570,34 +560,35 @@ struct RideDetailView: View {
 
     private var sourceCard: some View {
         InraCard {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("来源")
-                    .font(.system(size: 17, weight: .semibold))
+            DisclosureGroup(isExpanded: $showSource) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("iGPSPORT 国内站 · 原始 FIT 已保存在本机", systemImage: "antenna.radiowaves.left.and.right")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                    if let hash = ride.rawSHA256 {
+                        Text("FIT SHA-256 \(hash.prefix(16))…")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(Color.inraTertiaryText)
+                    }
+                    InraTrustStrip(
+                        source: "iGPSPORT 国内站 · 原始 FIT",
+                        updatedAt: InraFormat.shortDate(ride.startAt),
+                        facts: [
+                            InraTrustFact(label: "活动 ID", value: ride.sourceRideId),
+                            InraTrustFact(label: "校验", value: ride.rawSHA256 == nil ? "未记录" : "SHA-256 已保存"),
+                        ],
+                        badge: ride.source
+                    )
+                }
+                .padding(.top, 8)
+            } label: {
+                Label("数据来源", systemImage: "doc.text.magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
-                Label("iGPSPORT 国内站 · 原始 FIT 已保存在本机", systemImage: "antenna.radiowaves.left.and.right")
-                    .font(.footnote)
-                    .foregroundStyle(Color.inraSecondaryText)
-                Text("iGPSPORT 活动 ID \(ride.sourceRideId) · 规范源 \(ride.source)")
-                    .font(.caption)
-                    .foregroundStyle(Color.inraTertiaryText)
-                  if let hash = ride.rawSHA256 {
-                      Text("FIT SHA-256 \(hash.prefix(16))…")
-                          .font(.caption2.monospaced())
-                          .foregroundStyle(Color.inraTertiaryText)
-                  }
-                  InraTrustStrip(
-                      source: "iGPSPORT 国内站 · 原始 FIT",
-                      updatedAt: InraFormat.shortDate(ride.startAt),
-                      facts: [
-                          InraTrustFact(label: "活动 ID", value: ride.sourceRideId),
-                          InraTrustFact(label: "校验", value: ride.rawSHA256 == nil ? "未记录" : "SHA-256 已保存"),
-                      ],
-                      badge: ride.source
-                  )
-              }
-          }
-      }
-
+            }
+            .tint(Color.inraSecondaryText)
+        }
+    }
     private func exportChip(_ title: String, icon: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: icon)
