@@ -236,10 +236,13 @@ private struct LinkedChartScrubGestureModifier: ViewModifier {
 extension View {
     @ViewBuilder
     func chartScrubGesture(
+        enabled: Bool = true,
         inNavigationLink: Bool = false,
         _ action: @escaping (CGPoint) -> Void
     ) -> some View {
-        if inNavigationLink {
+        if !enabled {
+            self
+        } else if inNavigationLink {
             modifier(LinkedChartScrubGestureModifier(action: action))
         } else {
             modifier(ChartScrubGestureModifier(action: action))

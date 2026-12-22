@@ -736,7 +736,7 @@ private struct SummarySizedModuleContent: View {
                     observed: snapshot.points,
                     forecast: snapshot.forecastPoints,
                     tint: snapshot.tint,
-                    scrubsInsideNavigationLink: true
+                    allowsScrubbing: false
                 )
                 .frame(height: 140)
                 .padding(.top, 10)
@@ -777,7 +777,7 @@ private struct SummarySizedModuleContent: View {
                 observed: snapshot.points,
                 forecast: snapshot.forecastPoints,
                 tint: snapshot.tint,
-                scrubsInsideNavigationLink: true
+                allowsScrubbing: false
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -967,7 +967,9 @@ struct SummaryBodyBatteryDayChart: View {
     let observed: [TrendPoint]
     let forecast: [TrendPoint]
     let tint: Color
-    var scrubsInsideNavigationLink: Bool = false
+    /// Summary tiles keep normal vertical scrolling; the detail page remains
+    /// scrubbable through the shared direction-locked chart gesture.
+    var allowsScrubbing: Bool = true
     @State private var selectedDate: Date?
 
     var body: some View {
@@ -1142,7 +1144,7 @@ struct SummaryBodyBatteryDayChart: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .chartScrubGesture(inNavigationLink: scrubsInsideNavigationLink) { location in
+                .chartScrubGesture(enabled: allowsScrubbing) { location in
                     let fraction = min(max(location.x / max(width, 1), 0), 1)
                     let target = dayStart.addingTimeInterval(daySpan * Double(fraction))
                     let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
