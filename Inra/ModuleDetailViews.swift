@@ -1529,11 +1529,11 @@ struct TrainingLoadModelDetailView: View {
     private func chartSeries(_ points: [TrainingLoadPoint]) -> [TrainingLoadSeries] {
         switch focus {
         case .trainingLoad:
-            return [TrainingLoadSeries(id: "ctl", values: points.map(\.ctl), color: TrainingLoadPalette.fitness, fillOpacity: 0.12)]
+            return [TrainingLoadSeries(id: "ctl", title: "体能", values: points.map(\.ctl), color: TrainingLoadPalette.fitness, fillOpacity: 0.12)]
         case .fatigue:
-            return [TrainingLoadSeries(id: "atl", values: points.map(\.atl), color: TrainingLoadPalette.fatigue, fillOpacity: 0.14)]
+            return [TrainingLoadSeries(id: "atl", title: "疲劳", values: points.map(\.atl), color: TrainingLoadPalette.fatigue, fillOpacity: 0.14)]
         default:
-            return [TrainingLoadSeries(id: "form", values: points.map { analytics.formValue(for: $0) }, color: Color.inraText.opacity(0.88), fillOpacity: 0)]
+            return [TrainingLoadSeries(id: "form", title: "状态", values: points.map { analytics.formValue(for: $0) }, color: Color.inraText.opacity(0.88), fillOpacity: 0)]
         }
     }
 

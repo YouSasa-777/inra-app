@@ -513,6 +513,7 @@ struct CapacityView: View {
                         series: [
                             TrainingLoadSeries(
                                 id: "ramp",
+                                title: "坡度",
                                 values: points.map(\.rampRate),
                                 color: TrainingLoadPalette.ramp,
                                 fillOpacity: 0.14
@@ -539,12 +540,14 @@ struct CapacityView: View {
                         series: [
                             TrainingLoadSeries(
                                 id: "fatigue",
+                                title: "疲劳",
                                 values: points.map(\.atl),
                                 color: TrainingLoadPalette.fatigue,
                                 fillOpacity: 0.18
                             ),
                             TrainingLoadSeries(
                                 id: "fitness",
+                                title: "体能",
                                 values: points.map(\.ctl),
                                 color: TrainingLoadPalette.fitness,
                                 fillOpacity: 0.15
@@ -570,6 +573,7 @@ struct CapacityView: View {
                         series: [
                             TrainingLoadSeries(
                                 id: "form",
+                                title: "状态",
                                 values: formValues,
                                 color: Color.inraText.opacity(0.88),
                                 fillOpacity: 0
@@ -657,6 +661,7 @@ private struct TrainingLoadMetricCell: View {
 
 struct TrainingLoadSeries: Identifiable {
     let id: String
+    var title: String = ""
     let values: [Double]
     let color: Color
     var fillOpacity: Double = 0
@@ -672,6 +677,7 @@ struct TrainingLoadChart: View {
     var tickSuffix: String = ""
     var zones: [TrainingLoadZoneBand] = []
     var tickValues: [Double]? = nil
+    @State private var selectedIndex: Int?
 
     private var ticks: [Double] {
         if let tickValues, !tickValues.isEmpty { return tickValues }
@@ -688,6 +694,7 @@ struct TrainingLoadChart: View {
                 let labelWidth: CGFloat = tickSuffix.isEmpty ? 28 : 40
                 let plotWidth = max(1, width - labelWidth - 2)
                 let count = points.count
+                let activeIndex = selectedIndex
 
                 ZStack(alignment: .topLeading) {
                     ForEach(zones) { zone in
@@ -766,7 +773,57 @@ struct TrainingLoadChart: View {
                             }
                         }
                     }
+
+                    if let activeIndex, points.indices.contains(activeIndex), count > 0 {
+                        let px = xPosition(activeIndex, count: count, plotWidth: plotWidth)
+                        Rectangle()
+                            .fill(Color.inraSecondaryText.opacity(0.40))
+                            .frame(width: 0.8, height: max(1, chartHeight - 10))
+                            .position(x: px, y: chartHeight / 2)
+                        ForEach(Array(series.enumerated()), id: \.offset) { _, line in
+                            if activeIndex < line.values.count {
+                                Circle()
+                                    .strokeBorder(line.color, lineWidth: 1.7)
+                                    .background(Circle().fill(Color.inraBackground))
+                                    .frame(width: 10, height: 10)
+                                    .position(
+                                        x: px,
+                                        y: plotY(line.values[activeIndex], height: chartHeight)
+                                    )
+                            }
+                        }
+                    }
                 }
+                .overlay(alignment: .topLeading) {
+                    if let activeIndex, points.indices.contains(activeIndex), count > 0 {
+                        let px = xPosition(activeIndex, count: count, plotWidth: plotWidth)
+                        let values = scrubValues(at: activeIndex)
+                        ChartScrubReadout(
+                            date: points[activeIndex].date,
+                            value: values.first ?? "",
+                            comparison: values.dropFirst().joined(separator: " · ")
+                        )
+                        .position(
+                            x: min(max(px, 105), max(105, width - 105)),
+                            y: 16
+                        )
+                        .allowsHitTesting(false)
+                    }
+                }
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { value in
+                            guard count > 0,
+                                  abs(value.translation.width) >= abs(value.translation.height) else { return }
+                            let fraction = min(max(value.location.x / max(plotWidth, 1), 0), 1)
+                            let index = min(max(Int((fraction * CGFloat(count - 1)).rounded()), 0), count - 1)
+                            if selectedIndex != index {
+                                selectedIndex = index
+                                InraHaptics.selection()
+                            }
+                        }
+                )
             }
             .frame(height: height)
 
@@ -781,6 +838,28 @@ struct TrainingLoadChart: View {
             .foregroundStyle(Color.inraTertiaryText)
             .padding(.trailing, 2)
         }
+        .onChange(of: points.count) { _, _ in selectedIndex = nil }
+        .accessibilityValue(accessibilitySelection)
+        .accessibilityHint("在图表上按住横向拖动可查看某天的参数值")
+    }
+
+    private func formattedValue(_ value: Double) -> String {
+        String(format: "%.\(labelDigits)f", value) + tickSuffix
+    }
+
+    private func scrubValues(at index: Int) -> [String] {
+        series.compactMap { line in
+            guard index < line.values.count else { return nil }
+            let title = line.title.isEmpty ? line.id : line.title
+            return "\(title) \(formattedValue(line.values[index]))"
+        }
+    }
+
+    private var accessibilitySelection: String {
+        guard let selectedIndex, points.indices.contains(selectedIndex) else {
+            return "未选择日期，可按住横向拖动查看"
+        }
+        return "已选 \(InraFormat.shortDate(points[selectedIndex].date))，\(scrubValues(at: selectedIndex).joined(separator: "，"))"
     }
 
     private func xPosition(_ index: Int, count: Int, plotWidth: CGFloat) -> CGFloat {

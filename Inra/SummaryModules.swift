@@ -965,6 +965,7 @@ struct SummaryBodyBatteryDayChart: View {
     let observed: [TrendPoint]
     let forecast: [TrendPoint]
     let tint: Color
+    @State private var selectedDate: Date?
 
     var body: some View {
         let calendar = Calendar.current
@@ -977,6 +978,7 @@ struct SummaryBodyBatteryDayChart: View {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 let height = proxy.size.height
+                let activeReading = selectedReading
 
                 ZStack {
                     if observed.count >= 2 {
@@ -1087,7 +1089,75 @@ struct SummaryBodyBatteryDayChart: View {
                             .frame(width: 26, alignment: .center)
                             .position(x: point.x, y: point.y - 11)
                     }
+
+                    if let activeReading {
+                        let point = chartPoint(
+                            activeReading.point,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        Path { path in
+                            path.move(to: CGPoint(x: point.x, y: 8))
+                            path.addLine(to: CGPoint(x: point.x, y: height))
+                        }
+                        .stroke(
+                            Color.inraSecondaryText.opacity(0.45),
+                            style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
+                        )
+                        Circle()
+                            .strokeBorder(tint, lineWidth: 1.6)
+                            .frame(width: 11, height: 11)
+                            .position(point)
+                        Circle()
+                            .fill(tint)
+                            .frame(width: 4.8, height: 4.8)
+                            .position(point)
+                    }
                 }
+                .overlay(alignment: .topLeading) {
+                    if let activeReading {
+                        let point = chartPoint(
+                            activeReading.point,
+                            width: width,
+                            height: height,
+                            dayStart: dayStart,
+                            daySpan: daySpan
+                        )
+                        ChartScrubReadout(
+                            date: activeReading.point.date,
+                            value: "\(Int(activeReading.point.value.rounded())) / 100",
+                            comparison: activeReading.isForecast ? "预测" : "已观测",
+                            includeTime: true
+                        )
+                        .position(
+                            x: min(max(point.x, 88), max(88, width - 88)),
+                            y: 18
+                        )
+                        .allowsHitTesting(false)
+                    }
+                }
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { value in
+                            guard abs(value.translation.width) >= abs(value.translation.height) else { return }
+                            let fraction = min(max(value.location.x / max(width, 1), 0), 1)
+                            let target = dayStart.addingTimeInterval(daySpan * Double(fraction))
+                            let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
+                            guard let nearest = candidates.min(by: { lhs, rhs in
+                                let ld = abs(lhs.0.date.timeIntervalSince(target))
+                                let rd = abs(rhs.0.date.timeIntervalSince(target))
+                                if ld == rd { return !lhs.1 && rhs.1 }
+                                return ld < rd
+                            }) else { return }
+                            if selectedDate != nearest.0.date {
+                                selectedDate = nearest.0.date
+                                InraHaptics.selection()
+                            }
+                        }
+                )
             }
             HStack {
                 Text("00")
@@ -1101,6 +1171,25 @@ struct SummaryBodyBatteryDayChart: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("全天身体电量走势。实线为已有数据的估算轨迹，虚线为按当前耗电速度推测至午夜的走势。")
+        .accessibilityValue(accessibilitySelection)
+        .accessibilityHint("在图表上按住横向拖动可查看某个时间点的电量")
+    }
+
+    private var selectedReading: (point: TrendPoint, isForecast: Bool)? {
+        guard let selectedDate else { return nil }
+        let candidates = observed.map { ($0, false) } + forecast.map { ($0, true) }
+        return candidates.min { lhs, rhs in
+            let ld = abs(lhs.0.date.timeIntervalSince(selectedDate))
+            let rd = abs(rhs.0.date.timeIntervalSince(selectedDate))
+            if ld == rd { return !lhs.1 && rhs.1 }
+            return ld < rd
+        }
+    }
+
+    private var accessibilitySelection: String {
+        guard let selectedReading else { return "未选择时间点，可按住横向拖动查看" }
+        let kind = selectedReading.isForecast ? "预测" : "已观测"
+        return "已选 \(InraFormat.shortDate(selectedReading.point.date))，\(Int(selectedReading.point.value.rounded()))，\(kind)"
     }
 
     private func chartPoint(

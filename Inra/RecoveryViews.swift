@@ -970,9 +970,10 @@ struct TrendLineChart: View {
                 }
             }
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
                     .onChanged { value in
+                        guard abs(value.translation.width) >= abs(value.translation.height) else { return }
                         guard let nearest = chartNearestPoint(
                             points: points,
                             atX: value.location.x,
@@ -1134,9 +1135,10 @@ struct TrendSleepChart: View {
                 }
             }
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
                     .onChanged { value in
+                        guard abs(value.translation.width) >= abs(value.translation.height) else { return }
                         guard let nearest = chartNearestPoint(
                             points: points,
                             atX: value.location.x,

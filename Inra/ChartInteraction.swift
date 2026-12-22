@@ -84,10 +84,13 @@ struct ChartScrubReadout: View {
     let date: Date
     let value: String
     var comparison: String? = nil
+    var includeTime: Bool = false
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(Self.dateFormatter.string(from: date))
+            Text(includeTime
+                ? Self.dateTimeFormatter.string(from: date)
+                : Self.dateFormatter.string(from: date))
                 .foregroundStyle(Color.inraSecondaryText)
             Text(value)
                 .fontWeight(.semibold)
@@ -114,6 +117,13 @@ struct ChartScrubReadout: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "M月d日"
+        return formatter
+    }()
+
+    private static let dateTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 HH:mm"
         return formatter
     }()
 }
