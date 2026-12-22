@@ -134,9 +134,15 @@ struct RecoveryScoreSummaryCard: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inraSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("更新于 \(assessment.computedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.caption2)
-                    .foregroundStyle(Color.inraTertiaryText)
+                InraTrustStrip(
+                    source: "Apple 健康 + 晨间感受",
+                    updatedAt: assessment.computedAt.formatted(date: .omitted, time: .shortened),
+                    facts: [
+                        InraTrustFact(label: "置信度", value: assessment.confidence.label),
+                        InraTrustFact(label: "可用因素", value: "\(assessment.factors.filter { $0.score != nil }.count)/4"),
+                    ],
+                    badge: "估算"
+                )
             }
         }
     }
@@ -202,6 +208,17 @@ struct BodyBatteryDetailView: View {
                                 .foregroundStyle(Color.inraSecondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+
+                        InraTrustStrip(
+                            source: "Inra 本机估算",
+                            updatedAt: InraFormat.shortDate(assessment.computedAt),
+                            facts: [
+                                InraTrustFact(label: "置信度", value: assessment.confidence.label),
+                                InraTrustFact(label: "晨间起点", value: assessment.bodyBatteryMorning.map(String.init) ?? "—"),
+                                InraTrustFact(label: "今日步数", value: assessment.batterySteps.map { "\(Int($0.rounded()))" } ?? "—"),
+                            ],
+                            badge: "实验性"
+                        )
                     }
                 }
 
