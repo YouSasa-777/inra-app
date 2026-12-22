@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`a0c86aa` · `Inra-m4-apple-ride-signed.ipa`  
-> 真机已完成：运动详情 Apple 字形/字色/字号对齐、专业解耦/漂移/多图表/最佳功率、卡片与指标自定义、可配置分享长图。
+> 当前已安装构建：`aed8c7d` · `Inra-m4-apple-layout-signed.ipa`  
+> 真机已完成：运动详情 Apple 字形/字色/字号/布局对齐、专业解耦/漂移/多图表/最佳功率、卡片与指标自定义、可配置分享长图。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -337,3 +337,12 @@
 ### Apple 字形/字色/字号对齐（已验证）
 
 提交 `a0c86aa`：RideAppleCard（实心 #1C1C1E、24pt 圆角、20pt 内边距）+ 纯黑页面背景；标题 28 bold、section 24 bold、指标标签 15 regular 灰色、指标值 30 semibold rounded、RPE 17/15、解耦值 28；改用 Apple 系统色（功率/距离黄绿、心率橙红、踏频青、速度蓝、热量粉）。GitHub 仓库按用户确认改为 Public 后，Actions 恢复；run `51026228187` 重跑成功（构建 + M2/M3/M4），已安装真机。真机截图 `m4-ride-apple-top.png`、`m4-ride-apple-charts.png`。
+
+### Apple 布局二次对齐（`aed8c7d`）
+
+- 根据用户再次反馈，对照 Apple Fitness 界面把 hero card 外包卡片移除：标题、荧光绿距离、日期行直接排在纯黑页面上；
+- 标题 32 bold、距离 40 rounded 黄绿、日期 15pt 灰；核心数据上方移到卡片外，使用 20pt bold「体能训练详细信息 ›」（与 Apple 的层级一致）；
+- 核心数据增加「体能训练时间」黄色与「距离」蓝色两格，和 Apple 的训练详情卡默认前 12 项对齐；距离显示 29.49 公里；
+- 运动后 RPE 卡改为 Apple Effort 风格：大号紫色「8 困难」+ 紫色星级底，右侧 sRPE 465；`修改`为系统蓝；
+- 右上角设置/分享图标改为白色，去掉导航栏重复标题；
+- CI run `51030164247` 构建 + M2/M3/M4 通过（公开仓库正常排队约 13 分钟后开始）；真机重新安装 `Inra-m4-apple-layout-signed.ipa`，截图 `m4-ride-apple-layout-top.png`。
