@@ -5,6 +5,7 @@
 
 | 日期 | 标记 | 对应 commit | 已安装构建 | 主要改动 | 验证 | 已知问题 / 未完成 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 0.4-m4-ride-apple-v0.2 | `a0c86aa` | `Inra-m4-apple-ride-signed.ipa` | Ride detail typography/color alignment：纯黑背景、实心 #1C1C1E 24pt 卡片、Apple 字号阶梯与系统色（距离/功率黄绿、心率橙红、踏频青、速度蓝、热量粉）；标题/指标/解耦/最佳功率/RPE/逐段数据统一 | GitHub repo 设 Public 后 Actions 恢复，run `51026228187` 重跑成功；真机确认顶部/多图表/解耦页；截图 `m4-ride-apple-top.png`、`m4-ride-apple-charts.png` | 分享长图的字体未逐项重做；心率延迟/Z2 解耦/W/kg/区间时长仍未实现 |
 | 2026-12-22 | 0.4-m4-ride-pro-v0.1 | `2ae0583` | `Inra-m4-ride-pro-signed.ipa` | 运动详情 Apple 风格分色核心数据 + RPE；新增时间胶囊多图表、功率/心率散点解耦与漂移、最佳功率；新增加右上角自定义（卡片/核心数据/多图表指标）与可选数据的长图分享（ImageRenderer + 系统分享） | CI run `51024280560` 通过；真机确认新 hero、工具栏、解耦/漂移卡、最佳功率柱、自定义开关与 RPE 隐藏/恢复、分享选项与长图预览及系统分享面板 | 未实现心率延迟、Z2 解耦、W/kg、区间时长分布；最佳功率和解耦为样本估算；分享长图只包含当前已选多图表指标 |
 | 2026-12-22 | 0.4-m4-cycling-rpe-v0.1 | `dce061e` | `Inra-m4-cycling-rpe-signed.ipa` | 骑行详情新增运动后 RPE 卡，可设置/修改/清除；骑行 sRPE 纳入日常训练负荷总量、有氧训练和 28 天趋势，仍独立于 TSS | CI run `51020929750` 通过；真机骑行 RPE 8 × 58:11 → sRPE 465，近7天总 920 / 有氧 465 / 力量 455，骑行位列列表 | TRIMP 尚未接入；骑行 sRPE 与 TSS 不换算 |
 | 2026-12-22 | 0.4-m4-general-load-v0.1 | `dff205f` | `Inra-m4-general-load-signed.ipa` | 新增不依赖骑行的日常训练负荷：Apple Health 非骑行运动 + 运动后 RPE 1–10 → sRPE 7 天总量（总/有氧/力量）与 28 天胶囊趋势；读取 VO₂max 心肺体能；本地 RPE 存储/编辑 | CI run `51019590136` 通过；真机授权后显示 VO₂max 37.6、5 条力量训练；设置 RPE 6 × 38:14 得 229 sRPE，7 天力量负荷 229 | TRIMP 未接入；sRPE 评分需手动打；Apple Health 仅授权过去 30 天，42 天查询实际受权限截断 |

@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`2ae0583` · `Inra-m4-ride-pro-signed.ipa`  
-> 真机已完成：运动详情 Apple 风格重构、专业解耦/漂移/多图表/最佳功率、卡片与指标自定义、可配置分享长图。
+> 当前已安装构建：`a0c86aa` · `Inra-m4-apple-ride-signed.ipa`  
+> 真机已完成：运动详情 Apple 字形/字色/字号对齐、专业解耦/漂移/多图表/最佳功率、卡片与指标自定义、可配置分享长图。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -334,6 +334,6 @@
 
 未在本次实现：iCU 的心率延迟(s)、Z2 解耦、W/kg、功率区间时长分布、FIT 细粒度 W′ / CP；最佳功率与解耦是本地记录样本估算，不是医学或训练处方。
 
-### Apple 字形/字色/字号对齐（待验证）
+### Apple 字形/字色/字号对齐（已验证）
 
-提交 `a0c86aa`：RideAppleCard（实心 #1C1C1E、24pt 圆角、20pt 内边距）+ 纯黑页面背景；标题 28 bold、section 24 bold、指标标签 15 regular 灰色、指标值 30 semibold rounded、RPE 17/15、解耦值 28；改用 Apple 系统色（功率/距离黄绿、心率橙红、踏频青、速度蓝、热量粉）。CI run `51026228187` 因 GitHub 账户 Actions 账单/额度提示失败（job steps 为空），尚未安装真机、未截图验证；手机仍是 `2ae0583`。
+提交 `a0c86aa`：RideAppleCard（实心 #1C1C1E、24pt 圆角、20pt 内边距）+ 纯黑页面背景；标题 28 bold、section 24 bold、指标标签 15 regular 灰色、指标值 30 semibold rounded、RPE 17/15、解耦值 28；改用 Apple 系统色（功率/距离黄绿、心率橙红、踏频青、速度蓝、热量粉）。GitHub 仓库按用户确认改为 Public 后，Actions 恢复；run `51026228187` 重跑成功（构建 + M2/M3/M4），已安装真机。真机截图 `m4-ride-apple-top.png`、`m4-ride-apple-charts.png`。
