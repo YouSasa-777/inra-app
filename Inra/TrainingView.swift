@@ -445,6 +445,7 @@ struct RideDetailView: View {
     @State private var currentMapRegion: MKCoordinateRegion?
     @State private var isRideSyncActionRunning = false
     @State private var rideScrollMinY: CGFloat = 0
+    @State private var rideScrollRestMinY: CGFloat?
     @State private var rideMapPullArmed = true
 
     var body: some View {
@@ -496,12 +497,14 @@ struct RideDetailView: View {
         }
         .coordinateSpace(name: "rideDetailScroll")
         .onPreferenceChange(RideDetailScrollOffsetKey.self) { value in
+            if rideScrollRestMinY == nil { rideScrollRestMinY = value }
             rideScrollMinY = value
-            if value > 78, rideMapPullArmed, !showMapEditor {
+            let overscroll = value - (rideScrollRestMinY ?? value)
+            if overscroll > 24, rideMapPullArmed, !showMapEditor {
                 rideMapPullArmed = false
                 openMapEditor()
             }
-            if value < 8 {
+            if overscroll < 4 {
                 rideMapPullArmed = true
             }
         }
