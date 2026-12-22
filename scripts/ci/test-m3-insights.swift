@@ -33,6 +33,7 @@ struct RecoveryAssessment {
     var restingHR: Double?
     var restingHRBaseline: Double?
     var recoveryScore: Int?
+    var guidance = ""
     var confidence: RecoveryConfidence = .insufficient
     var factors: [RecoveryFactor] = []
     var computedAt = Date()
