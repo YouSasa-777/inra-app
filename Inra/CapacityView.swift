@@ -43,22 +43,22 @@ enum TrainingLoadStatus {
     var title: String {
         switch self {
         case .insufficient: return "数据积累中"
-        case .highRisk: return "高风险"
-        case .optimal: return "最佳"
+        case .highRisk: return "负荷偏高"
+        case .optimal: return "适宜"
         case .grey: return "平衡"
-        case .fresh: return "新鲜"
-        case .transition: return "过渡"
+        case .fresh: return "有余力"
+        case .transition: return "减量期"
         }
     }
 
     var detail: String {
         switch self {
-        case .insufficient: return "需要至少 14 天、3 次带 TSS 的骑行，体能和疲劳才更有参考意义。"
-        case .highRisk: return "近期疲劳明显高于体能基础，下一堂课先别硬顶。"
-        case .optimal: return "训练压力还在身体能吸收的范围，按计划练就好。"
-        case .grey: return "负荷和恢复差不多打平，按自己的节奏来。"
-        case .fresh: return "疲劳已经退去，有余力的话可以安排质量课。"
-        case .transition: return "最近练得少，身体很轻，适合减量、备赛或休息。"
+        case .insufficient: return "至少需要 14 天、3 次带 TSS 的骑行，体能和疲劳估算才更有参考意义。"
+        case .highRisk: return "估算显示近期疲劳明显高于体能基础；接下来先考虑减量或休息，不必硬顶。"
+        case .optimal: return "估算显示训练压力还在较能吸收的范围；仍要结合主观感受，按计划练。"
+        case .grey: return "负荷和恢复大致打平，可以按自己的节奏来。"
+        case .fresh: return "估算显示近期疲劳较低；有余力时可以考虑质量课，但不是必须。"
+        case .transition: return "近期负荷较低；适合减量、备赛或休息。"
         }
     }
 

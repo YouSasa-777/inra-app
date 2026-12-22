@@ -118,7 +118,7 @@ enum InraLocalInsightEngine {
         if load.hasEnoughHistory, load.status == .highRisk, let latest = load.latest {
             insights.append(InraLocalInsight(
                 id: "training-high-risk.v1",
-                title: "训练负荷处于高风险区",
+                title: "训练负荷偏高",
                 summary: load.status.detail,
                 evidence: [
                     "体力 CTL \(String(format: "%.1f", latest.ctl))",

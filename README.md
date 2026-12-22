@@ -15,6 +15,8 @@
 - [M1 验收记录](docs/M1-RESULT.md)
 - [M2 验收记录](docs/M2-RESULT.md)
 - [M3 进度记录](docs/M3-PROGRESS.md)
+- [M3 解释与措辞规范](docs/M3-WORDING.md)
+- [M3 视觉审计](docs/M3-VISUAL-AUDIT.md)
 - [安装构建 / 版本记录](docs/VERSIONS.md)
 - [二级页面设计规范 v0.2](docs/SECONDARY-PAGES-DESIGN.md)
 

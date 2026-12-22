@@ -1724,7 +1724,7 @@ struct TrainingLoadSettingsView: View {
                             )
                         }
 
-                        Text("状态分区目前没有统一的生理学阈值。这里采用 Joe Friel（2015）给出的绝对 TSB 分区：低于 −30 为高风险，−30 到 −10 为最佳，−10 到 +5 为平衡，+5 到 +25 为新鲜，高于 +25 为过渡。个体差异很大，应结合自己的感受调整。")
+                        Text("状态分区目前没有统一的生理学阈值。这里采用 Joe Friel（2015）给出的绝对 TSB 分区：低于 −30 为负荷偏高区，−30 到 −10 为适宜，−10 到 +5 为平衡，+5 到 +25 为有余力，高于 +25 为减量期。分区只是训练负荷参考，不是疾病风险诊断；个体差异很大，应结合自己的感受调整。")
                             .font(.footnote)
                             .foregroundStyle(Color.inraSecondaryText)
                             .fixedSize(horizontal: false, vertical: true)
