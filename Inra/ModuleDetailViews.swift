@@ -1670,6 +1670,7 @@ struct TrainingLoadModelDetailView: View {
 
 struct TrainingLoadSettingsView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var showModel = false
 
     private var displayBinding: Binding<TrainingLoadFormDisplay> {
         Binding(
@@ -1678,167 +1679,11 @@ struct TrainingLoadSettingsView: View {
         )
     }
 
-    private var analysisBinding: Binding<Bool> {
-        Binding(
-            get: { model.trainingAnalysisEnabled },
-            set: { model.setTrainingAnalysisEnabled($0) }
-        )
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                InraCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("状态显示")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                        Picker("状态显示", selection: displayBinding) {
-                            ForEach(TrainingLoadFormDisplay.allCases) { display in
-                                Text(display.name).tag(display)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-
-                        Text(model.trainingLoadFormDisplay.fullName)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(Color.inraText)
-                        Text(model.trainingLoadFormDisplay.subtitle)
-                            .font(.footnote)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                InraCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .center, spacing: 12) {
-                            Text("体能分析")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Color.inraText)
-                            Spacer(minLength: 8)
-                            Toggle("", isOn: analysisBinding)
-                                .labelsHidden()
-                                .tint(Color.accentColor)
-                        }
-
-                        Text(model.trainingAnalysisEnabled
-                             ? "已开启。AI 分析还没有接入，目前不会生成请求；接入后也只会在你主动触发时使用。"
-                             : "当前关闭。开启后可在后续版本中使用 AI 体能分析；现在不会向任何外部服务发送数据。")
-                            .font(.footnote)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                InraCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("模型原理")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-
-                        VStack(alignment: .leading, spacing: 9) {
-                            principleRow(
-                                color: Color.inraSecondaryText,
-                                name: "TSS",
-                                detail: "每次骑行写入的训练负荷分数，是所有计算的基础。"
-                            )
-                            principleRow(
-                                color: TrainingLoadPalette.fitness,
-                                name: "体能 CTL",
-                                detail: "42 天指数加权平均的训练负荷，代表长期积累。"
-                            )
-                            principleRow(
-                                color: TrainingLoadPalette.fatigue,
-                                name: "疲劳 ATL",
-                                detail: "7 天指数加权平均的训练负荷，代表近期压力。"
-                            )
-                            principleRow(
-                                color: Color.inraText,
-                                name: "状态 TSB / Form%",
-                                detail: "体能 − 疲劳；或这个差值占体能的比例。"
-                            )
-                            principleRow(
-                                color: TrainingLoadPalette.ramp,
-                                name: "坡度",
-                                detail: "体能近 7 天每天的平均变化。"
-                            )
-                        }
-
-                        VStack(alignment: .leading, spacing: 7) {
-                            formulaRow(
-                                "体能 CTL",
-                                color: TrainingLoadPalette.fitness,
-                                rest: "(n) = CTL(n−1) + (TSS(n) − CTL(n−1)) × (1 − e^(−1/42))"
-                            )
-                            formulaRow(
-                                "疲劳 ATL",
-                                color: TrainingLoadPalette.fatigue,
-                                rest: "(n) = ATL(n−1) + (TSS(n) − ATL(n−1)) × (1 − e^(−1/7))"
-                            )
-                            formulaRow(
-                                "状态 TSB",
-                                color: Color.inraText,
-                                rest: "= CTL − ATL"
-                            )
-                            formulaRow(
-                                "Form%",
-                                color: Color.inraText,
-                                rest: "= (CTL − ATL) ÷ CTL × 100"
-                            )
-                            formulaRow(
-                                "坡度",
-                                color: TrainingLoadPalette.ramp,
-                                rest: "= (CTL(n) − CTL(n−7)) ÷ 7"
-                            )
-                        }
-
-                        Text("状态分区目前没有统一的生理学阈值。这里采用 Joe Friel（2015）给出的绝对 TSB 分区：低于 −30 为负荷偏高区，−30 到 −10 为适宜，−10 到 +5 为平衡，+5 到 +25 为有余力，高于 +25 为减量期。分区只是训练负荷参考，不是疾病风险诊断；个体差异很大，应结合自己的感受调整。")
-                            .font(.footnote)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                InraCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("参考文献与研究")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-
-                        reference(
-                            "Banister EW, Calvert TW, Savage MV, Bach T. A systems model of training for athletic performance. Australian Journal of Sports Medicine. 1975;7:57–61."
-                        )
-                        reference(
-                            "Morton RH, Fitz-Clarke JR, Banister EW. Modeling human performance in running. Journal of Applied Physiology. 1990;69(3):1171–1177.",
-                            linkTitle: "DOI",
-                            url: "https://doi.org/10.1152/jappl.1990.69.3.1171"
-                        )
-                        reference(
-                            "Hellard P, et al. Assessing the limitations of the Banister model in monitoring training. Journal of Sports Sciences. 2006;24(5):509–520.",
-                            linkTitle: "PubMed",
-                            url: "https://pubmed.ncbi.nlm.nih.gov/16608765/"
-                        )
-                        reference(
-                            "Allen H, Coggan A. Training and Racing with a Power Meter. 3rd ed. VeloPress; 2019."
-                        )
-                        reference(
-                            "Friel J. Managing Training Using TSB. 2015.",
-                            linkTitle: "查看原文",
-                            url: "https://joefrieltraining.com/managing-training-using-tsb/"
-                        )
-                        reference(
-                            "Friel J. The CTL Ramp Rate. 2015.",
-                            linkTitle: "查看原文",
-                            url: "https://joefrieltraining.com/the-ctl-ramp-rate/"
-                        )
-                        reference(
-                            "Impellizzeri FM, et al. Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls. International Journal of Sports Physiology and Performance. 2020;15(6):907–913.",
-                            linkTitle: "PubMed",
-                            url: "https://pubmed.ncbi.nlm.nih.gov/32502973/"
-                        )
-                    }
-                }
+                displayCard
+                modelCard
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
@@ -1847,6 +1692,139 @@ struct TrainingLoadSettingsView: View {
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .navigationTitle("体能设置")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var displayCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("状态显示")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                Picker("状态显示", selection: displayBinding) {
+                    ForEach(TrainingLoadFormDisplay.allCases) { display in
+                        Text(display.name).tag(display)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Text(model.trainingLoadFormDisplay.fullName)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.inraText)
+                Text(model.trainingLoadFormDisplay.subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var modelCard: some View {
+        InraCard {
+            DisclosureGroup(isExpanded: $showModel) {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        principleRow(
+                            color: Color.inraSecondaryText,
+                            name: "TSS",
+                            detail: "每次骑行写入的训练负荷分数，是所有计算的基础。"
+                        )
+                        principleRow(
+                            color: TrainingLoadPalette.fitness,
+                            name: "体能 CTL",
+                            detail: "42 天指数加权平均的训练负荷，代表长期积累。"
+                        )
+                        principleRow(
+                            color: TrainingLoadPalette.fatigue,
+                            name: "疲劳 ATL",
+                            detail: "7 天指数加权平均的训练负荷，代表近期压力。"
+                        )
+                        principleRow(
+                            color: Color.inraText,
+                            name: "状态 TSB / Form%",
+                            detail: "体能 − 疲劳；或这个差值占体能的比例。"
+                        )
+                        principleRow(
+                            color: TrainingLoadPalette.ramp,
+                            name: "坡度",
+                            detail: "体能近 7 天每天的平均变化。"
+                        )
+                    }
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        formulaRow(
+                            "体能 CTL",
+                            color: TrainingLoadPalette.fitness,
+                            rest: "(n) = CTL(n−1) + (TSS(n) − CTL(n−1)) × (1 − e^(−1/42))"
+                        )
+                        formulaRow(
+                            "疲劳 ATL",
+                            color: TrainingLoadPalette.fatigue,
+                            rest: "(n) = ATL(n−1) + (TSS(n) − ATL(n−1)) × (1 − e^(−1/7))"
+                        )
+                        formulaRow(
+                            "状态 TSB",
+                            color: Color.inraText,
+                            rest: "= CTL − ATL"
+                        )
+                        formulaRow(
+                            "Form%",
+                            color: Color.inraText,
+                            rest: "= (CTL − ATL) ÷ CTL × 100"
+                        )
+                        formulaRow(
+                            "坡度",
+                            color: TrainingLoadPalette.ramp,
+                            rest: "= (CTL(n) − CTL(n−7)) ÷ 7"
+                        )
+                    }
+
+                    Text("状态分区目前没有统一的生理学阈值。这里采用 Joe Friel（2015）给出的绝对 TSB 分区：低于 −30 为负荷偏高区，−30 到 −10 为适宜，−10 到 +5 为平衡，+5 到 +25 为有余力，高于 +25 为减量期。分区只是训练负荷参考，不是疾病风险诊断；个体差异很大，应结合自己的感受调整。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text("参考文献与研究")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    reference(
+                        "Banister EW, Calvert TW, Savage MV, Bach T. A systems model of training for athletic performance. Australian Journal of Sports Medicine. 1975;7:57–61."
+                    )
+                    reference(
+                        "Morton RH, Fitz-Clarke JR, Banister EW. Modeling human performance in running. Journal of Applied Physiology. 1990;69(3):1171–1177.",
+                        linkTitle: "DOI",
+                        url: "https://doi.org/10.1152/jappl.1990.69.3.1171"
+                    )
+                    reference(
+                        "Hellard P, et al. Assessing the limitations of the Banister model in monitoring training. Journal of Sports Sciences. 2006;24(5):509–520.",
+                        linkTitle: "PubMed",
+                        url: "https://pubmed.ncbi.nlm.nih.gov/16608765/"
+                    )
+                    reference(
+                        "Allen H, Coggan A. Training and Racing with a Power Meter. 3rd ed. VeloPress; 2019."
+                    )
+                    reference(
+                        "Friel J. Managing Training Using TSB. 2015.",
+                        linkTitle: "查看原文",
+                        url: "https://joefrieltraining.com/managing-training-using-tsb/"
+                    )
+                    reference(
+                        "Friel J. The CTL Ramp Rate. 2015.",
+                        linkTitle: "查看原文",
+                        url: "https://joefrieltraining.com/the-ctl-ramp-rate/"
+                    )
+                    reference(
+                        "Impellizzeri FM, et al. Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls. International Journal of Sports Physiology and Performance. 2020;15(6):907–913.",
+                        linkTitle: "PubMed",
+                        url: "https://pubmed.ncbi.nlm.nih.gov/32502973/"
+                    )
+                }
+                .padding(.top, 8)
+            } label: {
+                Label("模型与参考", systemImage: "doc.text.magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+            }
+            .tint(Color.inraSecondaryText)
+        }
     }
 
     private func principleRow(color: Color, name: String, detail: String) -> some View {

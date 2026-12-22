@@ -5,6 +5,7 @@ struct RawRideView: View {
     let records: [RideRecordPoint]
 
     @State private var visibleCount = 300
+    @State private var showDataNote = false
 
     private var visibleRecords: ArraySlice<RideRecordPoint> {
         records.prefix(visibleCount)
@@ -13,20 +14,37 @@ struct RawRideView: View {
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
                     Text(ride.displayTitle)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Color.inraText)
-                    Text("\(records.count.formatted()) 个逐段记录 · \(InraFormat.shortDate(records.first?.timestamp)) – \(InraFormat.shortDate(records.last?.timestamp))")
+                    Spacer(minLength: 8)
+                    Text("\(records.count.formatted()) 条")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+                if let first = records.first, let last = records.last {
+                    Text("\(InraFormat.shortDate(first.timestamp)) – \(InraFormat.shortDate(last.timestamp))")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+                DisclosureGroup(isExpanded: $showDataNote) {
+                    Text("时间按本地时区显示，其余数值保持 FIT 的原始口径。完整字段也可以导出 JSON / CSV。")
                         .font(.caption)
                         .foregroundStyle(Color.inraSecondaryText)
-                    Text("原始值，单位按 FIT 字段换算。完整字段也可以导出 JSON / CSV。")
-                        .font(.caption)
-                        .foregroundStyle(Color.inraTertiaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 6)
+                } label: {
+                    Label("数据说明", systemImage: "doc.text.magnifyingglass")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
                 }
-                .padding(.vertical, 4)
-                .listRowBackground(Color.inraCard)
+                .tint(Color.inraSecondaryText)
             }
+            .padding(.vertical, 4)
+            .listRowBackground(Color.inraCard)
 
             Section {
                 ForEach(Array(visibleRecords.enumerated()), id: \.offset) { _, record in
@@ -52,9 +70,6 @@ struct RawRideView: View {
                 }
             } header: {
                 Text("逐段记录")
-            } footer: {
-                Text("时间按本地时区显示，其余数值保持 FIT 的原始口径。")
-                    .font(.caption)
             }
         }
         .listStyle(.plain)
@@ -64,7 +79,6 @@ struct RawRideView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
-
 private struct RawRecordRow: View {
     let record: RideRecordPoint
 
