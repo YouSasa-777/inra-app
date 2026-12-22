@@ -294,78 +294,17 @@ struct BodyBatteryDetailView: View {
 
 struct FatigueDetailView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var showMethod = false
+
+    private var assessment: RecoveryAssessment { model.recovery }
 
     var body: some View {
-        let assessment = model.recovery
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                InraCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("疲劳估算")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Color.inraText)
-                            Text("实验性")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(Color.inraTertiaryText)
-                            Spacer(minLength: 8)
-                            Text(assessment.fatigueLabel)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(assessment.fatigueScore == nil ? Color.inraTertiaryText : Color.accentColor)
-                        }
-
-                        if let score = assessment.fatigueScore {
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Text("\(score)")
-                                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Color.inraText)
-                                Text("/ 100")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color.inraSecondaryText)
-                            }
-                            ProgressView(value: Double(score), total: 100)
-                                .tint(Color.accentColor)
-                            Text(score >= 50 ? "今天可优先考虑恢复" : "当前疲劳负担不高")
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(Color.inraSecondaryText)
-                        } else {
-                            Text("— · 数据还不够")
-                                .font(.footnote)
-                                .foregroundStyle(Color.inraSecondaryText)
-                        }
-
-                        Text("晨间疲劳 50% · 近 24 小时训练负荷 30% · HRV 相对基线下降 20%。按可用项归一化；权重覆盖不足 50% 时不给分。数值越高越疲劳。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        InraFactorLine(
-                            title: "晨间疲劳",
-                            detail: model.todayCheckIn.map { "\($0.fatigue) / 5" } ?? "今天还没有打卡",
-                            score: assessment.fatigueSubjectiveComponent
-                        )
-                        InraFactorLine(
-                            title: "近 24 小时训练负荷",
-                            detail: "\(Int(assessment.loadLast24hTSS.rounded())) TSS",
-                            score: assessment.fatigueLoadComponent
-                        )
-                        InraFactorLine(
-                            title: "HRV 下降",
-                            detail: assessment.fatigueHRVDropComponent == nil
-                                ? "基线不足或没有近期样本"
-                                : "\(Int(((assessment.fatigueHRVDropComponent ?? 0) * 100).rounded()))%",
-                            score: assessment.fatigueHRVDropComponent
-                        )
-                    }
-                }
-
-                InraCard {
-                    Text("它和恢复分是两个不同的视角：疲劳高代表消耗/压力更大；恢复分还考虑睡眠和静息心率。两者都是估算值，不作为诊断依据。")
-                        .font(.caption)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                heroCard
+                meaningCard
+                factorsCard
+                methodCard
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
@@ -375,8 +314,140 @@ struct FatigueDetailView: View {
         .navigationTitle("疲劳")
         .navigationBarTitleDisplayMode(.inline)
     }
-}
 
+    private var heroCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("疲劳估算", systemImage: "bolt.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Spacer(minLength: 8)
+                    Text("更新于 \(updatedTimeText)")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if let score = assessment.fatigueScore {
+                        Text("\(score)")
+                            .font(.system(size: 56, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                        Text("/ 100")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                    } else {
+                        Text("—")
+                            .font(.system(size: 56, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color.inraText)
+                        Text("/ 100")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    Text(assessment.fatigueLabel)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(assessment.fatigueScore == nil ? Color.inraSecondaryText : Color.accentColor)
+                }
+                if let score = assessment.fatigueScore {
+                    ProgressView(value: Double(score), total: 100)
+                        .tint(Color.accentColor)
+                }
+            }
+        }
+    }
+
+    private var meaningCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    Image(systemName: "lightbulb.max.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Text("这意味着什么")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                }
+                Text(meaningText)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var meaningText: String {
+        if let score = assessment.fatigueScore {
+            return score >= 50 ? "今天可优先考虑恢复。" : "当前疲劳负担不高。"
+        }
+        return "还需要更多的晨间感受、训练负荷或 HRV 数据，才能给出疲劳估算。"
+    }
+
+    private var factorsCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 14) {
+                InraSectionTitle(title: "疲劳由什么组成")
+                InraFactorLine(
+                    title: "晨间疲劳",
+                    detail: model.todayCheckIn.map { "\($0.fatigue) / 5" } ?? "今天还没有打卡",
+                    score: assessment.fatigueSubjectiveComponent
+                )
+                InraFactorLine(
+                    title: "近 24 小时训练负荷",
+                    detail: "\(Int(assessment.loadLast24hTSS.rounded())) TSS",
+                    score: assessment.fatigueLoadComponent
+                )
+                InraFactorLine(
+                    title: "HRV 下降",
+                    detail: assessment.fatigueHRVDropComponent == nil
+                        ? "基线不足或没有近期样本"
+                        : "\(Int(((assessment.fatigueHRVDropComponent ?? 0) * 100).rounded()))%",
+                    score: assessment.fatigueHRVDropComponent
+                )
+            }
+        }
+    }
+
+    private var methodCard: some View {
+        InraCard {
+            DisclosureGroup(isExpanded: $showMethod) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("晨间疲劳 50% · 近 24 小时训练负荷 30% · HRV 相对基线下降 20%。按可用项归一化；权重覆盖不足 50% 时不给分。数值越高越疲劳。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("它和恢复分是两个不同的视角：疲劳高代表消耗/压力更大；恢复分还考虑睡眠和静息心率。两者都是估算值，不作为诊断依据。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    InraTrustStrip(
+                        source: "Inra 疲劳估算",
+                        updatedAt: InraFormat.shortDate(assessment.computedAt),
+                        facts: [
+                            InraTrustFact(label: "可用输入", value: "晨间感受 / 训练负荷 / HRV"),
+                            InraTrustFact(label: "窗口", value: "晨间 + 近 24 小时"),
+                        ],
+                        badge: "实验性"
+                    )
+                }
+                .padding(.top, 8)
+            } label: {
+                Label("估算方式", systemImage: "function")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+            }
+            .tint(Color.inraSecondaryText)
+        }
+    }
+
+    private var updatedTimeText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: assessment.computedAt)
+    }
+}
 // MARK: - Training load
 
 struct TrainingLoadDetailView: View {
@@ -1468,6 +1539,7 @@ struct BestNormalizedPowerDetailView: View {
 struct TrainingLoadModelDetailView: View {
     @EnvironmentObject private var model: InraAppModel
     let focus: SummaryModuleKind
+    @State private var showUnderstanding = false
 
     private var analytics: TrainingLoadAnalytics {
         TrainingLoadAnalytics.compute(
@@ -1537,35 +1609,27 @@ struct TrainingLoadModelDetailView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(title)
-                                .font(.system(size: 20, weight: .semibold))
+                                .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
-                            Text(analytics.status.title)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(analytics.status.tint)
+                            Text("更新于 \(updatedTimeText(latest))")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(Color.inraSecondaryText)
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
                             Text(value)
-                                .font(.system(size: 56, weight: .medium))
+                                .font(.system(size: 56, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text(shortName)
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(Color.inraSecondaryText)
+                            Spacer(minLength: 8)
+                            Text(analytics.status.title)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(analytics.status.tint)
                         }
-                        Text(detail)
-                            .font(.system(size: 13))
-                            .foregroundStyle(Color.inraSecondaryText)
-                        InraTrustStrip(
-                            source: "Inra 训练负荷模型",
-                            updatedAt: latest.map { InraFormat.shortDate($0.date) },
-                            facts: [
-                                InraTrustFact(label: "带 TSS 骑行", value: "\(analytics.tssRideCount) 次"),
-                                InraTrustFact(label: "同步骑行", value: "\(analytics.totalRideCount) 次"),
-                                InraTrustFact(label: "窗口", value: "42 天"),
-                            ],
-                            badge: analytics.hasEnoughHistory ? analytics.status.title : "数据积累中"
-                        )
                     }
                 }
 
@@ -1582,7 +1646,7 @@ struct TrainingLoadModelDetailView: View {
                 if analytics.hasEnoughHistory, points.count >= 2 {
                     InraCard {
                         VStack(alignment: .leading, spacing: 10) {
-                            InraSectionTitle(title: "近 42 天趋势", caption: shortName)
+                            InraSectionTitle(title: "近 42 天趋势")
                             TrainingLoadChart(
                                 points: points,
                                 series: chartSeries(points),
@@ -1598,21 +1662,38 @@ struct TrainingLoadModelDetailView: View {
                 }
 
                 InraCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        InraSectionTitle(title: "怎么理解", caption: "训练负荷模型")
-                        Text(explanation)
-                            .font(.footnote)
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(analytics.status.detail)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(analytics.status.tint)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("只使用已同步骑行中的 TSS；至少需要 14 天、3 次带 TSS 的骑行。")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraTertiaryText)
-                            .fixedSize(horizontal: false, vertical: true)
+                    DisclosureGroup(isExpanded: $showUnderstanding) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(explanation)
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(analytics.status.detail)
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(analytics.status.tint)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text("只使用已同步骑行中的 TSS；至少需要 14 天、3 次带 TSS 的骑行。")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraTertiaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                            InraTrustStrip(
+                                source: "Inra 训练负荷模型",
+                                updatedAt: latest.map { InraFormat.shortDate($0.date) },
+                                facts: [
+                                    InraTrustFact(label: "带 TSS 骑行", value: "\(analytics.tssRideCount) 次"),
+                                    InraTrustFact(label: "同步骑行", value: "\(analytics.totalRideCount) 次"),
+                                    InraTrustFact(label: "窗口", value: "42 天"),
+                                ],
+                                badge: analytics.hasEnoughHistory ? analytics.status.title : "数据积累中"
+                            )
+                        }
+                        .padding(.top, 8)
+                    } label: {
+                        Label("怎么理解", systemImage: "doc.text.magnifyingglass")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
                     }
+                    .tint(Color.inraSecondaryText)
                 }
             }
             .padding(.horizontal, 18)
@@ -1624,6 +1705,13 @@ struct TrainingLoadModelDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func updatedTimeText(_ latest: TrainingLoadPoint?) -> String {
+        guard let date = latest?.date else { return "—" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
     private func chartSeries(_ points: [TrainingLoadPoint]) -> [TrainingLoadSeries] {
         switch focus {
         case .trainingLoad:
