@@ -333,3 +333,7 @@
 - 真机截图：`m4-ride-pro-top.png`、`m4-ride-pro-charts.png`、`m4-ride-config-sheet.png`、`m4-ride-config-hidden-rpe.png`、`m4-ride-share-options.png`、`m4-ride-share-preview-charts.png`、`m4-ride-share-sheet.png`、`m4-ride-pro-restored.png`。
 
 未在本次实现：iCU 的心率延迟(s)、Z2 解耦、W/kg、功率区间时长分布、FIT 细粒度 W′ / CP；最佳功率与解耦是本地记录样本估算，不是医学或训练处方。
+
+### Apple 字形/字色/字号对齐（待验证）
+
+提交 `a0c86aa`：RideAppleCard（实心 #1C1C1E、24pt 圆角、20pt 内边距）+ 纯黑页面背景；标题 28 bold、section 24 bold、指标标签 15 regular 灰色、指标值 30 semibold rounded、RPE 17/15、解耦值 28；改用 Apple 系统色（功率/距离黄绿、心率橙红、踏频青、速度蓝、热量粉）。CI run `51026228187` 因 GitHub 账户 Actions 账单/额度提示失败（job steps 为空），尚未安装真机、未截图验证；手机仍是 `2ae0583`。
