@@ -5,6 +5,7 @@
 
 | 日期 | 标记 | 对应 commit | 已安装构建 | 主要改动 | 验证 | 已知问题 / 未完成 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 0.4-m4-activity-modules-v0.1 | `bbac38f` | `Inra-m4-activity-modules-signed.ipa` | 模块背景统一为摘要页 #050506（含二级页）；近期运动预览统一白时间/苹果色/图标并去掉室内与 Apple 健康标签；运动类型按自定义顺序分区展示每类预览，新增每类预览数量 1–7 设置；近期运动纳入全部 Apple 健康 workout | CI run `51055709303` 通过；真机确认运动页 3 张预览卡、力量→骑行分区、每区 3 条、骑行 21 条记录 | 旧今天页面仍复用 RideSummaryCard 但非主路径；运动类型空分区仍显示「暂无记录」；运动页预览距离仍使用 InraFormat 的一/二位缩写（29.5 km / 14.6 km） |
 | 2026-12-22 | 0.4-m4-ride-map-v0.4 | `b7fb0de` | `Inra-m4-map-width-signed.ipa` | Apple 截图取样配色；多图表改同坐标多曲线；最佳功率改 19 时长胶囊柱；骑行详情/分享长图新增 Apple 风格地图背景并可开关；分享长图字号字色对齐详情 | CI run `51042135615` 通过；真机确认地图背景、真实颜色、多曲线叠加卡、18 根最佳功率胶囊、分享选项含地图开关与地图长图预览 | 分享预览可读性略受背景地图影响；心率延迟/Z2 解耦/W/kg/区间时长仍未实现 |
 | 2026-12-22 | 0.4-m4-ride-apple-v0.3 | `aed8c7d` | `Inra-m4-apple-layout-signed.ipa` | Apple Fitness 布局二次对齐：移除 hero 卡片外框、32pt 标题 + 黄绿大距离、卡片外「体能训练详细信息」行、指标新增体能训练时间/距离；RPE 改为大号紫色「8 困难」；顶栏图标白色、隐藏重复导航标题 | CI run `51030164247` 通过（提交于公开仓库后正常执行）；真机安装并确认新顶栏/大标题/RPE 卡/指标前两行；截图 `m4-ride-apple-layout-top.png` | 分享长图仍沿用上版排版；心率延迟/Z2 解耦/W/kg/区间时长未实现 |
 | 2026-12-22 | 0.4-m4-ride-apple-v0.2 | `a0c86aa` | `Inra-m4-apple-ride-signed.ipa` | Ride detail typography/color alignment：纯黑背景、实心 #1C1C1E 24pt 卡片、Apple 字号阶梯与系统色（距离/功率黄绿、心率橙红、踏频青、速度蓝、热量粉）；标题/指标/解耦/最佳功率/RPE/逐段数据统一 | GitHub repo 设 Public 后 Actions 恢复，run `51026228187` 重跑成功；真机确认顶部/多图表/解耦页；截图 `m4-ride-apple-top.png`、`m4-ride-apple-charts.png` | 分享长图的字体未逐项重做；心率延迟/Z2 解耦/W/kg/区间时长仍未实现 |

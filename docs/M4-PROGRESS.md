@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`b7fb0de` · `Inra-m4-map-width-signed.ipa`  
-> 真机已完成：运动详情真实 Apple 取色、同坐标多指标曲线、多时长最佳功率胶囊、地图背景（详情与分享）、Apple 字体分享长图。
+> 当前已安装构建：`bbac38f` · `Inra-m4-activity-modules-signed.ipa`  
+> 真机已完成：运动页/体能页模块背景对齐摘要、运动预览卡片 Apple 配色与图标、按运动类型分区的预览列表与自定义数量。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -364,3 +364,23 @@
 - **分享长图字体/字色对齐详情**：标题 32 bold、距离 40 圆体黄绿、指标标签 15 灰、指标值 28–30 彩色、RPE 大号紫色数字+「困难」、解耦三列同色；实心 #1F1F1F 24pt 圆角卡片。
 - 真机截图：`m4-ride-map-apple-final-top.png`、`m4-ride-multichart-new.png`、`m4-ride-powercurve-manybars.png`、`m4-share-options-with-map.png`、`m4-share-apple-map-preview.png`。
 - 第一次编译发现 `MKMapSnapshot` 在 Xcode 27 下的正确拼写为 `MKMapSnapshotter.Snapshot`，已修复 `6367619`；随后地图宽度撑破屏幕导致左侧裁切，用 GeometryReader 绑定宽度修复 `b7fb0de`。
+
+## 第二十批：运动 / 体能模块统一 + 运动页预览重构
+
+提交 `bbac38f`，CI run `51055709303` 通过，已安装：
+
+- **模块背景对齐摘要页**：`Color.inraModuleCard` 深色值由 `#1C1C1E` 改为摘要模块的 `#050506`；运动页、体能页以及使用 InraCard 的二级页一起生效。`RideAppleCard` 也改用 `Color.inraModuleCard`，保证详情与摘要同底。
+- **近期运动预览卡片**：
+  - 左上角时间统一为 `M月d日 HH:mm`，白色 13pt semibold；
+  - 去掉右上角「室内 / 户外」与「Apple 健康」胶囊；
+  - 增加运动类型图标（骑行 figure.indoor.cycle、力量 dumbbell.fill 等）；
+  - 苹果配色：时间/时长黄 `#FAE556`、距离黄绿 `#BDFD4F`、平均功率紫 `#B274FB`、平均心率橙红 `#EA4C2F`、活动热量粉红 `#E63551`；
+  - Apple 健身预览时长黄色、热量粉红。
+- **运动类型分区**：
+  - 「近期运动」包含所有 Apple 健康的近期 workout（不再只有 latestWorkout），与骑行合并按时间倒序；
+  - 运动类型按用户在「已开启」里的自定义顺序逐个分区，一类一区，不再用运动类型图标网格；
+  - 每类显示最近 `activitySportPreviewCount` 条预览（1–7，默认 3），可在右上角编辑 →「运动类型」设置；
+  - 无该类记录时显示「暂无记录」；骑行仍归入「骑行」类，Apple Watch 的 cycling 不与 iGPSPORT 骑行重复；
+  - AppleWorkoutDetailView 支持 `workoutID`，点击旧的力量训练不再错误打开最新一条。
+- 真机截图：`.downloads/ui-shots/m4-activity-preview-top.png`（近期运动）、`m4-activity-sport-sections.png`（力量→骑行分区与 3 条预览）。
+- 真机设备上当前开启自定义顺序是 2 类：力量训练、骑行；骑行分区显示 21 条记录及最近 3 条预览，时间格式统一白色。
