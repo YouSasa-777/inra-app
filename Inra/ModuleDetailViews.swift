@@ -204,13 +204,10 @@ struct BodyBatteryDetailView: View {
                                 observed: assessment.bodyBatteryTimeline,
                                 forecast: assessment.bodyBatteryForecast,
                                 tint: Color.accentColor,
-                                modeForDate: { battery?.mode(at: $0) }
+                                modeForDate: { battery?.mode(at: $0) },
+                                drains: battery?.bars ?? []
                             )
-                            .frame(height: 170)
-                            if let bars = battery?.bars, bars.contains(where: { $0.drain > 0.01 }) {
-                                BodyBatteryDrainBarChart(bars: bars)
-                                    .frame(height: 46)
-                            }
+                            .frame(height: 195)
                         }
                     }
                 }

@@ -88,7 +88,7 @@ struct ChartScrubReadout: View {
     var timeOnly: Bool = false
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(timeOnly
                 ? Self.timeFormatter.string(from: date)
                 : (includeTime

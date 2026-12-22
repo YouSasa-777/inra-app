@@ -971,6 +971,7 @@ struct SummaryBodyBatteryDayChart: View {
     /// scrubbable through the shared direction-locked chart gesture.
     var allowsScrubbing: Bool = true
     var modeForDate: ((Date) -> String?)? = nil
+    var drains: [BodyBatteryDrainBar] = []
     @State private var selectedDate: Date?
 
     var body: some View {
@@ -1040,6 +1041,32 @@ struct SummaryBodyBatteryDayChart: View {
                             draw(point, isForecast: true)
                         }
 
+                        // Hourly drain is drawn into the same plot and anchored
+                        // to the same bottom edge as the battery capsules.
+                        if !drains.isEmpty {
+                            let overlayHeight = min(40, max(18, size.height * 0.26))
+                            for bar in drains where bar.drain > 0.01 {
+                                let center = dayStart.addingTimeInterval((Double(bar.id) + 0.5) * 3600)
+                                let height = max(3, overlayHeight * CGFloat(min(bar.drain / 8.0, 1)))
+                                let rect = CGRect(
+                                    x: x(center) - barWidth / 2,
+                                    y: size.height - bottomPad - height,
+                                    width: barWidth,
+                                    height: height
+                                )
+                                let color: Color
+                                switch bar.band {
+                                case .low: color = Color.green
+                                case .medium: color = Color.yellow
+                                case .high: color = Color.red
+                                }
+                                context.fill(
+                                    Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                                    with: .color(color.opacity(0.92))
+                                )
+                            }
+                        }
+
                         if let activeReading {
                             let xx = x(activeReading.point.date)
                             var guide = Path()
@@ -1097,7 +1124,7 @@ struct SummaryBodyBatteryDayChart: View {
                         )
                         ChartScrubReadout(
                             date: activeReading.point.date,
-                            value: "\(Int(activeReading.point.value.rounded())) / 100",
+                            value: "\(Int(activeReading.point.value.rounded()))",
                             comparison: activeReading.isForecast
                                 ? "预测"
                                 : (modeForDate?(activeReading.point.date) ?? "日常清醒"),
