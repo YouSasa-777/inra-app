@@ -2854,17 +2854,18 @@ struct RidePullDownRecognizer: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        DispatchQueue.main.async {
+        let probe = ProbeView()
+        probe.isUserInteractionEnabled = false
+        probe.backgroundColor = .clear
+        probe.onMoveToWindow = { view in
             Coordinator.attach(from: view, coordinator: context.coordinator)
         }
-        return view
+        return probe
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
         context.coordinator.onPullDown = onPullDown
-        if context.coordinator.panRecognizer?.view == nil {
+        if context.coordinator.scrollView == nil {
             DispatchQueue.main.async {
                 Coordinator.attach(from: uiView, coordinator: context.coordinator)
             }
@@ -2875,10 +2876,18 @@ struct RidePullDownRecognizer: UIViewRepresentable {
         coordinator.detach()
     }
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    final class ProbeView: UIView {
+        var onMoveToWindow: ((UIView) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { onMoveToWindow?(self) }
+        }
+    }
+
+    final class Coordinator: NSObject {
         var onPullDown: () -> Void
         weak var scrollView: UIScrollView?
-        var panRecognizer: UIPanGestureRecognizer?
         private var triggered = false
 
         init(onPullDown: @escaping () -> Void) {
@@ -2897,23 +2906,17 @@ struct RidePullDownRecognizer: UIViewRepresentable {
         }
 
         func attach(to scroll: UIScrollView) {
-            guard scrollView !== scroll || panRecognizer == nil else { return }
+            guard scrollView !== scroll else { return }
             detach()
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
-            pan.delegate = self
-            pan.cancelsTouchesInView = false
-            pan.delaysTouchesBegan = false
-            scroll.addGestureRecognizer(pan)
-            panRecognizer = pan
+            scroll.panGestureRecognizer.addTarget(self, action: #selector(handlePan(_:)))
             scrollView = scroll
+            triggered = false
         }
 
         func detach() {
-            if let panRecognizer, let view = panRecognizer.view {
-                view.removeGestureRecognizer(panRecognizer)
-            }
-            panRecognizer = nil
+            scrollView?.panGestureRecognizer.removeTarget(self, action: #selector(handlePan(_:)))
             scrollView = nil
+            triggered = false
         }
 
         @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
@@ -2923,7 +2926,7 @@ struct RidePullDownRecognizer: UIViewRepresentable {
                 let translation = recognizer.translation(in: scroll)
                 let topOffset = -scroll.adjustedContentInset.top
                 let isAtTop = scroll.contentOffset.y <= topOffset + 2
-                if isAtTop, translation.y > 48, translation.y > abs(translation.x) * 1.25, !triggered {
+                if isAtTop, translation.y > 42, translation.y > abs(translation.x) * 1.25, !triggered {
                     triggered = true
                     onPullDown()
                 }
@@ -2933,16 +2936,8 @@ struct RidePullDownRecognizer: UIViewRepresentable {
                 break
             }
         }
-
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            true
-        }
     }
 }
-
 enum RideChartXAxis: String, CaseIterable, Identifiable {
     case time
     case distance
