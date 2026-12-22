@@ -1104,78 +1104,293 @@ struct WorkoutRPEInputSheet: View {
     let onSave: (Int?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var selection: Int?
+    @State private var showInfo = false
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(title)
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Color.inraText)
-                    Text("\(InraFormat.shortDate(start)) · \(InraFormat.compactDuration(durationSec))")
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(Color.inraSecondaryText)
-                    Text("这次运动有多吃力？选一个 RPE（1–10）")
-                        .font(.footnote)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .padding(.top, 3)
-                }
-
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
-                    ForEach(1...10, id: \.self) { value in
+            ZStack {
+                RideEffortRatingBackground()
+                    .ignoresSafeArea()
+                VStack(spacing: 0) {
+                    HStack {
                         Button {
-                            selection = value
+                            dismiss()
                         } label: {
-                            Text("\(value)")
-                                .font(.system(size: 20, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(selection == value ? Color.white : Color.inraText)
-                                .frame(maxWidth: .infinity, minHeight: 48)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(selection == value ? Color.accentColor : Color.inraField)
-                                )
+                            Image(systemName: "xmark")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(Color.white)
+                                .frame(width: 48, height: 48)
+                                .background(Color.white.opacity(0.12), in: Circle())
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("取消")
+                        Spacer()
+                        Button {
+                            onSave(selection)
+                            dismiss()
+                        } label: {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(Color.black)
+                                .frame(width: 48, height: 48)
+                                .background(Color.white.opacity(selection == nil ? 0.4 : 1), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(selection == nil)
+                        .accessibilityLabel("保存耗能评级")
                     }
-                }
+                    .padding(.top, 12)
 
-                Text("1 很轻 · 5 有些吃力 · 7 吃力 · 10 极限")
-                    .font(.caption)
-                    .foregroundStyle(Color.inraTertiaryText)
+                    Spacer(minLength: 30)
+                    Text("为耗能评级")
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity)
+                    Spacer(minLength: 42)
 
-                Button {
-                    onSave(selection)
-                    dismiss()
-                } label: {
-                    Text("保存 RPE")
-                }
-                .buttonStyle(InraGradientButtonStyle())
-                .disabled(selection == nil)
-                .opacity(selection == nil ? 0.55 : 1)
+                    RideEffortRatingScale(selection: $selection)
+                        .frame(height: 194)
 
-                if initialRPE != nil {
-                    Button("清除这次评分") {
-                        onSave(nil)
-                        dismiss()
+                    labelPill
+                        .padding(.top, 18)
+
+                    Spacer(minLength: 90)
+
+                    NavigationLink {
+                        TrainingLoadDetailView()
+                            .toolbar(.visible, for: .navigationBar)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("查看当前训练负荷")
+                                .font(.system(size: 18, weight: .medium))
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.82))
+                        }
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 22)
+                        .frame(height: 58)
+                        .background(Color.white.opacity(0.12), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                     }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.inraSecondaryText)
+                    .buttonStyle(.plain)
+                    .padding(.bottom, 22)
                 }
-                Spacer()
+                .padding(.horizontal, 18)
             }
-            .padding(20)
-            .background(InraAmbientBackground())
-            .navigationTitle("运动后 RPE")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
+            .toolbar(.hidden, for: .navigationBar)
+            .onAppear {
+                if selection == nil { selection = initialRPE }
             }
-            .onAppear { selection = initialRPE }
+            .alert("耗能评级说明", isPresented: $showInfo) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text("1 很轻，7 困难，10 极限。评级只保存在本机，用于计算 sRPE 与训练负荷。")
+            }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
+        .presentationCornerRadius(38)
+        .presentationBackground(Color.black)
+    }
+
+    private var labelPill: some View {
+        HStack(spacing: 12) {
+            if let selection {
+                Text("\(selection)")
+                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white)
+                    .frame(width: 38, height: 38)
+                    .background(Color.white.opacity(0.16), in: Circle())
+                Text(workoutRPELabel(selection))
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Color.white)
+            } else {
+                Text("选择等级")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.58))
+            }
+            Spacer(minLength: 8)
+            Button {
+                showInfo = true
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 24, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.6))
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("耗能评级说明")
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 62)
+        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 31, style: .continuous))
+        .contextMenu {
+            if initialRPE != nil {
+                Button("清除这次评分", role: .destructive) {
+                    onSave(nil)
+                    dismiss()
+                }
+            }
+        }
+    }
+}
+
+func workoutRPELabel(_ rpe: Int) -> String {
+    switch rpe {
+    case 1: return "很轻"
+    case 2: return "轻"
+    case 3: return "轻松"
+    case 4: return "适中"
+    case 5: return "有点吃力"
+    case 6: return "吃力"
+    case 7: return "困难"
+    case 8: return "很困难"
+    case 9: return "非常困难"
+    case 10: return "极限"
+    default: return "未评级"
+    }
+}
+
+private struct RideEffortRatingBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: Color(red: 0.39, green: 0.27, blue: 0.54), location: 0),
+                    .init(color: Color(red: 0.32, green: 0.17, blue: 0.46), location: 0.38),
+                    .init(color: Color(red: 0.24, green: 0.05, blue: 0.36), location: 0.78),
+                    .init(color: Color(red: 0.34, green: 0.17, blue: 0.46), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [Color(red: 0.58, green: 0.42, blue: 0.76).opacity(0.48), .clear],
+                center: .topLeading,
+                startRadius: 10,
+                endRadius: 390
+            )
+            RadialGradient(
+                colors: [Color(red: 0.53, green: 0.30, blue: 0.69).opacity(0.32), .clear],
+                center: .bottomTrailing,
+                startRadius: 20,
+                endRadius: 420
+            )
+        }
+    }
+}
+
+struct RideEffortRatingScale: View {
+    @Binding var selection: Int?
+
+    private let groupSpecs: [(x: CGFloat, width: CGFloat, height: CGFloat, dots: Int)] = [
+        (0.00, 0.26, 0.35, 3),
+        (0.30, 0.26, 0.62, 3),
+        (0.60, 0.18, 0.75, 2),
+        (0.82, 0.18, 1.00, 2),
+    ]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            ZStack {
+                Canvas { context, size in
+                    for spec in groupSpecs {
+                        let rect = CGRect(
+                            x: spec.x * size.width,
+                            y: size.height * (1 - spec.height),
+                            width: spec.width * size.width,
+                            height: spec.height * size.height
+                        )
+                        context.fill(
+                            RideEffortBarShape().path(in: rect),
+                            with: .color(Color.white.opacity(0.13))
+                        )
+                    }
+                    let dots = dotCenters(width: size.width)
+                    for dot in dots where dot.rating != selection {
+                        let diameter: CGFloat = 6
+                        let rect = CGRect(
+                            x: dot.x - diameter / 2,
+                            y: size.height - 14 - diameter / 2,
+                            width: diameter,
+                            height: diameter
+                        )
+                        context.fill(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.36)))
+                    }
+                    if let selection,
+                       let dot = dots.first(where: { $0.rating == selection }) {
+                        let barHeight = self.groupHeight(for: selection) * size.height
+                        let barWidth = size.width * 0.085
+                        let rect = CGRect(
+                            x: dot.x - barWidth / 2,
+                            y: size.height - barHeight,
+                            width: barWidth,
+                            height: barHeight
+                        )
+                        context.fill(
+                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                            with: .color(Color.white)
+                        )
+                    }
+                }
+                Color.clear
+                    .contentShape(Rectangle())
+                    .chartScrubGesture { location in
+                        let dots = dotCenters(width: width)
+                        guard let nearest = dots.min(by: { abs($0.x - location.x) < abs($1.x - location.x) }) else { return }
+                        if selection != nearest.rating {
+                            selection = nearest.rating
+                            InraHaptics.selection()
+                        }
+                    }
+            }
+            .frame(width: width, height: height)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("耗能评级，1 到 10")
+        .accessibilityValue(selection.map { "\($0)，\(workoutRPELabel($0))" } ?? "未选择")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                selection = min(10, (selection ?? 0) + 1)
+            case .decrement:
+                selection = max(1, (selection ?? 11) - 1)
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private func dotCenters(width: CGFloat) -> [(rating: Int, x: CGFloat)] {
+        var result: [(rating: Int, x: CGFloat)] = []
+        var rating = 1
+        for spec in groupSpecs {
+            let start = spec.x * width
+            let groupWidth = spec.width * width
+            let count = spec.dots
+            for index in 0..<count {
+                let fraction: CGFloat = count == 3
+                    ? (CGFloat(index) * 2 + 1) / 6
+                    : (CGFloat(index) * 2 + 1) / 4
+                result.append((rating, start + groupWidth * fraction))
+                rating += 1
+            }
+        }
+        return result
+    }
+
+    private func groupHeight(for rating: Int) -> CGFloat {
+        var running = 1
+        for spec in groupSpecs {
+            if rating < running + spec.dots { return spec.height }
+            running += spec.dots
+        }
+        return 1
     }
 }

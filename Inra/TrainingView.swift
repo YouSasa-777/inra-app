@@ -811,7 +811,7 @@ struct RideDetailView: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                Color(red: 0.122, green: 0.122, blue: 0.122),
+                Color.inraModuleCard,
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
         }
@@ -852,8 +852,8 @@ struct RideDetailView: View {
         case 4: return "适中"
         case 5: return "有点吃力"
         case 6: return "吃力"
-        case 7: return "很吃力"
-        case 8: return "困难"
+        case 7: return "困难"
+        case 8: return "很困难"
         case 9: return "非常困难"
         case 10: return "极限"
         default: return "—"
@@ -2397,8 +2397,8 @@ struct RideShareLongImage: View {
         case 4: return "适中"
         case 5: return "有点吃力"
         case 6: return "吃力"
-        case 7: return "很吃力"
-        case 8: return "困难"
+        case 7: return "困难"
+        case 8: return "很困难"
         case 9: return "非常困难"
         case 10: return "极限"
         default: return "—"
@@ -2877,7 +2877,7 @@ struct RideEffortMeterView: View {
     }
 }
 
-private struct RideEffortBarShape: Shape {
+struct RideEffortBarShape: Shape {
     func path(in rect: CGRect) -> Path {
         let radius = min(rect.width / 2, 3.2)
         let topRight = rect.minY
