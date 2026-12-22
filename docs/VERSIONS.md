@@ -5,6 +5,7 @@
 
 | 日期 | 标记 | 对应 commit | 已安装构建 | 主要改动 | 验证 | 已知问题 / 未完成 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 0.4-m4-four-fixes-v0.1 | `681a08a` | `Inra-m4-four-fixes-signed.ipa` | 运动自动写回（48h 内未写回、同步后自动）；写回结果检查并提示心率/功率区间；Body Battery 改为 30 分钟时间桶、骑行仅影响当段、预测用日常速率；SummarySparkline / SummaryBodyBatteryDayChart / CapacityView TrainingLoadChart 改胶囊柱 | CI run `51014156591` 通过；真机看到首页身体电量胶囊柱、HRV 胶囊 sparkline、体能三张胶囊柱；自动启动后今日 29.5km 骑行已写回 Apple 健康 | 区间实际在 Apple Health UI 中未截图确认；旧已写记录要手动重新写回才有区间；训练负荷旧 TrendLineChart / TrendSleepChart 仍在未用旧代码中 |
 | 2026-12-22 | 0.4-m4-capsule-trends-v0.1 | `2059c83` | `Inra-m4-capsule-trends-signed.ipa` | 修复体能/疲劳/状态详情及体能设置缺动态背景；新增共享 `CapsuleTrendChart`，HRV、静息心率、体能、疲劳、状态趋势改胶囊柱（数据定高度/颜色），保留基线、范围与读取交互 | CI run `50996494800` 通过；真机确认状态页动态背景恢复、HRV 胶囊趋势图；训练负荷其他两项共用页面 | 静息心率未单独截图；CapacityView 顶部图表与 BodyBattery 详情曲线未改；RHR/RHR baseline band 只给 HRV |
 | 2026-12-22 | 0.4-m4-summary-no-insight-v0.1 | `d78b260` | `Inra-m4-summary-no-insight-signed.ipa` | 首页摘要移除底部「今日一条」本地 insight 卡及刷新调用 | CI run `50990768748` 通过；真机滚动摘要到底部，确认不再出现今日一条 | 无 |
 | 2026-12-22 | 0.4-m4-settings-entry-v0.2 | `50c71d5` | `Inra-m4-capacity-gear-signed.ipa` | 扩大体能页设置入口命中区至 44pt；包含 `a173206` 的 RawRide 与 TrainingLoadSettings 重构 | CI run `50989797244` 通过；真机成功打开「体能设置」，确认状态显示 + 折叠模型与参考 | 其他设置型二级页的入口与内容仍待逐页核对 |

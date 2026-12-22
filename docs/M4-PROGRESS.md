@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`2059c83` · `Inra-m4-capsule-trends-signed.ipa`  
-> 真机已完成：体能与状态详情恢复动态背景、HRV 详情胶囊趋势图；此前已完成睡眠页、骑行详情、原始记录页、训练负荷设置与首页去「今日一条」。
+> 当前已安装构建：`681a08a` · `Inra-m4-four-fixes-signed.ipa`  
+> 真机已完成：运动自动写回 Apple 健康、Body Battery 分时段时间轴、首页与体能页全部胶囊图；此前已完成各详情胶囊趋势、动态背景与去分析卡。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -240,3 +240,27 @@
 - **HRV / 静息心率**（`HealthMetricDetailScreen`）原 `TrendLineChart` 替换为胶囊趋势图，保留 7/14/30/90 天切换和 60 天基线；HRV 真机截图 `m4-hrv-detail-capsule-v2.png`，静息心率共用同一模板（本轮未单独截图）；
 - **体能 / 疲劳 / 状态** 的趋势图替换为胶囊趋势图，保留 42 天窗口和原有状态 / 体能数据；
 - 训练负荷详情里旧的 `TrainingLoadChart` 调用不再由这个二级页使用（CapacityView 顶栏趋势暂未动）。
+
+## 第十四批：运动自动写回 / 区间 / 分时段身体电量 / 全量胶囊图
+
+提交 `681a08a`，CI run `51014156591` 构建 + M2/M3/M4 测试通过，已安装：
+
+- **运动自动写回 Apple 健康**（`InraAppModel.swift`）：
+  - iGPSPORT 同步导入骑行后，自动把过去 48 小时内尚未写回的最多 3 条骑行写入 Apple Health；无新骑行时也会补扫同期未写回项；
+  - 自动写回调用同一个 `writeRideToHealthKit`，手动按钮与写回权限逻辑保留；
+  - 安装后启动同步，今天 12/22 15:04–16:03 的骑行在详情里已显示「已写入 Apple 健康」；截图 `m4-auto-write-ride-status.png`。
+- **心率 / 功率区间**（`HealthKitWriter.swift`）：
+  - 写回时通过 `ensureZoneSettings` 取得 iGPSPORT 区间，iOS 27 上调用 `setCustomZoneConfiguration` 写入 heart rate 与 cyclingPower 的区间配置（需 iOS 27+）；
+  - 写回结果新增 `heartRateZonesWritten` / `powerZonesWritten`，成功提示会显示「心率区间/功率区间已写入」，未生成仍写入 warnings；
+  - 旧的已写回记录不会自动带区间，需要详情里的「重新写回 Apple 健康…」才会重建区间；尚未在 Apple 健康 UI 里人工确认本次区间的展示。
+- **Body Battery 时间桶曲线**（`RecoveryEngine.swift`）：
+  - 去掉「早晨→当前」整段直线按当前值斜率回拉的全天模型；
+  - 夜间回充保留，醒来后按清醒时间逐 30 分钟计算：基础消耗随时间增长、步数按每小时 bucket 到账、骑行 TSS 只在该骑行时间段内扣除；
+  - `forecast` 改为按日常清醒速率 2 点/小时推演，不再用含骑行的全天平均斜率；
+  - 真机首页截图 `m4-battery-capsules-summary.png`：午间回充到 84 后，下午骑行附近才下降，后半段预测放缓。
+- **剩余折线 / 面积图全部改为胶囊柱**：
+  - `SummarySparkline`：首页 HRV 等小曲线改为逐点胶囊柱（保留基线带、点击读数）；
+  - `SummaryBodyBatteryDayChart`：首页 hero 与 BodyBattery 详情的实线 + 面积 + 预测虚线改为实心/淡色胶囊柱；按电量分段着色（≥60 绿、35–60 橙黄、<35 红），保留时间点读数；
+  - `CapacityView.TrainingLoadChart`：顶部坡度 / 体能疲劳 / 状态三张图由折线+面积改为胶囊柱；多系列并排，状态按分区色，保留刻度、图例、交互；
+  - 真机截图：`m4-battery-capsules-summary.png`、`m4-capacity-capsule-charts.png`；
+  - 旧的 `TrendLineChart` / `TrendSleepChart` 代码仍留给未被页面引用的旧视图，不再在现用二级页使用。
