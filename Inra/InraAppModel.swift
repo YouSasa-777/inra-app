@@ -240,7 +240,7 @@ final class InraAppModel: ObservableObject {
             let fresh = try await healthService.readSnapshot()
             let now = Date()
             if fresh.hasAnyValue {
-                let merged = fresh.fillingMissing(from: health)
+                let merged = fresh.fillingMissing(from: health, cachedAt: healthUpdatedAt, now: now)
                 health = merged
                 let usedCachedValues = merged != fresh
                 healthUpdatedAt = now

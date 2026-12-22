@@ -176,14 +176,31 @@ struct HealthSnapshot: Equatable, Codable {
 
     /// Fill fields that a fresh HealthKit read did not return with the last
     /// known values. The UI marks the result as partially cached.
-    func fillingMissing(from cached: HealthSnapshot) -> HealthSnapshot {
+    func fillingMissing(
+        from cached: HealthSnapshot,
+        cachedAt: Date?,
+        now: Date = Date()
+    ) -> HealthSnapshot {
         var merged = self
-        if merged.hrv == nil { merged.hrv = cached.hrv }
-        if merged.restingHeartRate == nil { merged.restingHeartRate = cached.restingHeartRate }
-        if merged.sleepSeconds == nil { merged.sleepSeconds = cached.sleepSeconds }
-        if merged.stepsToday == nil { merged.stepsToday = cached.stepsToday }
-        if merged.latestWorkout == nil { merged.latestWorkout = cached.latestWorkout }
+        let cacheIsFromToday = cachedAt.map {
+            Calendar.current.isDate($0, inSameDayAs: now)
+        } ?? false
+        let usableCache = cacheIsFromToday ? cached : cached.clearingDayScopedValues()
+        if merged.hrv == nil { merged.hrv = usableCache.hrv }
+        if merged.restingHeartRate == nil { merged.restingHeartRate = usableCache.restingHeartRate }
+        if merged.sleepSeconds == nil { merged.sleepSeconds = usableCache.sleepSeconds }
+        if merged.stepsToday == nil { merged.stepsToday = usableCache.stepsToday }
+        if merged.latestWorkout == nil { merged.latestWorkout = usableCache.latestWorkout }
         return merged
+    }
+
+    /// Steps are a today-only total and sleep means "last night". Neither may
+    /// be carried into a new calendar day from yesterday's dashboard cache.
+    func clearingDayScopedValues() -> HealthSnapshot {
+        var copy = self
+        copy.stepsToday = nil
+        copy.sleepSeconds = nil
+        return copy
     }
 }
 
@@ -198,13 +215,15 @@ struct HealthSnapshotCache: Codable {
 enum HealthSnapshotCacheStore {
     private static let key = "inra.health_snapshot_cache.v1"
 
-    static func load() -> HealthSnapshotCache? {
+    static func load(now: Date = Date()) -> HealthSnapshotCache? {
         guard let data = UserDefaults.standard.data(forKey: key),
-              let cache = try? JSONDecoder().decode(HealthSnapshotCache.self, from: data),
-              cache.snapshot.hasAnyValue else {
+              let cache = try? JSONDecoder().decode(HealthSnapshotCache.self, from: data) else {
             return nil
         }
-        return cache
+        let sameDay = Calendar.current.isDate(cache.updatedAt, inSameDayAs: now)
+        let snapshot = sameDay ? cache.snapshot : cache.snapshot.clearingDayScopedValues()
+        guard snapshot.hasAnyValue else { return nil }
+        return HealthSnapshotCache(snapshot: snapshot, updatedAt: cache.updatedAt)
     }
 
     static func save(_ snapshot: HealthSnapshot, updatedAt: Date) {
