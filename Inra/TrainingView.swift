@@ -391,11 +391,13 @@ struct RideDetailView: View {
     @State private var exportError: String?
     @State private var showRewriteConfirmation = false
     @State private var showSource = false
+    @State private var showRPE = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 heroCard
+                rpeCard
                 metricsCard
                 parsedCard
                 sourceCard
@@ -418,6 +420,16 @@ struct RideDetailView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("会先移除 Inra 之前写入的这条训练和关联样本，再用 FIT 里的正确计时重新写入。Apple Watch 或其他 App 的记录不会被改动。")
+        }
+        .sheet(isPresented: $showRPE) {
+            WorkoutRPEInputSheet(
+                title: ride.displayTitle,
+                start: ride.startAt ?? Date(),
+                durationSec: currentSummary.durationSec ?? ride.durationSec ?? 0,
+                initialRPE: model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
+            ) { rpe in
+                model.setWorkoutRPE(rpe, forRideID: ride.id)
+            }
         }
         .task(id: ride.id) {
             guard let loaded = model.rideDetail(id: ride.id) else {
@@ -471,6 +483,44 @@ struct RideDetailView: View {
                         .foregroundStyle(Color.white.opacity(0.9))
                 }
                 .padding(.top, 14)
+            }
+        }
+    }
+
+    private var rpeCard: some View {
+        let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
+        let seconds = currentSummary.durationSec ?? ride.durationSec ?? 0
+        let load = rpe.map { Int((Double($0) * max(0, seconds) / 60).rounded()) }
+        return InraCard {
+            HStack(spacing: 12) {
+                Image(systemName: "gauge.with.dots.needle.50percent")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .frame(width: 30, height: 30)
+                    .background(Color.inraField, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("运动后 RPE")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    if let rpe, let load {
+                        Text("RPE \(rpe) · sRPE \(load)")
+                            .font(.footnote.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraSecondaryText)
+                    } else {
+                        Text("这次骑行有多吃力？")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                }
+                Spacer(minLength: 8)
+                Button(rpe == nil ? "设置 RPE" : "修改") {
+                    showRPE = true
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .buttonStyle(.plain)
             }
         }
     }

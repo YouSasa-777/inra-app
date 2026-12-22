@@ -308,11 +308,19 @@ final class InraAppModel: ObservableObject {
     }
 
     func setWorkoutRPE(_ rpe: Int?, for workoutID: UUID) {
+        setWorkoutRPE(rpe, forKey: workoutID.uuidString)
+    }
+
+    func setWorkoutRPE(_ rpe: Int?, forRideID rideID: Int64) {
+        setWorkoutRPE(rpe, forKey: WorkoutRPEStore.rideKey(rideID))
+    }
+
+    func setWorkoutRPE(_ rpe: Int?, forKey key: String) {
         var updated = workoutRPEs
         if let rpe, (1...10).contains(rpe) {
-            updated[workoutID.uuidString] = rpe
+            updated[key] = rpe
         } else {
-            updated.removeValue(forKey: workoutID.uuidString)
+            updated.removeValue(forKey: key)
         }
         workoutRPEs = updated
         WorkoutRPEStore.save(updated)

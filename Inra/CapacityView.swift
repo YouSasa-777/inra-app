@@ -248,7 +248,7 @@ private func trainingLoadDateLabel(_ date: Date?) -> String {
 struct CapacityView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var windowDays = 42
-    @State private var rpeTarget: HealthWorkoutSummary?
+    @State private var rpeTarget: GeneralWorkoutLoad?
 
     private let windows = [14, 42, 90]
 
@@ -317,10 +317,12 @@ struct CapacityView: View {
             }
             .sheet(item: $rpeTarget) { workout in
                 WorkoutRPEInputSheet(
-                    workout: workout,
-                    initialRPE: model.workoutRPEs[workout.id.uuidString]
+                    title: workout.title,
+                    start: workout.start,
+                    durationSec: workout.durationSec,
+                    initialRPE: workout.rpe
                 ) { rpe in
-                    model.setWorkoutRPE(rpe, for: workout.id)
+                    model.setWorkoutRPE(rpe, forKey: workout.id)
                 }
             }
         }
@@ -604,6 +606,7 @@ struct CapacityView: View {
     private var generalTraining: GeneralTrainingLoadSummary {
         GeneralTrainingLoadCalculator.make(
             workouts: model.health.recentWorkouts ?? [],
+            rides: model.rides,
             rpes: model.workoutRPEs
         )
     }
@@ -623,7 +626,7 @@ struct CapacityView: View {
                         if summary.hasRatedLoad {
                             HStack(alignment: .top, spacing: 18) {
                                 generalLoadStat(title: "近 7 天", value: "\(summary.load7d)", unit: "sRPE")
-                                generalLoadStat(title: "有氧 / 操课", value: "\(summary.aerobicLoad7d)", unit: "sRPE")
+                                generalLoadStat(title: "有氧训练", value: "\(summary.aerobicLoad7d)", unit: "sRPE")
                                 generalLoadStat(title: "力量训练", value: "\(summary.strengthLoad7d)", unit: "sRPE")
                             }
                             if summary.dailyLoads.count >= 2 {
@@ -648,10 +651,10 @@ struct CapacityView: View {
                         VStack(spacing: 0) {
                             ForEach(Array(summary.entries.prefix(5))) { entry in
                                 Button {
-                                    rpeTarget = model.health.recentWorkouts?.first { $0.id == entry.id }
+                                    rpeTarget = entry
                                 } label: {
                                     HStack(spacing: 12) {
-                                        Image(systemName: entry.isStrength ? "dumbbell.fill" : "figure.mixed.cardio")
+                                        Image(systemName: entry.isRide ? "bicycle" : (entry.isStrength ? "dumbbell.fill" : "figure.mixed.cardio"))
                                             .font(.system(size: 15, weight: .semibold))
                                             .foregroundStyle(Color.inraSecondaryText)
                                             .frame(width: 26)
@@ -1093,8 +1096,10 @@ private struct TrainingLoadChartCard<Content: View>: View {
 }
 
 
-private struct WorkoutRPEInputSheet: View {
-    let workout: HealthWorkoutSummary
+struct WorkoutRPEInputSheet: View {
+    let title: String
+    let start: Date
+    let durationSec: Double
     let initialRPE: Int?
     let onSave: (Int?) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -1104,10 +1109,10 @@ private struct WorkoutRPEInputSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(workout.title)
+                    Text(title)
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(Color.inraText)
-                    Text("\(InraFormat.shortDate(workout.start)) · \(InraFormat.compactDuration(workout.durationSec))")
+                    Text("\(InraFormat.shortDate(start)) · \(InraFormat.compactDuration(durationSec))")
                         .font(.footnote)
                         .monospacedDigit()
                         .foregroundStyle(Color.inraSecondaryText)

@@ -336,11 +336,12 @@ final class HealthSummaryService {
 // MARK: - General (non-cycling) sRPE training load
 
 struct GeneralWorkoutLoad: Identifiable, Equatable {
-    let id: UUID
+    let id: String
     let title: String
     let start: Date
     let durationSec: Double
     let isStrength: Bool
+    let isRide: Bool
     let rpe: Int?
     let load: Int?
 }
@@ -370,6 +371,7 @@ struct GeneralTrainingLoadSummary: Equatable {
 enum GeneralTrainingLoadCalculator {
     static func make(
         workouts: [HealthWorkoutSummary],
+        rides: [RideSummary],
         rpes: [String: Int],
         now: Date = Date(),
         calendar: Calendar = .current
@@ -384,20 +386,42 @@ enum GeneralTrainingLoadCalculator {
         for workout in workouts where workout.start >= windowStart && workout.start <= now.addingTimeInterval(300) {
             unique[workout.id] = workout
         }
-        let entries = unique.values.map { workout -> GeneralWorkoutLoad in
+        let healthEntries = unique.values.map { workout -> GeneralWorkoutLoad in
             let rawRPE = rpes[workout.id.uuidString]
             let rpe = rawRPE.flatMap { (1...10).contains($0) ? $0 : nil }
             let load = rpe.map { Int((Double($0) * max(0, workout.durationSec) / 60).rounded()) }
             return GeneralWorkoutLoad(
-                id: workout.id,
+                id: workout.id.uuidString,
                 title: workout.title,
                 start: workout.start,
                 durationSec: workout.durationSec,
                 isStrength: workout.isStrengthTraining ?? false,
+                isRide: false,
                 rpe: rpe,
                 load: load
             )
         }
+        let rideEntries = rides.compactMap { ride -> GeneralWorkoutLoad? in
+            guard let start = ride.startAt,
+                  start >= windowStart,
+                  start <= now.addingTimeInterval(300),
+                  let duration = ride.durationSec,
+                  duration > 0 else { return nil }
+            let key = WorkoutRPEStore.rideKey(ride.id)
+            let rpe = rpes[key].flatMap { (1...10).contains($0) ? $0 : nil }
+            let load = rpe.map { Int((Double($0) * duration / 60).rounded()) }
+            return GeneralWorkoutLoad(
+                id: key,
+                title: ride.displayTitle,
+                start: start,
+                durationSec: duration,
+                isStrength: false,
+                isRide: true,
+                rpe: rpe,
+                load: load
+            )
+        }
+        let entries = (healthEntries + rideEntries)
         .sorted { $0.start > $1.start }
 
         var daily: [Date: Int] = [:]
@@ -439,5 +463,9 @@ enum WorkoutRPEStore {
     static func save(_ values: [String: Int]) {
         guard let data = try? JSONEncoder().encode(values) else { return }
         UserDefaults.standard.set(data, forKey: key)
+    }
+
+    static func rideKey(_ rideID: Int64) -> String {
+        "ride-\(rideID)"
     }
 }
