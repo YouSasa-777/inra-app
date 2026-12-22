@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`cf49208` · `Inra-m4-battery-overlay-signed.ipa`  
-> 真机已完成：Body Battery 详情消耗柱叠加到电量柱图、交互读数去掉 `/100`；此前已完成运动自动写回、分时段时间轴、首页与体能页全部胶囊图。
+> 当前已安装构建：`8f902ad` · `Inra-m4-battery-thick-drain-signed.ipa`  
+> 真机已完成：Body Battery 详情消耗柱加粗且无间隙、交互读数去掉 `/100`；此前已完成运动自动写回、分时段时间轴、首页与体能页全部胶囊图。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -273,3 +273,9 @@
 - `BodyBatteryDetailView` 删除独立的 `BodyBatteryDrainBarChart` 行，改为把 `battery.bars` 直接传给电量图，高度 `195`；
 - 交互读数：电量从 `"53 / 100"` 改为 `"53"`；`ChartScrubReadout` 改为 firstTextBaseline，骑行时段显示 `"15:52 53 室内骑行"`，来源与电量文字对齐；
 - 真机截图：叠加全图 `.downloads/ui-shots/m4-battery-drain-overlay.png`、骑行读数 `.downloads/ui-shots/m4-battery-overlay-readout-ride.png`。
+
+### 消耗柱细节调整（`8f902ad`）
+
+- 叠加消耗柱宽度由电量柱的窄宽改为每小时槽宽 `plotWidth / 24 + 0.6`，相邻柱互相压住不再留空；
+- 圆角从胶囊半宽改为 2.2pt，保持粗柱并避免顶部过圆导致视觉空隙；
+- CI run `51017905787` 通过；真机截图 `.downloads/ui-shots/m4-battery-drain-thick-gapless.png`。
