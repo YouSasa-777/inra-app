@@ -1185,3 +1185,252 @@ struct TrendSleepChart: View {
         return "已选 \(InraFormat.shortDate(selectedPoint.date))，\(valueText(selectedPoint.value))"
     }
 }
+
+
+struct CapsuleTrendPoint: Identifiable, Equatable {
+    let date: Date
+    let value: Double
+    var id: Date { date }
+}
+
+/// Image-two-style capsule bars for a single daily series. Each capsule is one
+/// real observation; height maps to value, color maps to the value position on
+/// the same scale, and gaps remain gaps. Readout is shown only while dragging.
+struct CapsuleTrendChart: View {
+    let points: [CapsuleTrendPoint]
+    let rangeDays: Int
+    var valueFormat: String = "%.1f"
+    var unit: String = ""
+    var baseline: Double? = nil
+    var baselineRange: ClosedRange<Double>? = nil
+    var baselineLabel: String = "基线"
+    var baseValue: Double? = nil
+    @State private var selectedDate: Date?
+
+    private var selectedPoint: CapsuleTrendPoint? {
+        guard let selectedDate else { return nil }
+        return points.min {
+            abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate))
+        }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let activePoint = selectedPoint
+            let stats = statistics
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    guard stats.high > stats.low else { return }
+                    let calendar = Calendar.current
+                    let today = calendar.startOfDay(for: Date())
+                    let domainStart = calendar.date(byAdding: .day, value: -(rangeDays - 1), to: today) ?? today
+                    let domainEnd = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+                    let plot = CGRect(x: 34, y: 8, width: max(20, size.width - 42), height: max(20, size.height - 32))
+                    let domain = max(domainEnd.timeIntervalSince(domainStart), 1)
+
+                    func x(_ date: Date) -> CGFloat {
+                        let fraction = date.timeIntervalSince(domainStart) / domain
+                        return plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
+                    }
+                    func y(_ value: Double) -> CGFloat {
+                        plot.maxY - plot.height * CGFloat((value - stats.low) / (stats.high - stats.low))
+                    }
+
+                    for index in 0...2 {
+                        let value = stats.low + (stats.high - stats.low) * Double(index) / 2
+                        let yy = y(value)
+                        var grid = Path()
+                        grid.move(to: CGPoint(x: plot.minX, y: yy))
+                        grid.addLine(to: CGPoint(x: plot.maxX, y: yy))
+                        context.stroke(
+                            grid,
+                            with: .color(Color.inraSeparator.opacity(0.55)),
+                            style: StrokeStyle(lineWidth: 0.6)
+                        )
+                        context.draw(
+                            Text(String(format: "%.0f", value))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundColor(Color.inraTertiaryText),
+                            at: CGPoint(x: plot.minX - 5, y: yy),
+                            anchor: .trailing
+                        )
+                    }
+
+                    if let baselineRange, baselineRange.upperBound > baselineRange.lowerBound {
+                        let top = y(baselineRange.upperBound)
+                        let bottom = y(baselineRange.lowerBound)
+                        var band = Path()
+                        band.addRect(CGRect(x: plot.minX, y: top, width: plot.width, height: max(1, bottom - top)))
+                        context.fill(band, with: .color(Color.white.opacity(0.055)))
+                    }
+
+                    if let baseline {
+                        let yy = y(baseline)
+                        var line = Path()
+                        line.move(to: CGPoint(x: plot.minX, y: yy))
+                        line.addLine(to: CGPoint(x: plot.maxX, y: yy))
+                        context.stroke(
+                            line,
+                            with: .color(Color.white.opacity(0.28)),
+                            style: StrokeStyle(lineWidth: 1, dash: [4, 4])
+                        )
+                    }
+
+                    let slotWidth = plot.width / CGFloat(max(rangeDays, 1))
+                    let barWidth = min(18, max(2, slotWidth * 0.58))
+                    let base = baseValue ?? stats.low
+                    let baseY = y(base)
+                    for point in points {
+                        let valueY = y(point.value)
+                        let top = min(valueY, baseY)
+                        let bottom = max(valueY, baseY)
+                        let rect = CGRect(
+                            x: x(point.date) - barWidth / 2,
+                            y: top,
+                            width: barWidth,
+                            height: max(3, bottom - top)
+                        )
+                        context.fill(
+                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                            with: .linearGradient(
+                                Gradient(colors: colors(for: point.value, in: stats)),
+                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                            )
+                        )
+                        if let activePoint, activePoint.date == point.date {
+                            context.stroke(
+                                Path(roundedRect: rect.insetBy(dx: -1.4, dy: -1.4), cornerRadius: barWidth / 2 + 1.4),
+                                with: .color(Color.white.opacity(0.78)),
+                                style: StrokeStyle(lineWidth: 1.1)
+                            )
+                        }
+                    }
+
+                    if let activePoint {
+                        let xx = x(activePoint.date)
+                        var guide = Path()
+                        guide.move(to: CGPoint(x: xx, y: plot.minY))
+                        guide.addLine(to: CGPoint(x: xx, y: plot.maxY))
+                        context.stroke(
+                            guide,
+                            with: .color(Color.white.opacity(0.32)),
+                            style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
+                        )
+                    }
+
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier: "zh_CN")
+                    formatter.dateFormat = "M/d"
+                    let midDate = domainStart.addingTimeInterval(domainEnd.timeIntervalSince(domainStart) / 2)
+                    let labels: [(Date, CGFloat, UnitPoint)] = [
+                        (domainStart, plot.minX, .leading),
+                        (midDate, plot.midX, .center),
+                        (today, plot.maxX, .trailing),
+                    ]
+                    for (date, xx, anchor) in labels {
+                        context.draw(
+                            Text(formatter.string(from: date))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundColor(Color.inraTertiaryText),
+                            at: CGPoint(x: xx, y: size.height - 8),
+                            anchor: anchor
+                        )
+                    }
+                }
+
+                if let activePoint {
+                    let anchorX = xPosition(for: activePoint.date, in: proxy.size)
+                    ChartScrubReadout(
+                        date: activePoint.date,
+                        value: valueText(activePoint.value),
+                        comparison: comparisonText(activePoint.value)
+                    )
+                    .position(
+                        x: min(max(anchorX, 92), max(92, proxy.size.width - 92)),
+                        y: 17
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+            .chartScrubGesture(onEnded: { selectedDate = nil }) { location in
+                guard let nearest = points.min(by: {
+                    abs(xPosition(for: $0.date, in: proxy.size) - location.x)
+                        < abs(xPosition(for: $1.date, in: proxy.size) - location.x)
+                }) else { return }
+                if nearest.date != selectedDate {
+                    selectedDate = nearest.date
+                    InraHaptics.selection()
+                }
+            }
+        }
+        .onChange(of: rangeDays) { _, _ in selectedDate = nil }
+        .accessibilityValue(accessibilitySelection)
+        .accessibilityHint("在图表上按住拖动可查看某天的数值")
+    }
+
+    private var statistics: (low: Double, high: Double) {
+        var values = points.map(\.value)
+        if let baseline { values.append(baseline) }
+        if let baselineRange { values.append(baselineRange.lowerBound); values.append(baselineRange.upperBound) }
+        if let baseValue { values.append(baseValue) }
+        guard let minimum = values.min(), let maximum = values.max() else { return (0, 1) }
+        let span = max(maximum - minimum, max(abs(maximum) * 0.02, 0.1))
+        var low = minimum - span * 0.1
+        var high = maximum + span * 0.1
+        if let baseValue {
+            low = min(low, baseValue)
+            high = max(high, baseValue)
+        }
+        if high <= low { high = low + 1 }
+        return (low, high)
+    }
+
+    private func colors(for value: Double, in stats: (low: Double, high: Double)) -> [Color] {
+        let t = min(max((value - stats.low) / (stats.high - stats.low), 0), 1)
+        if t < 0.33 {
+            return [
+                Color(red: 0.46, green: 0.90, blue: 0.78),
+                Color(red: 0.32, green: 0.58, blue: 0.95),
+            ]
+        }
+        if t < 0.66 {
+            return [
+                Color(red: 0.54, green: 0.48, blue: 0.98),
+                Color(red: 0.34, green: 0.56, blue: 0.96),
+            ]
+        }
+        return [
+            Color(red: 0.97, green: 0.41, blue: 0.75),
+            Color(red: 0.55, green: 0.39, blue: 0.97),
+        ]
+    }
+
+    private func xPosition(for date: Date, in size: CGSize) -> CGFloat {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let domainStart = calendar.date(byAdding: .day, value: -(rangeDays - 1), to: today) ?? today
+        let domainEnd = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+        let plot = CGRect(x: 34, y: 8, width: max(20, size.width - 42), height: max(20, size.height - 32))
+        let fraction = date.timeIntervalSince(domainStart) / max(domainEnd.timeIntervalSince(domainStart), 1)
+        return plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
+    }
+
+    private func valueText(_ value: Double) -> String {
+        String(format: valueFormat, value) + (unit.isEmpty ? "" : " \(unit)")
+    }
+
+    private func comparisonText(_ value: Double) -> String? {
+        guard let baseline else { return nil }
+        let signedFormat = valueFormat.replacingOccurrences(of: "%", with: "%+")
+        let delta = String(format: signedFormat, value - baseline)
+        return "较\(baselineLabel) \(delta)" + (unit.isEmpty ? "" : " \(unit)")
+    }
+
+    private var accessibilitySelection: String {
+        guard let selectedPoint else { return "未选择数据点，可按住拖动查看" }
+        let comparison = comparisonText(selectedPoint.value).map { "，\($0)" } ?? ""
+        return "已选 \(InraFormat.shortDate(selectedPoint.date))，\(valueText(selectedPoint.value))\(comparison)"
+    }
+}

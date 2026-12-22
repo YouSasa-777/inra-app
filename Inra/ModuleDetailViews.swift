@@ -906,14 +906,13 @@ private struct HealthMetricDetailScreen: View {
             TrendSleepChart(points: points, range: range, valueFormat: "%.1f", unit: "小时")
                 .accessibilityLabel("睡眠时长趋势，\(points.count) 天有数据")
         } else {
-            TrendLineChart(
-                points: points,
-                baseline: baseline,
-                color: Color.accentColor,
-                range: range,
-                baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil,
+            CapsuleTrendChart(
+                points: points.map { CapsuleTrendPoint(date: $0.date, value: $0.value) },
+                rangeDays: range.rawValue,
                 valueFormat: kind == .restingHeartRate ? "%.0f" : "%.1f",
                 unit: kind == .hrv ? "ms" : (kind == .restingHeartRate ? "次/分" : "小时"),
+                baseline: baseline,
+                baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil,
                 baselineLabel: "60 天基线"
             )
                 .accessibilityLabel("\(kind.title)趋势，\(points.count) 天有数据")
@@ -1578,16 +1577,15 @@ struct TrainingLoadModelDetailView: View {
                     InraCard {
                         VStack(alignment: .leading, spacing: 10) {
                             InraSectionTitle(title: "近 42 天趋势")
-                            TrainingLoadChart(
-                                points: points,
-                                series: chartSeries(points),
-                                yDomain: chartDomain(points),
-                                labelDigits: focus == .trainingLoad ? 0 : 0,
-                                showsZeroLine: true,
-                                height: 128,
-                                tickSuffix: focus == .form && analytics.isPercent ? "%" : "",
-                                zones: focus == .form ? TrainingLoadAnalytics.formZoneBands : []
+                            CapsuleTrendChart(
+                                points: points.map { CapsuleTrendPoint(date: $0.date, value: capsuleValue($0)) },
+                                rangeDays: 42,
+                                valueFormat: focus == .trainingLoad ? "%.0f" : "%.1f",
+                                unit: focus == .form && analytics.isPercent ? "%" : "",
+                                baseValue: 0
                             )
+                            .frame(height: 160)
+                            .accessibilityLabel("\(title)近 42 天趋势，\(points.count) 天有数据")
                         }
                     }
                 }
@@ -1623,7 +1621,7 @@ struct TrainingLoadModelDetailView: View {
             .padding(.top, 4)
             .padding(.bottom, 40)
         }
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(InraAmbientBackground())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1635,6 +1633,14 @@ struct TrainingLoadModelDetailView: View {
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: date)
     }
+    private func capsuleValue(_ point: TrainingLoadPoint) -> Double {
+        switch focus {
+        case .trainingLoad: return point.ctl
+        case .fatigue: return point.atl
+        default: return analytics.formValue(for: point)
+        }
+    }
+
     private func chartSeries(_ points: [TrainingLoadPoint]) -> [TrainingLoadSeries] {
         switch focus {
         case .trainingLoad:
@@ -1689,7 +1695,7 @@ struct TrainingLoadSettingsView: View {
             .padding(.top, 4)
             .padding(.bottom, 42)
         }
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(InraAmbientBackground())
         .navigationTitle("体能设置")
         .navigationBarTitleDisplayMode(.inline)
     }
