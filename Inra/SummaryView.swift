@@ -24,7 +24,6 @@ struct SummaryView: View {
     @State private var showLayoutEditor = false
     @State private var showModulesSheet = false
     @State private var showCheckInSheet = false
-    @StateObject private var insightStore = InraLocalInsightStore()
 
     private var visibleModules: [SummaryModuleConfig] {
         model.summaryLayout.filter(\.visible)
@@ -73,10 +72,6 @@ struct SummaryView: View {
                         }
                     }
 
-                    if let insight = insightStore.insight {
-                        InraLocalInsightCard(insight: insight)
-                    }
-
                     if !model.hasIGPSPORTCredentials {
                         IGPSPORTLoginCard()
                     }
@@ -98,8 +93,6 @@ struct SummaryView: View {
                 SummaryLayoutEditorView()
                     .environmentObject(model)
             }
-            .onAppear { refreshInsight() }
-            .onChange(of: model.healthUpdatedAt) { _, _ in refreshInsight() }
         }
     }
 
@@ -123,19 +116,6 @@ struct SummaryView: View {
         guard !showLayoutEditor else { return }
         InraHaptics.impact(.medium)
         showLayoutEditor = true
-    }
-
-    private func refreshInsight() {
-        let analytics = TrainingLoadAnalytics.compute(
-            rides: model.rides,
-            now: Date(),
-            formDisplay: model.trainingLoadFormDisplay
-        )
-        insightStore.refreshIfNeeded(
-            assessment: model.recovery,
-            load: analytics,
-            now: Date()
-        )
     }
 
     private var emptyDashboard: some View {
