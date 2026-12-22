@@ -136,20 +136,81 @@ extension InraHaptics {
     }
 }
 
-/// Shared chart scrub gesture. Only horizontal drags select values; vertical
-/// drags are ignored so the gesture doesn't turn into a readout while a
-/// scrolling gesture begins.
+/// A transparent UIKit pan recognizer that only begins for horizontal motion.
+/// Unlike a SwiftUI DragGesture it lets the enclosing UIScrollView keep its
+/// vertical pan gesture when a scroll starts over a chart.
+private struct ChartHorizontalPanView: UIViewRepresentable {
+    let onChanged: (CGPoint) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onChanged: onChanged)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isOpaque = false
+        let pan = UIPanGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handlePan(_:))
+        )
+        pan.delegate = context.coordinator
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = false
+        pan.delaysTouchesBegan = false
+        pan.delaysTouchesEnded = false
+        view.addGestureRecognizer(pan)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.onChanged = onChanged
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onChanged: (CGPoint) -> Void
+
+        init(onChanged: @escaping (CGPoint) -> Void) {
+            self.onChanged = onChanged
+        }
+
+        @objc func handlePan(_ recognizer: UIPanGestureRecognizer) {
+            guard let view = recognizer.view else { return }
+            switch recognizer.state {
+            case .began, .changed:
+                onChanged(recognizer.location(in: view))
+            default:
+                break
+            }
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let view = pan.view else { return false }
+            let velocity = pan.velocity(in: view)
+            return abs(velocity.x) > abs(velocity.y) * 1.2
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+    }
+}
+
+/// Shared chart scrub overlay. Only horizontal drags select values; vertical
+/// drags fall through to the enclosing ScrollView.
 private struct ChartScrubGestureModifier: ViewModifier {
     let action: (CGPoint) -> Void
 
     func body(content: Content) -> some View {
-        content.simultaneousGesture(
-            DragGesture(minimumDistance: 8)
-                .onChanged { value in
-                    guard abs(value.translation.width) >= abs(value.translation.height) else { return }
-                    action(value.location)
-                }
-        )
+        content.overlay {
+            ChartHorizontalPanView(onChanged: action)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityHidden(true)
+        }
     }
 }
 
