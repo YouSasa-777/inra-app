@@ -45,6 +45,7 @@
 		A20000000000000000000036 /* AppearancePresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* AppearancePresets.swift */; };
 		A20000000000000000000037 /* ChartInteraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000039 /* ChartInteraction.swift */; };
 		A20000000000000000000038 /* LocalInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003A /* LocalInsights.swift */; };
+		A20000000000000000000039 /* HealthDataCoverageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* HealthDataCoverageView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -88,6 +89,7 @@
 		A10000000000000000000038 /* AppearancePresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearancePresets.swift; sourceTree = "<group>"; };
 		A10000000000000000000039 /* ChartInteraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartInteraction.swift; sourceTree = "<group>"; };
 		A1000000000000000000003A /* LocalInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalInsights.swift; sourceTree = "<group>"; };
+		A1000000000000000000003B /* HealthDataCoverageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDataCoverageView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -149,6 +151,7 @@
 				A10000000000000000000038 /* AppearancePresets.swift */,
 				A10000000000000000000039 /* ChartInteraction.swift */,
 				A1000000000000000000003A /* LocalInsights.swift */,
+				A1000000000000000000003B /* HealthDataCoverageView.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -269,6 +272,7 @@
 				A20000000000000000000036 /* AppearancePresets.swift in Sources */,
 				A20000000000000000000037 /* ChartInteraction.swift in Sources */,
 				A20000000000000000000038 /* LocalInsights.swift in Sources */,
+				A20000000000000000000039 /* HealthDataCoverageView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

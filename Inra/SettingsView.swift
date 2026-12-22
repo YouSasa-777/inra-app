@@ -204,23 +204,30 @@ struct AppSettingsView: View {
                 .listRowBackground(Color.inraCard)
             }
             Section("Apple 健康") {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color.inraAccent.opacity(0.13))
-                            .frame(width: 34, height: 34)
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Color.inraAccent)
-                    }
-                    .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("健康数据访问")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Color.inraText)
-                        Text(model.healthStatus)
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
+                NavigationLink {
+                    HealthDataCoverageView()
+                } label: {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.inraAccent.opacity(0.13))
+                                .frame(width: 34, height: 34)
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.inraAccent)
+                        }
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("健康数据访问")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Color.inraText)
+                            Text("读取/写回清单 · 当前实际覆盖 · 权限排查")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                            Text(model.healthStatus)
+                                .font(.caption2)
+                                .foregroundStyle(Color.inraTertiaryText)
+                        }
                     }
                 }
                 .listRowBackground(Color.inraCard)
@@ -256,7 +263,7 @@ struct AppSettingsView: View {
             }
 
             Section {
-                LabeledContent("当前阶段", value: "M1 · 数据底座")
+                LabeledContent("当前阶段", value: "M3 · 可信与交互")
                     .font(.footnote)
                     .listRowBackground(Color.inraCard)
                 LabeledContent("Inra", value: "向内探索")
