@@ -606,7 +606,7 @@ struct RestingHeartRateDetailView: View {
 
 struct SleepDetailView: View {
     var body: some View {
-        HealthMetricDetailScreen(kind: .sleep)
+        SleepDetailScreen()
     }
 }
 

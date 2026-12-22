@@ -58,6 +58,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var healthHistoryStatus = "尚未同步健康历史"
     @Published private(set) var recovery = RecoveryAssessment.empty
     @Published private(set) var trendData = RecoveryTrendData.empty
+    @Published private(set) var sleepNights: [SleepNightSummary] = []
     @Published private(set) var todayCheckIn: DailyCheckIn?
     @Published private(set) var summaryLayout: [SummaryModuleConfig] = SummaryLayoutStore.load()
     @Published private(set) var themeColor: InraThemeColor = InraThemeColor.current
@@ -333,6 +334,7 @@ final class InraAppModel: ObservableObject {
                 sleepSamples: sleep,
                 now: now
             )
+            sleepNights = SleepAnalysis.nights(samples: sleep, now: now)
         } catch {
             storeError = error.localizedDescription
         }

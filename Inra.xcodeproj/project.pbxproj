@@ -47,6 +47,7 @@
 		A20000000000000000000038 /* LocalInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003A /* LocalInsights.swift */; };
 		A20000000000000000000039 /* HealthDataCoverageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* HealthDataCoverageView.swift */; };
 		A2000000000000000000003A /* BodyBatteryPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003C /* BodyBatteryPresentation.swift */; };
+		A2000000000000000000003B /* SleepDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003D /* SleepDetailScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -92,6 +93,7 @@
 		A1000000000000000000003A /* LocalInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalInsights.swift; sourceTree = "<group>"; };
 		A1000000000000000000003B /* HealthDataCoverageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDataCoverageView.swift; sourceTree = "<group>"; };
 		A1000000000000000000003C /* BodyBatteryPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyBatteryPresentation.swift; sourceTree = "<group>"; };
+		A1000000000000000000003D /* SleepDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepDetailScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -155,6 +157,7 @@
 				A1000000000000000000003A /* LocalInsights.swift */,
 				A1000000000000000000003B /* HealthDataCoverageView.swift */,
 				A1000000000000000000003C /* BodyBatteryPresentation.swift */,
+				A1000000000000000000003D /* SleepDetailScreen.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -277,6 +280,7 @@
 				A20000000000000000000038 /* LocalInsights.swift in Sources */,
 				A20000000000000000000039 /* HealthDataCoverageView.swift in Sources */,
 				A2000000000000000000003A /* BodyBatteryPresentation.swift in Sources */,
+				A2000000000000000000003B /* SleepDetailScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
