@@ -591,7 +591,7 @@ private struct SummarySizedModuleContent: View {
         baseline: snapshot.baseline,
         tint: snapshot.tint,
         lineWidth: lineWidth,
-        baselineRange: snapshot.baselineRange
+        baselineRange: snapshot.baselineRange, valueFormat: snapshot.unit == "ms" || snapshot.unit == "小时" ? "%.1f" : "%.0f", unit: snapshot.unit
             )
             .frame(height: height)
             HStack {
@@ -705,7 +705,7 @@ private struct SummarySizedModuleContent: View {
         points: snapshot.points,
         baseline: snapshot.baseline,
         tint: snapshot.tint,
-        baselineRange: snapshot.baselineRange
+        baselineRange: snapshot.baselineRange, valueFormat: snapshot.unit == "ms" || snapshot.unit == "小时" ? "%.1f" : "%.0f", unit: snapshot.unit
                 )
                 .frame(height: 35)
                 .padding(.top, 2)
@@ -801,7 +801,7 @@ private struct SummarySizedModuleContent: View {
         baseline: snapshot.baseline,
         tint: snapshot.tint,
         lineWidth: 2.0,
-        baselineRange: snapshot.baselineRange
+        baselineRange: snapshot.baselineRange, valueFormat: snapshot.unit == "ms" || snapshot.unit == "小时" ? "%.1f" : "%.0f", unit: snapshot.unit
                 )
                 .frame(maxHeight: .infinity)
                 HStack {
@@ -1270,6 +1270,17 @@ struct SummarySparkline: View {
     let tint: Color
     var lineWidth: CGFloat = 1.7
     var baselineRange: ClosedRange<Double>? = nil
+    var valueFormat: String = "%.1f"
+    var unit: String = ""
+    var baselineLabel: String = "基线"
+    @State private var selectedDate: Date?
+
+    private var selectedPoint: TrendPoint? {
+        guard let selectedDate else { return nil }
+        return points.min {
+            abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate))
+        }
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -1282,11 +1293,25 @@ struct SummarySparkline: View {
             let maximum = allValues.max() ?? 1
             let span = max(maximum - minimum, 0.0001)
             let groups = Dictionary(grouping: points, by: \.segment).sorted { $0.key < $1.key }
+            let sortedPoints = points.sorted { $0.date < $1.date }
+            let firstDate = sortedPoints.first?.date ?? Date()
+            let lastDate = sortedPoints.last?.date ?? firstDate
+            let dateSpan = max(lastDate.timeIntervalSince(firstDate), 1)
+            let activePoint = selectedPoint
 
-            ZStack {
+            func xFor(_ date: Date) -> CGFloat {
+                guard sortedPoints.count >= 2 else { return width / 2 }
+                let fraction = date.timeIntervalSince(firstDate) / dateSpan
+                return width * CGFloat(min(max(fraction, 0), 1))
+            }
+            func yFor(_ value: Double) -> CGFloat {
+                height * (1 - CGFloat((value - minimum) / span))
+            }
+
+            ZStack(alignment: .topLeading) {
                 if let baselineRange, baselineRange.upperBound > baselineRange.lowerBound {
-                    let upperY = height * (1 - CGFloat((baselineRange.upperBound - minimum) / span))
-                    let lowerY = height * (1 - CGFloat((baselineRange.lowerBound - minimum) / span))
+                    let upperY = yFor(baselineRange.upperBound)
+                    let lowerY = yFor(baselineRange.lowerBound)
                     Rectangle()
                         .fill(tint.opacity(0.13))
                         .frame(width: width, height: max(1, lowerY - upperY))
@@ -1294,7 +1319,7 @@ struct SummarySparkline: View {
                 }
 
                 if let baseline {
-                    let y = height * (1 - CGFloat((baseline - minimum) / span))
+                    let y = yFor(baseline)
                     Path { path in
                         path.move(to: CGPoint(x: 0, y: y))
                         path.addLine(to: CGPoint(x: width, y: y))
@@ -1306,14 +1331,12 @@ struct SummarySparkline: View {
                 }
 
                 ForEach(Array(groups.enumerated()), id: \.offset) { _, entry in
-                    let group = entry.value
+                    let group = entry.value.sorted { $0.date < $1.date }
                     if group.count >= 2 {
                         Path { path in
                             for (index, point) in group.enumerated() {
-                                let x = group.count > 1
-                                    ? width * CGFloat(index) / CGFloat(group.count - 1)
-                                    : width / 2
-                                let y = height * (1 - CGFloat((point.value - minimum) / span))
+                                let x = xFor(point.date)
+                                let y = yFor(point.value)
                                 if index == 0 {
                                     path.move(to: CGPoint(x: x, y: y))
                                 } else {
@@ -1329,23 +1352,90 @@ struct SummarySparkline: View {
                         Circle()
                             .fill(tint.opacity(0.9))
                             .frame(width: 4, height: 4)
-                            .position(
-                                x: width / 2,
-                                y: height * (1 - CGFloat((point.value - minimum) / span))
-                        )
+                            .position(x: xFor(point.date), y: yFor(point.value))
                     }
                 }
 
-                if let lastGroup = groups.last?.value, let lastPoint = lastGroup.last {
-                    let x = lastGroup.count > 1 ? width : width / 2
-                    let y = height * (1 - CGFloat((lastPoint.value - minimum) / span))
+                if let lastPoint = sortedPoints.last {
                     Circle()
                         .fill(tint)
                         .frame(width: 5, height: 5)
+                        .position(x: xFor(lastPoint.date), y: yFor(lastPoint.value))
+                }
+
+                if let activePoint {
+                    let x = xFor(activePoint.date)
+                    let y = yFor(activePoint.value)
+                    Path { path in
+                        path.move(to: CGPoint(x: x, y: 0))
+                        path.addLine(to: CGPoint(x: x, y: height))
+                    }
+                    .stroke(tint.opacity(0.45), style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
+                    Circle()
+                        .strokeBorder(tint, lineWidth: 1.6)
+                        .frame(width: 10, height: 10)
+                        .position(x: x, y: y)
+                    Circle()
+                        .fill(tint)
+                        .frame(width: 4.4, height: 4.4)
                         .position(x: x, y: y)
                 }
             }
+            .frame(width: width, height: height, alignment: .topLeading)
+            .overlay(alignment: .topLeading) {
+                if let activePoint {
+                    let x = xFor(activePoint.date)
+                    ChartScrubReadout(
+                        date: activePoint.date,
+                        value: valueText(activePoint.value),
+                        comparison: comparisonText(activePoint.value)
+                    )
+                    .position(
+                        x: min(max(x, 86), max(86, width - 86)),
+                        y: height > 60 ? 18 : height / 2
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        guard abs(value.translation.width) >= abs(value.translation.height),
+                              sortedPoints.count >= 2 else { return }
+                        let fraction = min(max(value.location.x / max(width, 1), 0), 1)
+                        let target = firstDate.addingTimeInterval(dateSpan * Double(fraction))
+                        guard let nearest = sortedPoints.min(by: {
+                            abs($0.date.timeIntervalSince(target)) < abs($1.date.timeIntervalSince(target))
+                        }) else { return }
+                        if selectedDate != nearest.date {
+                            selectedDate = nearest.date
+                            InraHaptics.selection()
+                        }
+                    }
+            )
         }
-        .accessibilityHidden(true)
+        .onChange(of: points.count) { _, _ in selectedDate = nil }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("趋势图")
+        .accessibilityValue(accessibilitySelection)
+        .accessibilityHint("在图表上按住横向拖动可查看某天的数值")
+    }
+
+    private func valueText(_ value: Double) -> String {
+        String(format: valueFormat, value) + (unit.isEmpty ? "" : " \(unit)")
+    }
+
+    private func comparisonText(_ value: Double) -> String? {
+        guard let baseline else { return nil }
+        let signedFormat = valueFormat.replacingOccurrences(of: "%", with: "%+")
+        let delta = String(format: signedFormat, value - baseline)
+        return "较\(baselineLabel) \(delta)" + (unit.isEmpty ? "" : " \(unit)")
+    }
+
+    private var accessibilitySelection: String {
+        guard let selectedPoint else { return "未选择数据点，可按住横向拖动查看" }
+        let comparison = comparisonText(selectedPoint.value).map { "，\($0)" } ?? ""
+        return "已选 \(InraFormat.shortDate(selectedPoint.date))，\(valueText(selectedPoint.value))\(comparison)"
     }
 }
