@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`d78b260` · `Inra-m4-summary-no-insight-signed.ipa`  
-> 真机已完成：首页移除底部「今日一条」；此前已完成睡眠页、骑行详情、原始记录页、训练负荷设置与设置入口修复。
+> 当前已安装构建：`2059c83` · `Inra-m4-capsule-trends-signed.ipa`  
+> 真机已完成：体能与状态详情恢复动态背景、HRV 详情胶囊趋势图；此前已完成睡眠页、骑行详情、原始记录页、训练负荷设置与首页去「今日一条」。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -224,3 +224,19 @@
 - SummaryView 删除底部 `InraLocalInsightCard` /「今日一条」及对应的本地 insight store 刷新调用；
 - 首页底部现在直接结束于模块列表与状态页脚，不再出现「今日一条 / HRV 高于个人基线」分析卡；
 - 真机滚动到摘要底部截图 `.downloads/ui-shots/m4-summary-no-insight-bottom.png`，确认不再显示该卡。
+
+## 第十三批：训练负荷详情背景 + HRV / 静息心率 / 训练负荷胶囊趋势
+
+提交 `2059c83`，CI run `50996494800` 通过，已安装：
+
+- **修复体能 / 疲劳 / 状态（共用 `TrainingLoadModelDetailView`）没有动态背景**：
+  - 根视图 `.background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())` 改为 `.background(InraAmbientBackground())`；
+  - 同时修正「体能设置」页背景；
+  - 真机打开摘要「状态」详情，确认渐变背景恢复；截图 `.downloads/ui-shots/m4-training-load-detail-bg.png`。
+- 新共享组件 `CapsuleTrendChart`（`RecoveryViews.swift`）：
+  - 每个真实日观测值一根垂直圆角胶囊，按日期位置排列，缺失日期留空；
+  - 高度按数值缩放；颜色按同一数值刻度从青绿 → 蓝紫 → 粉色变化（数据编码，不是装饰）；
+  - 保留纵轴刻度、首中末日期、基线带 / 基线虚线；按住显示日期 + 数值，松手隐藏；
+- **HRV / 静息心率**（`HealthMetricDetailScreen`）原 `TrendLineChart` 替换为胶囊趋势图，保留 7/14/30/90 天切换和 60 天基线；HRV 真机截图 `m4-hrv-detail-capsule-v2.png`，静息心率共用同一模板（本轮未单独截图）；
+- **体能 / 疲劳 / 状态** 的趋势图替换为胶囊趋势图，保留 42 天窗口和原有状态 / 体能数据；
+- 训练负荷详情里旧的 `TrainingLoadChart` 调用不再由这个二级页使用（CapacityView 顶栏趋势暂未动）。
