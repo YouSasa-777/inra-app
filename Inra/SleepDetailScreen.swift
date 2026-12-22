@@ -411,7 +411,7 @@ struct SleepDetailScreen: View {
                                     .font(.footnote.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(Color.inraText)
-                                Text(total > 0 ? "\(Int((stage.seconds / total * 100).rounded()))%" : "—")
+                                Text(percentageText(stage.seconds, total: total))
                                     .font(.footnote)
                                     .monospacedDigit()
                                     .foregroundStyle(Color.inraSecondaryText)
@@ -543,6 +543,13 @@ struct SleepDetailScreen: View {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: date)
+    }
+
+    private func percentageText(_ seconds: Double, total: Double) -> String {
+        guard total > 0 else { return "—" }
+        let rounded = Int((seconds / total * 100).rounded())
+        if seconds > 0, rounded == 0 { return "<1%" }
+        return "\(rounded)%"
     }
 
     private func analysisText(_ night: SleepNightSummary) -> String {
