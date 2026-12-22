@@ -651,7 +651,7 @@ private struct HealthMetricDetailScreen: View {
                             .foregroundStyle(Color.inraTertiaryText)
                         Text(relationLine)
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.inraText)
                             .lineLimit(2)
                     }
                 }
