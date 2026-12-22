@@ -659,6 +659,181 @@ struct SleepDurationPillChart: View {
     }
 }
 
+/// The recent-sleep chart keeps the original Apple-style content (time of
+/// night + stage colors) but changes only the shape: each night is one rounded
+/// capsule, clipped from bedtime to wake time and filled by its stage segments.
+struct SleepStageCapsuleHistoryChart: View {
+    let days: [Date]
+    let nights: [SleepNightSummary?]
+    let calendar: Calendar
+    @State private var selectedIndex: Int?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            let activeIndex = selectedIndex
+
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    guard !days.isEmpty, days.count == nights.count else { return }
+                    let plot = CGRect(x: 40, y: 8, width: max(20, size.width - 46), height: max(20, size.height - 34))
+                    let tickHours = [-6, 0, 6, 12]
+                    for hour in tickHours {
+                        let fraction = CGFloat(hour + 6) / 18
+                        let y = plot.minY + plot.height * fraction
+                        var line = Path()
+                        line.move(to: CGPoint(x: plot.minX, y: y))
+                        line.addLine(to: CGPoint(x: plot.maxX, y: y))
+                        context.stroke(
+                            line,
+                            with: .color(Color.inraSeparator.opacity(0.55)),
+                            style: StrokeStyle(lineWidth: 0.6)
+                        )
+                        context.draw(
+                            Text(String(format: "%02d:00", (24 + hour) % 24))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundColor(Color.inraTertiaryText),
+                            at: CGPoint(x: plot.minX - 5, y: y),
+                            anchor: .trailing
+                        )
+                    }
+
+                    let slotWidth = plot.width / CGFloat(days.count)
+                    let barWidth = min(18, max(2, slotWidth * 0.56))
+                    for (index, night) in nights.enumerated() {
+                        guard let night,
+                              let bedtime = night.bedtime,
+                              let wakeTime = night.wakeTime else { continue }
+                        let nightStart = calendar.startOfDay(for: days[index])
+                        guard let domainStart = calendar.date(byAdding: .hour, value: -6, to: nightStart),
+                              let domainEnd = calendar.date(byAdding: .hour, value: 12, to: nightStart) else { continue }
+                        let domain = max(domainEnd.timeIntervalSince(domainStart), 1)
+                        let centerX = plot.minX + slotWidth * (CGFloat(index) + 0.5)
+
+                        func yFor(_ date: Date) -> CGFloat {
+                            plot.minY + plot.height * CGFloat(date.timeIntervalSince(domainStart) / domain)
+                        }
+
+                        let top = max(plot.minY, yFor(bedtime))
+                        let bottom = min(plot.maxY, yFor(wakeTime))
+                        let capsuleHeight = max(barWidth, bottom - top)
+                        let capsuleRect = CGRect(
+                            x: centerX - barWidth / 2,
+                            y: top,
+                            width: barWidth,
+                            height: min(capsuleHeight, plot.height)
+                        )
+
+                        // Clip the stage strips to one capsule so the outer
+                        // silhouette is two rounded ends, not many loose blocks.
+                        context.drawLayer { layer in
+                            layer.clip(to: Path(roundedRect: capsuleRect, cornerRadius: barWidth / 2))
+                            for segment in night.segments {
+                                let start = max(segment.start, domainStart)
+                                let end = min(segment.end, domainEnd)
+                                guard end > start else { continue }
+                                let y1 = yFor(start)
+                                let y2 = yFor(end)
+                                let rect = CGRect(
+                                    x: capsuleRect.minX - 0.5,
+                                    y: y1,
+                                    width: barWidth + 1,
+                                    height: max(1, y2 - y1 + 0.5)
+                                )
+                                layer.fill(Path(rect), with: .color(segment.stage.color))
+                            }
+                        }
+
+                        if activeIndex == index {
+                            context.stroke(
+                                Path(
+                                    roundedRect: capsuleRect.insetBy(dx: -1.5, dy: -1.5),
+                                    cornerRadius: barWidth / 2 + 1.5
+                                ),
+                                with: .color(Color.white.opacity(0.75)),
+                                style: StrokeStyle(lineWidth: 1)
+                            )
+                        }
+                    }
+
+                    let labelIndexes = Array(Set([0, days.count / 2, days.count - 1])).sorted()
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier: "zh_CN")
+                    formatter.dateFormat = "M/d"
+                    for index in labelIndexes {
+                        let centerX = plot.minX + slotWidth * (CGFloat(index) + 0.5)
+                        context.draw(
+                            Text(formatter.string(from: days[index]))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundColor(Color.inraTertiaryText),
+                            at: CGPoint(
+                                x: index == 0 ? plot.minX : (index == days.count - 1 ? plot.maxX : centerX),
+                                y: size.height - 10
+                            ),
+                            anchor: index == 0 ? .leading : (index == days.count - 1 ? .trailing : .center)
+                        )
+                    }
+                }
+
+                if let activeIndex, activeIndex < days.count, let night = nights[activeIndex],
+                   let bedtime = night.bedtime, let wakeTime = night.wakeTime {
+                    ChartScrubReadout(
+                        date: days[activeIndex],
+                        value: InraFormat.duration(night.asleepSeconds),
+                        comparison: "\(chartTime(bedtime))–\(chartTime(wakeTime))"
+                    )
+                    .position(
+                        x: min(max(width * CGFloat(activeIndex) / CGFloat(max(days.count, 1)), 110), max(110, width - 110)),
+                        y: 16
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+            .chartScrubGesture(onEnded: { selectedIndex = nil }) { location in
+                guard !days.isEmpty, days.count == nights.count else { return }
+                let plotMinX: CGFloat = 40
+                let plotWidth = max(20, width - 46)
+                let fraction = min(max((location.x - plotMinX) / plotWidth, 0), 0.9999)
+                let index = min(max(Int(fraction * CGFloat(days.count)), 0), days.count - 1)
+                if nights[index] != nil {
+                    if selectedIndex != index {
+                        selectedIndex = index
+                        InraHaptics.selection()
+                    }
+                } else {
+                    selectedIndex = nil
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("近期睡眠阶段胶囊柱图。每晚一根纵向胶囊柱，从入睡到清醒；柱内颜色表示深睡、核心、REM、清醒和未分类阶段。")
+        .accessibilityValue(accessibilitySelection)
+        .accessibilityHint("在图表上按住横向拖动可查看某一晚的睡眠时段、总时长与阶段")
+    }
+
+    private var accessibilitySelection: String {
+        guard let selectedIndex, selectedIndex < days.count, let night = nights[selectedIndex] else {
+            return "未选择日期，可按住横向拖动查看"
+        }
+        let bedWake: String
+        if let bed = night.bedtime, let wake = night.wakeTime {
+            bedWake = "，\(chartTime(bed))–\(chartTime(wake))"
+        } else {
+            bedWake = ""
+        }
+        return "已选 \(InraFormat.shortDate(days[selectedIndex]))\(bedWake)，\(InraFormat.duration(night.asleepSeconds))"
+    }
+
+    private func chartTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
+}
+
 struct SleepDetailScreen: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var range: TrendRange = .week
@@ -814,8 +989,8 @@ struct SleepDetailScreen: View {
                         .foregroundStyle(Color.inraSecondaryText)
                         .frame(maxWidth: .infinity, minHeight: 150)
                 } else {
-                    SleepDurationPillChart(days: recentDays, nights: recentNights, calendar: calendar)
-                        .frame(height: 200)
+                    SleepStageCapsuleHistoryChart(days: recentDays, nights: recentNights, calendar: calendar)
+                        .frame(height: 220)
                 }
             }
         }
@@ -833,7 +1008,7 @@ struct SleepDetailScreen: View {
                         .font(.caption)
                         .foregroundStyle(Color.inraSecondaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("近期睡眠柱状图：每晚一根圆角胶囊柱，高度为总睡眠时长；颜色只是时长视觉编码，不是健康判断。")
+                    Text("近期睡眠胶囊柱：每晚一根纵向胶囊，从入睡到清醒，实际时间位置不变；柱内颜色代表睡眠阶段：深睡紫、核心蓝、REM 青、清醒橙、未分类灰。")
                         .font(.caption)
                         .foregroundStyle(Color.inraSecondaryText)
                         .fixedSize(horizontal: false, vertical: true)
