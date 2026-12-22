@@ -1122,12 +1122,24 @@ struct StepsDetailView: View {
 
 struct AppleWorkoutDetailView: View {
     @EnvironmentObject private var model: InraAppModel
+    var workoutID: UUID? = nil
     @State private var showDetails = false
+
+    private var displayedWorkout: HealthWorkoutSummary? {
+        if let workoutID {
+            if let match = (model.health.recentWorkouts ?? []).first(where: { $0.id == workoutID }) {
+                return match
+            }
+            if model.health.latestWorkout?.id == workoutID { return model.health.latestWorkout }
+            return nil
+        }
+        return model.health.latestWorkout
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if let workout = model.health.latestWorkout {
+                if let workout = displayedWorkout {
                     InraCard {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(alignment: .firstTextBaseline) {
@@ -1164,7 +1176,7 @@ struct AppleWorkoutDetailView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             InraTrustStrip(
                                 source: "Apple 健康",
-                                updatedAt: model.health.latestWorkout.map { InraFormat.shortDate($0.start) },
+                                updatedAt: displayedWorkout.map { InraFormat.shortDate($0.start) },
                                 facts: [
                                     InraTrustFact(label: "范围", value: "最近一次训练"),
                                     InraTrustFact(label: "口径", value: "阅读并展示原记录"),

@@ -48,6 +48,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var visibleTabs: [InraTab] = InraTab.allCases
     @Published private(set) var activityShowRecent = true
     @Published private(set) var activityRecentCount = 3
+    @Published private(set) var activitySportPreviewCount = 3
     @Published private(set) var activityShowTypes = true
     @Published private(set) var activityEnabledSportIDs: [String] = ActivitySportCatalog.defaultEnabledIDs
     @Published private(set) var rides: [RideSummary] = []
@@ -98,6 +99,7 @@ final class InraAppModel: ObservableObject {
     static let moduleBackgroundColorsKey = "inra.summary_module_background_colors.v1"
     private static let activityShowRecentKey = "inra.activity.show_recent.v1"
     private static let activityRecentCountKey = "inra.activity.recent_count.v1"
+    private static let activitySportPreviewCountKey = "inra.activity.sport_preview_count.v1"
     private static let activityShowTypesKey = "inra.activity.show_types.v1"
     private static let activitySportsKey = "inra.activity.enabled_sports.v1"
 
@@ -135,6 +137,9 @@ final class InraAppModel: ObservableObject {
         }
         if defaults.object(forKey: Self.activityRecentCountKey) != nil {
             self.activityRecentCount = min(max(defaults.integer(forKey: Self.activityRecentCountKey), 1), 7)
+        }
+        if defaults.object(forKey: Self.activitySportPreviewCountKey) != nil {
+            self.activitySportPreviewCount = min(max(defaults.integer(forKey: Self.activitySportPreviewCountKey), 1), 7)
         }
         if let savedSports = defaults.stringArray(forKey: Self.activitySportsKey) {
             var seen = Set<String>()
@@ -607,6 +612,13 @@ final class InraAppModel: ObservableObject {
         guard clamped != activityRecentCount else { return }
         activityRecentCount = clamped
         UserDefaults.standard.set(clamped, forKey: Self.activityRecentCountKey)
+    }
+
+    func setActivitySportPreviewCount(_ count: Int) {
+        let clamped = min(max(count, 1), 7)
+        guard clamped != activitySportPreviewCount else { return }
+        activitySportPreviewCount = clamped
+        UserDefaults.standard.set(clamped, forKey: Self.activitySportPreviewCountKey)
     }
 
     func setActivityShowTypes(_ visible: Bool) {

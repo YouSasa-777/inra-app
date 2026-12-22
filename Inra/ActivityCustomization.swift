@@ -102,8 +102,8 @@ extension InraAppModel {
             }
     }
 
-    /// The activity page currently has rich detail screens for iGPSPORT rides
-    /// and Apple Health's latest workout; both are folded into "近期运动".
+    /// All recent iGPSPORT rides plus all Apple Health workouts from the recent
+    /// window (excluding cycling so rides are not counted twice).
     var recentActivityEntries: [ActivityRecentEntry] {
         var entries = rides.map {
             ActivityRecentEntry(
@@ -112,7 +112,14 @@ extension InraAppModel {
                 kind: .ride($0)
             )
         }
-        if let workout = health.latestWorkout {
+        var workoutsByID: [UUID: HealthWorkoutSummary] = [:]
+        for workout in health.recentWorkouts ?? [] {
+            workoutsByID[workout.id] = workout
+        }
+        if let latest = health.latestWorkout, latest.title != "骑行" {
+            workoutsByID[latest.id] = latest
+        }
+        for workout in workoutsByID.values {
             entries.append(
                 ActivityRecentEntry(
                     id: "workout-\(workout.id.uuidString)",
@@ -125,11 +132,24 @@ extension InraAppModel {
     }
 
     func activityRecordCount(for sport: ActivitySportType) -> Int {
-        var count = sport.id == "cycling" ? rides.count : 0
-        if let workout = health.latestWorkout,
-           ActivitySportCatalog.sport(matchingTitle: workout.title)?.id == sport.id {
-            count += 1
+        recentActivityEntries.filter { entry in
+            switch entry.kind {
+            case .ride:
+                return sport.id == "cycling"
+            case .appleWorkout(let workout):
+                return ActivitySportCatalog.sport(matchingTitle: workout.title)?.id == sport.id
+            }
+        }.count
+    }
+
+    func activityEntries(for sport: ActivitySportType) -> [ActivityRecentEntry] {
+        recentActivityEntries.filter { entry in
+            switch entry.kind {
+            case .ride:
+                return sport.id == "cycling"
+            case .appleWorkout(let workout):
+                return ActivitySportCatalog.sport(matchingTitle: workout.title)?.id == sport.id
+            }
         }
-        return count
     }
 }

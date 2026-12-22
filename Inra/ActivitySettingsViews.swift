@@ -155,7 +155,7 @@ struct RecentActivitiesSettingsView: View {
             } header: {
                 Text("展示数量")
             } footer: {
-                Text("数量可选 1–7。近期运动包含已同步的骑行和 Apple 健康最近一次训练，按时间从新到旧排列。")
+                Text("数量可选 1–7。近期运动包含已同步的骑行和近期 Apple 健康运动，按时间从新到旧排列。")
             }
         }
         .listStyle(.insetGrouped)
@@ -188,6 +188,42 @@ struct ActivityTypesSettingsView: View {
                 .listRowBackground(Color.inraCard)
             } footer: {
                 Text("关闭后，运动页会隐藏「运动类型」整张卡片；已开启的项目和排序都会保留。")
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 7) {
+                        ForEach(1...7, id: \.self) { amount in
+                            Button {
+                                model.setActivitySportPreviewCount(amount)
+                                InraHaptics.impact(.light, intensity: 0.55)
+                            } label: {
+                                Text("\(amount)")
+                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(
+                                        amount == model.activitySportPreviewCount ? Color.white : Color.inraText
+                                    )
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 40)
+                                    .background(
+                                        amount == model.activitySportPreviewCount ? Color.inraAccent : Color.inraField,
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("每种运动显示 \(amount) 条预览")
+                            .accessibilityAddTraits(amount == model.activitySportPreviewCount ? .isSelected : [])
+                        }
+                    }
+                    Text("每类运动显示最近 \(model.activitySportPreviewCount) 条预览，按「已开启」里的自定义顺序分区。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+                .padding(.vertical, 4)
+                .listRowBackground(Color.inraCard)
+            } header: {
+                Text("每种运动预览数量")
             }
 
             Section {
