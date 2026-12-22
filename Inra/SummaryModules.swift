@@ -1045,13 +1045,14 @@ struct SummaryBodyBatteryDayChart: View {
                         // to the same bottom edge as the battery capsules.
                         if !drains.isEmpty {
                             let overlayHeight = min(40, max(18, size.height * 0.26))
+                            let hourlyWidth = plotWidth / 24 + 0.6
                             for bar in drains where bar.drain > 0.01 {
                                 let center = dayStart.addingTimeInterval((Double(bar.id) + 0.5) * 3600)
                                 let height = max(3, overlayHeight * CGFloat(min(bar.drain / 8.0, 1)))
                                 let rect = CGRect(
-                                    x: x(center) - barWidth / 2,
+                                    x: x(center) - hourlyWidth / 2,
                                     y: size.height - bottomPad - height,
-                                    width: barWidth,
+                                    width: hourlyWidth,
                                     height: height
                                 )
                                 let color: Color
@@ -1061,7 +1062,7 @@ struct SummaryBodyBatteryDayChart: View {
                                 case .high: color = Color.red
                                 }
                                 context.fill(
-                                    Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                                    Path(roundedRect: rect, cornerRadius: 2.2),
                                     with: .color(color.opacity(0.92))
                                 )
                             }
