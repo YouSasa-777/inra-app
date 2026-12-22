@@ -5,6 +5,7 @@
 
 | 日期 | 标记 | 对应 commit | 已安装构建 | 主要改动 | 验证 | 已知问题 / 未完成 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 0.4-m4-settings-entry-v0.2 | `50c71d5` | `Inra-m4-capacity-gear-signed.ipa` | 扩大体能页设置入口命中区至 44pt；包含 `a173206` 的 RawRide 与 TrainingLoadSettings 重构 | CI run `50989797244` 通过；真机成功打开「体能设置」，确认状态显示 + 折叠模型与参考 | 其他设置型二级页的入口与内容仍待逐页核对 |
 | 2026-12-22 | 0.4-m4-raw-settings-v0.1 | `a173206` | `Inra-m4-raw-settings-signed.ipa` | RawRide 原始记录页清理表头与折叠数据说明；TrainingLoadSettings 删除未实现的分析开关，把模型原理与参考文献折叠为「模型与参考」 | CI run `50988957272` 通过；真机验证 RawRide 新页；TrainingSettings 已编译但其入口真机未成功打开，待复测 | 设置页截图与正常进入待确认；其他设置型二级页仍待收口 |
 | 2026-12-22 | 0.4-m4-ride-detail-v0.1 | `83b242c` | `Inra-m4-ride-detail-refactor-signed.ipa` | 骑行详情重构：标准 hero（名称左上 / 日期右上、距离时长）、去 FIT 副标题与重复指标、数据来源与 Trust 折叠 | CI run `50988347181` 通过；真机确认骑行详情新 hero、这次骑行指标网格与折叠数据来源 | RawRideView / TrainingLoadSettingsView 等设置型二级页尚未收口；其他图表胶囊风格未迁移 |
 | 2026-12-22 | 0.4-m4-no-analysis-v0.1 | `a77ddb8` | `Inra-m4-no-analysis-signed.ipa` | 所有二级页面移除分析卡：睡眠分析、这意味着什么、恢复 guidance、疲劳意义；训练负荷怎么理解改为数据说明；保留折叠口径 / 来源 | CI run `50987273825` 通过；真机确认睡眠页无「睡眠分析」，直接接 近期睡眠；M2/M3/M4 tests 全绿 | 其他二级页面的分析卡已从代码移除但未逐页截图；胶囊风格仍只在睡眠页试用 |
