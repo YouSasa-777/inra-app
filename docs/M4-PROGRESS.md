@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`681a08a` · `Inra-m4-four-fixes-signed.ipa`  
-> 真机已完成：运动自动写回 Apple 健康、Body Battery 分时段时间轴、首页与体能页全部胶囊图；此前已完成各详情胶囊趋势、动态背景与去分析卡。
+> 当前已安装构建：`cf49208` · `Inra-m4-battery-overlay-signed.ipa`  
+> 真机已完成：Body Battery 详情消耗柱叠加到电量柱图、交互读数去掉 `/100`；此前已完成运动自动写回、分时段时间轴、首页与体能页全部胶囊图。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -264,3 +264,12 @@
   - `CapacityView.TrainingLoadChart`：顶部坡度 / 体能疲劳 / 状态三张图由折线+面积改为胶囊柱；多系列并排，状态按分区色，保留刻度、图例、交互；
   - 真机截图：`m4-battery-capsules-summary.png`、`m4-capacity-capsule-charts.png`；
   - 旧的 `TrendLineChart` / `TrendSleepChart` 代码仍留给未被页面引用的旧视图，不再在现用二级页使用。
+
+## 第十五批：身体电量详情叠加消耗柱
+
+提交 `cf49208`，CI run `51016694825` 通过，已安装：
+
+- `SummaryBodyBatteryDayChart` 新增可选 `drains: [BodyBatteryDrainBar]`，在同一个 Canvas 里把每小时消耗柱叠在电量柱底部并共用同一底部基线（绿色低 / 黄色中 / 红色高）；
+- `BodyBatteryDetailView` 删除独立的 `BodyBatteryDrainBarChart` 行，改为把 `battery.bars` 直接传给电量图，高度 `195`；
+- 交互读数：电量从 `"53 / 100"` 改为 `"53"`；`ChartScrubReadout` 改为 firstTextBaseline，骑行时段显示 `"15:52 53 室内骑行"`，来源与电量文字对齐；
+- 真机截图：叠加全图 `.downloads/ui-shots/m4-battery-drain-overlay.png`、骑行读数 `.downloads/ui-shots/m4-battery-overlay-readout-ride.png`。
