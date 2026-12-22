@@ -2398,7 +2398,7 @@ enum RideMapSnapshotter {
         route: [CLLocationCoordinate2D],
         center: CLLocationCoordinate2D?
     ) async -> UIImage? {
-        let snapshot: MKMapSnapshot
+        let snapshot: MKMapSnapshotter.Snapshot
         do {
             let options = MKMapSnapshotter.Options()
             options.size = CGSize(width: 480, height: 620)
@@ -2417,7 +2417,7 @@ enum RideMapSnapshotter {
                 return nil
             }
             let snapshotter = MKMapSnapshotter(options: options)
-            let loaded: MKMapSnapshot = try await withCheckedThrowingContinuation { continuation in
+            let loaded: MKMapSnapshotter.Snapshot = try await withCheckedThrowingContinuation { continuation in
                 snapshotter.start(with: DispatchQueue.global(qos: .userInitiated)) { snapshot, error in
                     if let snapshot {
                         continuation.resume(returning: snapshot)
