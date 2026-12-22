@@ -102,11 +102,14 @@ struct RecoveryScoreSummaryCard: View {
         InraCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    InraSectionTitle(title: "恢复程度", caption: "今天的状态估算")
+                    Text("恢复程度")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
-                    Text(assessment.recoveryLabel)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                    Text("更新于 \(updatedTimeText)")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraSecondaryText)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(assessment.recoveryScore.map(String.init) ?? "—")
@@ -117,29 +120,25 @@ struct RecoveryScoreSummaryCard: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(Color.inraSecondaryText)
                     Spacer(minLength: 8)
+                    Text(assessment.recoveryLabel)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
                 }
                 if let score = assessment.recoveryScore {
                     ProgressView(value: Double(score), total: 100)
                         .tint(Color.accentColor)
                 }
-                Text(assessment.guidance)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                InraTrustStrip(
-                    source: "Apple 健康 + 晨间感受",
-                    updatedAt: assessment.computedAt.formatted(date: .omitted, time: .shortened),
-                    facts: [
-                        InraTrustFact(label: "置信度", value: assessment.confidence.label),
-                        InraTrustFact(label: "可用因素", value: "\(assessment.factors.filter { $0.score != nil }.count)/4"),
-                    ],
-                    badge: "估算"
-                )
             }
         }
     }
-}
 
+    private var updatedTimeText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: model.recovery.computedAt)
+    }
+}
 // MARK: - Body battery
 
 struct BodyBatteryDetailView: View {
@@ -631,21 +630,15 @@ private struct HealthMetricDetailScreen: View {
     private var heroCard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 10) {
-                    Image(systemName: kind.icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 34, height: 34)
-                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Label(kind.title, systemImage: kind.icon)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
-                    if let status {
-                        Text(status)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.inraSecondaryText)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Color.inraField, in: Capsule())
-                    }
+                    Text("更新于 \(updatedTimeText)")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraSecondaryText)
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -656,6 +649,15 @@ private struct HealthMetricDetailScreen: View {
                     Text(primaryUnit)
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Color.inraSecondaryText)
+                    Spacer(minLength: 8)
+                    if let status {
+                        Text(status)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.inraField, in: Capsule())
+                    }
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -672,17 +674,17 @@ private struct HealthMetricDetailScreen: View {
                             .lineLimit(2)
                     }
                 }
-
-                InraTrustStrip(
-                    source: "Apple 健康",
-                    updatedAt: trustUpdatedDate.map(InraFormat.shortDate),
-                    facts: trustFacts,
-                    badge: model.healthIsShowingCachedSnapshot ? "含快照值" : nil
-                )
             }
         }
     }
 
+    private var updatedTimeText: String {
+        guard let date = trustUpdatedDate else { return "—" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
     private var trustUpdatedDate: Date? {
         switch kind {
         case .hrv: return model.health.hrv?.date
@@ -788,11 +790,19 @@ private struct HealthMetricDetailScreen: View {
     private var methodCard: some View {
         InraCard {
             DisclosureGroup(isExpanded: $showMethod) {
-                Text(kind.explanation)
-                    .font(.caption)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 8)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(kind.explanation)
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    InraTrustStrip(
+                        source: "Apple 健康",
+                        updatedAt: trustUpdatedDate.map(InraFormat.shortDate),
+                        facts: trustFacts,
+                        badge: model.healthIsShowingCachedSnapshot ? "含快照值" : nil
+                    )
+                }
+                .padding(.top, 8)
             } label: {
                 Label("计算口径与数据说明", systemImage: "doc.text.magnifyingglass")
                     .font(.system(size: 15, weight: .semibold))
@@ -868,13 +878,7 @@ private struct HealthMetricDetailScreen: View {
     private var chartCard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    InraSectionTitle(title: "\(kind.title)趋势", caption: kind.chartCaption)
-                    Spacer(minLength: 8)
-                    Text("\(points.count) 天有数据")
-                        .font(.caption2)
-                        .foregroundStyle(Color.inraTertiaryText)
-                }
+                InraSectionTitle(title: "\(kind.title)趋势")
                 Picker("范围", selection: $range) {
                     ForEach(TrendRange.allCases) { range in
                         Text(range.title).tag(range)

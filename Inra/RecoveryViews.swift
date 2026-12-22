@@ -378,11 +378,13 @@ struct CheckInRatingRow: View {
 
 struct RecoveryDetailView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var showExplanation = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 RecoveryScoreSummaryCard()
+                guidanceCard
                 factorsCard
                 loadCard
                 explanationCard
@@ -394,6 +396,25 @@ struct RecoveryDetailView: View {
         .background(InraAmbientBackground())
         .navigationTitle("恢复程度")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var guidanceCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    Image(systemName: "lightbulb.max.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Text("这意味着什么")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                }
+                Text(model.recovery.guidance)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private var factorsCard: some View {
@@ -556,28 +577,42 @@ struct RecoveryDetailView: View {
 
     private var explanationCard: some View {
         InraCard {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("怎么算的")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.inraText)
-                Text("恢复分 = Σ（各项 0–100 × 权重）÷ 可用权重 − 训练负荷修正。HRV 40%、静息心率 20%、昨夜睡眠 25%、晨间感受 15%。HRV 和静息心率都用「最近 7 天中位数 vs 此前 60 天中位数」，每天先取中位数。")
-                    .font(.caption)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("缺失项不会补默认值：不参与加权，但会降低置信度；可用权重不足 40% 时暂不给分。置信度：覆盖 ≥90% 且 HRV 基线 ≥42 个有效日 → 较可信；覆盖 ≥70% 且基线 ≥14 天 → 中等可信；其余为初步估算。")
-                    .font(.caption)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !model.recovery.missingInputs.isEmpty {
-                    Text("本次缺失：\(model.recovery.missingInputs.joined(separator: "、"))")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
+            DisclosureGroup(isExpanded: $showExplanation) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("恢复分 = Σ（各项 0–100 × 权重）÷ 可用权重 − 训练负荷修正。HRV 40%、静息心率 20%、昨夜睡眠 25%、晨间感受 15%。HRV 和静息心率都用「最近 7 天中位数 vs 此前 60 天中位数」，每天先取中位数。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("缺失项不会补默认值：不参与加权，但会降低置信度；可用权重不足 40% 时暂不给分。置信度：覆盖 ≥90% 且 HRV 基线 ≥42 个有效日 → 较可信；覆盖 ≥70% 且基线 ≥14 天 → 中等可信；其余为初步估算。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !model.recovery.missingInputs.isEmpty {
+                        Text("本次缺失：\(model.recovery.missingInputs.joined(separator: "、"))")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Text("注意：HRV 降低、静息心率升高也可能来自酒精、压力、睡眠不足、疾病或测量时间。Inra 只描述身体信号，不做医疗诊断。如果持续不适，请咨询专业人士。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    InraTrustStrip(
+                        source: "Apple 健康 + 晨间感受",
+                        updatedAt: model.recovery.computedAt.formatted(date: .omitted, time: .shortened),
+                        facts: [
+                            InraTrustFact(label: "置信度", value: model.recovery.confidence.label),
+                            InraTrustFact(label: "可用因素", value: "\(model.recovery.factors.filter { $0.score != nil }.count)/4"),
+                        ],
+                        badge: "估算"
+                    )
                 }
-                Text("注意：HRV 降低、静息心率升高也可能来自酒精、压力、睡眠不足、疾病或测量时间。Inra 只描述身体信号，不做医疗诊断。如果持续不适，请咨询专业人士。")
-                    .font(.caption)
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+            } label: {
+                Label("怎么算的", systemImage: "doc.text.magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
             }
+            .tint(Color.inraSecondaryText)
         }
     }
 }
