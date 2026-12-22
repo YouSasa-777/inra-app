@@ -432,7 +432,7 @@ struct RideDetailView: View {
             .padding(.top, 4)
             .padding(.bottom, 40)
         }
-        .background(InraAmbientBackground())
+        .background(Color.black.ignoresSafeArea())
         .navigationTitle(ride.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -507,37 +507,37 @@ struct RideDetailView: View {
     }
 
     private var heroCard: some View {
-        InraCard {
+        RideAppleCard {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "figure.indoor.cycle")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.63, green: 0.98, blue: 0.08))
                     Text(ride.displayTitle)
-                        .font(.system(size: 25, weight: .bold))
-                        .foregroundStyle(Color.inraText)
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundStyle(Color.white)
                     Spacer(minLength: 8)
                     Text(InraFormat.shortDate(ride.startAt))
-                        .font(.caption.weight(.medium))
+                        .font(.system(size: 15, weight: .regular))
                         .monospacedDigit()
-                        .foregroundStyle(Color.inraSecondaryText)
+                        .foregroundStyle(Color.white.opacity(0.54))
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(distanceNumber)
-                        .font(.system(size: 54, weight: .semibold, design: .rounded))
+                        .font(.system(size: 46, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .tracking(-1.5)
-                        .foregroundStyle(Color(red: 0.55, green: 0.95, blue: 0.28))
+                        .foregroundStyle(Color(red: 0.63, green: 0.98, blue: 0.08))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text("公里")
-                        .font(.system(size: 17, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color.inraSecondaryText)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.58))
                     Spacer(minLength: 8)
                     Text(InraFormat.compactDuration(ride.durationSec))
-                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .font(.system(size: 26, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(Color.inraText)
+                        .foregroundStyle(Color.white)
                 }
             }
         }
@@ -546,35 +546,35 @@ struct RideDetailView: View {
         let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
         let seconds = currentSummary.durationSec ?? ride.durationSec ?? 0
         let load = rpe.map { Int((Double($0) * max(0, seconds) / 60).rounded()) }
-        return InraCard {
+        return RideAppleCard {
             HStack(spacing: 12) {
                 Image(systemName: "gauge.with.dots.needle.50percent")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.inraSecondaryText)
-                    .frame(width: 30, height: 30)
-                    .background(Color.inraField, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.8))
+                    .frame(width: 34, height: 34)
+                    .background(Color.white.opacity(0.1), in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("运动后 RPE")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.inraText)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.white)
                     if let rpe, let load {
                         Text("RPE \(rpe) · sRPE \(load)")
-                            .font(.footnote.weight(.medium))
+                            .font(.system(size: 15, weight: .medium))
                             .monospacedDigit()
-                            .foregroundStyle(Color.inraSecondaryText)
+                            .foregroundStyle(Color(red: 0.68, green: 0.48, blue: 1.0))
                     } else {
                         Text("这次骑行有多吃力？")
-                            .font(.footnote)
-                            .foregroundStyle(Color.inraSecondaryText)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Color.white.opacity(0.58))
                     }
                 }
                 Spacer(minLength: 8)
                 Button(rpe == nil ? "设置 RPE" : "修改") {
                     showRPE = true
                 }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color(red: 0.04, green: 0.52, blue: 1.0))
                 .buttonStyle(.plain)
             }
         }
@@ -586,9 +586,9 @@ struct RideDetailView: View {
 
     private var metricsCard: some View {
         let visible = RideMetricKey.allCases.filter { preferences.showsMetric($0) }
-        return InraCard {
+        return RideAppleCard {
             VStack(alignment: .leading, spacing: 18) {
-                InraSectionTitle(title: "核心数据")
+                RideAppleSectionTitle(title: "核心数据")
                 LazyVGrid(
                     columns: [
                         GridItem(.flexible(), spacing: 14, alignment: .topLeading),
@@ -613,9 +613,9 @@ struct RideDetailView: View {
         let selected = RideChartMetric.allCases.filter {
             preferences.showsChartMetric($0) && !(analysis.series[$0] ?? []).isEmpty
         }
-        return InraCard {
+        return RideAppleCard {
             VStack(alignment: .leading, spacing: 16) {
-                InraSectionTitle(title: "多图表")
+                RideAppleSectionTitle(title: "多图表")
                 if selected.isEmpty {
                     Text("在右上角设置里选择要显示的图表指标。")
                         .font(.footnote)
@@ -633,27 +633,25 @@ struct RideDetailView: View {
     }
 
     private var ridePowerCurveCard: some View {
-        InraCard {
+        RideAppleCard {
             VStack(alignment: .leading, spacing: 14) {
-                InraSectionTitle(title: "最佳功率")
+                RideAppleSectionTitle(title: "最佳功率")
                 RidePowerCurveView(points: analysis.powerCurve)
             }
         }
     }
     private var parsedCard: some View {
-        InraCard {
+        RideAppleCard {
             VStack(alignment: .leading, spacing: 8) {
-                Text("逐段数据")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.inraText)
+                RideAppleSectionTitle(title: "逐段数据")
                 if let detail {
                     Text("\(detail.records.count) 个 record · \(detail.laps.count) 个 lap")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color.inraText)
+                        .font(.system(size: 17, weight: .regular))
+                        .foregroundStyle(Color.white.opacity(0.88))
                     if let first = detail.records.first, let last = detail.records.last {
                         Text("\(InraFormat.shortDate(first.timestamp)) – \(InraFormat.shortDate(last.timestamp))")
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
+                            .font(.system(size: 15, weight: .regular))
+                            .foregroundStyle(Color.white.opacity(0.56))
                     }
                     HStack(spacing: 8) {
                         NavigationLink {
@@ -691,7 +689,7 @@ struct RideDetailView: View {
     }
 
     private var sourceCard: some View {
-        InraCard {
+        RideAppleCard {
             DisclosureGroup(isExpanded: $showSource) {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("iGPSPORT 国内站 · 原始 FIT 已保存在本机", systemImage: "antenna.radiowaves.left.and.right")
@@ -715,8 +713,8 @@ struct RideDetailView: View {
                 .padding(.top, 8)
             } label: {
                 Label("数据来源", systemImage: "doc.text.magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.inraText)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color.white)
             }
             .tint(Color.inraSecondaryText)
         }
@@ -734,12 +732,12 @@ struct RideDetailView: View {
     }
 
     private var writebackCard: some View {
-        InraCard {
+        RideAppleCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Apple 健康")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color.inraText)
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(Color.white)
                     Spacer(minLength: 8)
                     Image(systemName: "heart.text.square.fill")
                         .font(.system(size: 16, weight: .medium))
@@ -747,8 +745,8 @@ struct RideDetailView: View {
                         .accessibilityHidden(true)
                 }
                 Text(writebackText)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inraSecondaryText)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if model.writebackRideID == ride.id, !model.writebackMessage.isEmpty {
@@ -830,14 +828,14 @@ struct RideMetricView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.caption)
-                .foregroundStyle(Color.inraSecondaryText)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(Color.white.opacity(0.58))
             Text(value)
-                .font(.system(size: 19, weight: .semibold, design: .rounded))
+                .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.58)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -871,10 +869,10 @@ enum RideChartMetric: String, CaseIterable, Codable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .heartRate: return Color(red: 1.0, green: 0.35, blue: 0.35)
-        case .power: return Color(red: 0.78, green: 0.45, blue: 1.0)
-        case .cadence: return Color(red: 0.35, green: 0.91, blue: 0.80)
-        case .speed: return Color(red: 0.36, green: 0.80, blue: 0.56)
+        case .heartRate: return Color(red: 1.0, green: 0.30, blue: 0.23)
+        case .power: return Color(red: 0.82, green: 0.96, blue: 0.10)
+        case .cadence: return Color(red: 0.24, green: 0.80, blue: 0.86)
+        case .speed: return Color(red: 0.14, green: 0.62, blue: 1.0)
         }
     }
     var digits: Int {
@@ -1089,12 +1087,12 @@ enum RideMetricKey: String, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .avgPower, .maxPower, .normalizedPower: return Color(red: 0.78, green: 0.52, blue: 1.0)
-        case .avgHR, .maxHR: return Color(red: 1.0, green: 0.46, blue: 0.40)
-        case .avgCadence, .maxCadence: return Color(red: 0.34, green: 0.88, blue: 0.82)
-        case .avgSpeed, .maxSpeed: return Color(red: 0.36, green: 0.72, blue: 1.0)
-        case .calories: return Color(red: 1.0, green: 0.46, blue: 0.55)
-        case .ascent, .descent: return Color(red: 0.48, green: 0.85, blue: 0.55)
+        case .avgPower, .maxPower, .normalizedPower: return Color(red: 0.82, green: 0.96, blue: 0.10)
+        case .avgHR, .maxHR: return Color(red: 1.0, green: 0.40, blue: 0.27)
+        case .avgCadence, .maxCadence: return Color(red: 0.24, green: 0.80, blue: 0.86)
+        case .avgSpeed, .maxSpeed: return Color(red: 0.14, green: 0.62, blue: 1.0)
+        case .calories: return Color(red: 1.0, green: 0.24, blue: 0.44)
+        case .ascent, .descent: return Color(red: 0.30, green: 0.82, blue: 0.55)
         default: return Color.inraText
         }
     }
@@ -1174,20 +1172,20 @@ struct RideTimeSeriesCapsuleChart: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Circle().fill(metric.color).frame(width: 7, height: 7)
                 Text(metric.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.inraText)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.white)
                 Spacer(minLength: 6)
                 if let selectedBucket {
                     Text("\(Self.timeText(selectedBucket.date)) · \(Self.valueText(selectedBucket.value, metric: metric))")
-                        .font(.caption)
+                        .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(metric.color)
                 } else {
                     let average = buckets.isEmpty ? 0 : buckets.map(\.value).reduce(0, +) / Double(buckets.count)
                     Text("平均 \(Self.valueText(average, metric: metric))")
-                        .font(.caption)
+                        .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(Color.inraSecondaryText)
+                        .foregroundStyle(Color.white.opacity(0.56))
                 }
             }
             GeometryReader { proxy in
@@ -1239,8 +1237,8 @@ struct RideTimeSeriesCapsuleChart: View {
                         for (date, x, anchor) in labels {
                             context.draw(
                                 Text(formatter.string(from: date))
-                                    .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(Color.inraTertiaryText),
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(Color.white.opacity(0.4)),
                                 at: CGPoint(x: x, y: size.height - 7),
                                 anchor: anchor
                             )
@@ -1332,8 +1330,8 @@ struct RideHRPowerScatterChart: View {
                         context.stroke(grid, with: .color(Color.inraSeparator.opacity(0.5)), style: StrokeStyle(lineWidth: 0.6))
                         context.draw(
                             Text("\(Int(value.rounded()))")
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(Color.inraTertiaryText),
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(Color.white.opacity(0.4)),
                             at: CGPoint(x: plot.minX - 5, y: yy),
                             anchor: .trailing
                         )
@@ -1343,8 +1341,8 @@ struct RideHRPowerScatterChart: View {
                         let xx = plot.minX + plot.width * CGFloat(index) / 2
                         context.draw(
                             Text("\(Int(value.rounded()))W")
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(Color.inraTertiaryText),
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(Color.white.opacity(0.4)),
                             at: CGPoint(x: xx, y: size.height - 8),
                             anchor: index == 0 ? .leading : (index == 2 ? .trailing : .center)
                         )
@@ -1414,9 +1412,9 @@ struct RidePowerCurveView: View {
                 ForEach(points) { point in
                     VStack(spacing: 6) {
                         Text("\(Int(point.watts.rounded()))")
-                            .font(.system(size: 23, weight: .semibold, design: .rounded))
+                            .font(.system(size: 30, weight: .semibold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(Color.inraText)
+                            .foregroundStyle(Color.white)
                         Capsule()
                             .fill(
                                 LinearGradient(
@@ -1427,15 +1425,15 @@ struct RidePowerCurveView: View {
                             )
                             .frame(width: 20, height: max(10, 92 * CGFloat(point.watts / maximum)))
                         Text(point.label)
-                            .font(.caption)
-                            .foregroundStyle(Color.inraSecondaryText)
+                            .font(.system(size: 15, weight: .regular))
+                            .foregroundStyle(Color.white.opacity(0.58))
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
             Text("W · 按已记录功率样本估算")
-                .font(.caption2)
-                .foregroundStyle(Color.inraTertiaryText)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.white.opacity(0.4))
         }
     }
 }
@@ -1449,9 +1447,9 @@ struct RideDecouplingCard: View {
     }
 
     var body: some View {
-        InraCard {
+        RideAppleCard {
             VStack(alignment: .leading, spacing: 14) {
-                InraSectionTitle(title: "解耦与漂移")
+                RideAppleSectionTitle(title: "解耦与漂移")
                 RideHRPowerScatterChart(points: analysis.scatter)
                     .frame(height: 190)
                 HStack(alignment: .top, spacing: 12) {
@@ -1460,8 +1458,8 @@ struct RideDecouplingCard: View {
                     decouplingStat(title: "功率 / 心率", value: analysis.powerHeartRateRatio.map { String(format: "%.2f", $0) } ?? "—", color: Color(red: 0.75, green: 0.58, blue: 1.0))
                 }
                 Text("前半 / 后半各取平均功率与平均心率。解耦 =（前半效率 ÷ 后半效率 − 1）× 100%，正值表示后半效率下降；漂移为后半心率相对前半的变化。")
-                    .font(.caption2)
-                    .foregroundStyle(Color.inraTertiaryText)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.white.opacity(0.42))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1470,10 +1468,10 @@ struct RideDecouplingCard: View {
     private func decouplingStat(title: String, value: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.caption)
-                .foregroundStyle(Color.inraSecondaryText)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(Color.white.opacity(0.58))
             Text(value)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(color)
         }
@@ -1538,7 +1536,7 @@ struct RideDetailSettingsSheet: View {
                 }
                 .padding(18)
             }
-            .background(InraAmbientBackground())
+            .background(Color.black.ignoresSafeArea())
             .navigationTitle("自定义运动详情")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1550,7 +1548,7 @@ struct RideDetailSettingsSheet: View {
     }
 
     private func settingsGroup<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        InraCard {
+        RideAppleCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
                     .font(.system(size: 17, weight: .semibold))
@@ -1618,7 +1616,7 @@ struct RideShareOptionsSheet: View {
                     Text("选择要出现在长图里的数据")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Color.inraText)
-                    InraCard {
+                    RideAppleCard {
                         VStack(alignment: .leading, spacing: 4) {
                             shareToggle("核心数据", isOn: $options.includeMetrics)
                             shareToggle("运动后 RPE / sRPE", isOn: $options.includeEffort)
@@ -1649,7 +1647,7 @@ struct RideShareOptionsSheet: View {
                 }
                 .padding(18)
             }
-            .background(InraAmbientBackground())
+            .background(Color.black.ignoresSafeArea())
             .navigationTitle("分享长图")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1843,4 +1841,34 @@ struct InraActivityView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - Apple Fitness-style ride detail surfaces
+
+struct RideAppleCard<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .background(
+                Color(red: 0.110, green: 0.110, blue: 0.118),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
+    }
+}
+
+struct RideAppleSectionTitle: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 24, weight: .bold))
+            .foregroundStyle(Color.white)
+    }
 }
