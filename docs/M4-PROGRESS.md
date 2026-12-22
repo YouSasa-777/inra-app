@@ -2,8 +2,8 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`dff205f` · `Inra-m4-general-load-signed.ipa`  
-> 真机已完成：体能页「日常训练负荷」sRPE + 心肺体能 VO₂max；此前已完成自动写回、区间、分时段 Body Battery 与全部胶囊图。
+> 当前已安装构建：`dce061e` · `Inra-m4-cycling-rpe-signed.ipa`  
+> 真机已完成：骑行 RPE + 日常训练负荷（含骑行）；此前已完成自动写回、区间、分时段 Body Battery、全部胶囊图与 VO₂max。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
@@ -297,3 +297,15 @@
 - 真机截图：`.downloads/ui-shots/m4-general-load-section.png`、`m4-workout-rpe-sheet.png`、`m4-general-load-rated.png`。
 
 未在本批接入：基于连续心率采样时间的 TRIMP；目前通用负荷采用 sRPE，无需心率区间或功率设备。心肺体能只读 Apple 健康 VO₂max，不做推算。
+
+## 第十七批：骑行也支持 RPE
+
+提交 `dce061e`，CI run `51020929750` 通过，已安装：
+
+- 骑行详情 hero 下方新增「运动后 RPE」卡；可设置 1–10、修改或清除；显示 `RPE x · sRPE y`（RPE × 骑行分钟数）；
+- RPE 存储按 `ride-<ride.id>` 区分，与 Apple Health 运动 UUID 共用本地 `WorkoutRPEStore`；
+- `GeneralTrainingLoadCalculator` 加入 iGPSPORT 骑行（非 Apple Health cycling，避免重复），骑行与其他运动一起进入 近 7 天总量 / 有氧训练 / 力量训练 三列和 28 天胶囊趋势；
+- 骑行 58:11 设 RPE 8 → `RPE 8 · sRPE 465`；体能源「近 7 天」更新为 `920`，有氧训练 `465`，力量 `455`，骑行出现在列表榜首；
+- 真机截图：`.downloads/ui-shots/m4-cycling-rpe-card.png`、`m4-cycling-rpe-sheet.png`、`m4-cycling-rpe-rated.png`、`m4-general-load-cycling-included.png`。
+
+注意：通用训练负荷的 sRPE 与骑行 TSS 仍是两套口径，不互相换算；骑行同时保留 CTL / ATL / TSB。

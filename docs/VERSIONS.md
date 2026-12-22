@@ -5,6 +5,7 @@
 
 | 日期 | 标记 | 对应 commit | 已安装构建 | 主要改动 | 验证 | 已知问题 / 未完成 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 0.4-m4-cycling-rpe-v0.1 | `dce061e` | `Inra-m4-cycling-rpe-signed.ipa` | 骑行详情新增运动后 RPE 卡，可设置/修改/清除；骑行 sRPE 纳入日常训练负荷总量、有氧训练和 28 天趋势，仍独立于 TSS | CI run `51020929750` 通过；真机骑行 RPE 8 × 58:11 → sRPE 465，近7天总 920 / 有氧 465 / 力量 455，骑行位列列表 | TRIMP 尚未接入；骑行 sRPE 与 TSS 不换算 |
 | 2026-12-22 | 0.4-m4-general-load-v0.1 | `dff205f` | `Inra-m4-general-load-signed.ipa` | 新增不依赖骑行的日常训练负荷：Apple Health 非骑行运动 + 运动后 RPE 1–10 → sRPE 7 天总量（总/有氧/力量）与 28 天胶囊趋势；读取 VO₂max 心肺体能；本地 RPE 存储/编辑 | CI run `51019590136` 通过；真机授权后显示 VO₂max 37.6、5 条力量训练；设置 RPE 6 × 38:14 得 229 sRPE，7 天力量负荷 229 | TRIMP 未接入；sRPE 评分需手动打；Apple Health 仅授权过去 30 天，42 天查询实际受权限截断 |
 | 2026-12-22 | 0.4-m4-battery-thick-drain-v0.2 | `8f902ad` | `Inra-m4-battery-thick-drain-signed.ipa` | Body Battery 详情叠加消耗柱加粗至每小时槽宽并无间隙，圆角 2.2pt | CI run `51017905787` 通过；真机确认粗且连续的绿色/黄色/红色消耗柱 | 仅详情图叠加；首页电量 hero 不叠加消耗柱 |
 | 2026-12-22 | 0.4-m4-battery-overlay-v0.1 | `cf49208` | `Inra-m4-battery-overlay-signed.ipa` | Body Battery 详情把每小时消耗柱叠到电量柱图底部对齐；读数电量去 `/100`，骑行来源与电量同 baseline 对齐 | CI run `51016694825` 通过；真机确认叠加图与 `15:52 53 室内骑行` 读数 | 仅详情图叠加；首页电量 hero 不叠加消耗柱 |
