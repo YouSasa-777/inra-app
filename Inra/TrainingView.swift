@@ -508,7 +508,10 @@ struct RideDetailView: View {
                 rideMapPullArmed = true
             }
         }
-        .background(Color.clear)
+        .background(
+            RidePullDownRecognizer(onPullDown: { openMapEditor() })
+                .allowsHitTesting(false)
+        )
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -683,14 +686,6 @@ struct RideDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 24).onEnded { value in
-                guard value.translation.height > 60,
-                      abs(value.translation.width) < 140 else { return }
-                openMapEditor()
-            }
-        )
     }
 
     private var distanceLineText: String {
@@ -2845,6 +2840,106 @@ private struct RideDetailScrollOffsetKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
+    }
+}
+
+/// Observes downward pans on the underlying UIScrollView without taking over
+/// scrolling. SwiftUI child drag gestures inside a ScrollView were unreliable
+/// for this edge case, so a simultaneous UIKit pan recognizer is used instead.
+struct RidePullDownRecognizer: UIViewRepresentable {
+    let onPullDown: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPullDown: onPullDown)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        DispatchQueue.main.async {
+            Coordinator.attach(from: view, coordinator: context.coordinator)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.onPullDown = onPullDown
+        if context.coordinator.panRecognizer?.view == nil {
+            DispatchQueue.main.async {
+                Coordinator.attach(from: uiView, coordinator: context.coordinator)
+            }
+        }
+    }
+
+    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onPullDown: () -> Void
+        weak var scrollView: UIScrollView?
+        var panRecognizer: UIPanGestureRecognizer?
+        private var triggered = false
+
+        init(onPullDown: @escaping () -> Void) {
+            self.onPullDown = onPullDown
+        }
+
+        static func attach(from view: UIView, coordinator: Coordinator) {
+            var candidate: UIView? = view.superview
+            while let current = candidate {
+                if let scroll = current as? UIScrollView {
+                    coordinator.attach(to: scroll)
+                    return
+                }
+                candidate = current.superview
+            }
+        }
+
+        func attach(to scroll: UIScrollView) {
+            guard scrollView !== scroll || panRecognizer == nil else { return }
+            detach()
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+            pan.delegate = self
+            pan.cancelsTouchesInView = false
+            pan.delaysTouchesBegan = false
+            scroll.addGestureRecognizer(pan)
+            panRecognizer = pan
+            scrollView = scroll
+        }
+
+        func detach() {
+            if let panRecognizer, let view = panRecognizer.view {
+                view.removeGestureRecognizer(panRecognizer)
+            }
+            panRecognizer = nil
+            scrollView = nil
+        }
+
+        @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
+            guard let scroll = scrollView else { return }
+            switch recognizer.state {
+            case .changed:
+                let translation = recognizer.translation(in: scroll)
+                let topOffset = -scroll.adjustedContentInset.top
+                let isAtTop = scroll.contentOffset.y <= topOffset + 2
+                if isAtTop, translation.y > 48, translation.y > abs(translation.x) * 1.25, !triggered {
+                    triggered = true
+                    onPullDown()
+                }
+            case .ended, .cancelled, .failed:
+                triggered = false
+            default:
+                break
+            }
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
     }
 }
 
