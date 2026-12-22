@@ -683,6 +683,14 @@ struct RideDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24).onEnded { value in
+                guard value.translation.height > 60,
+                      abs(value.translation.width) < 140 else { return }
+                openMapEditor()
+            }
+        )
     }
 
     private var distanceLineText: String {
