@@ -932,6 +932,15 @@ struct MorningCheckInDetailView: View {
                             CheckInDetailValueRow(title: "疲劳", value: checkIn.fatigue)
                             CheckInDetailValueRow(title: "酸痛", value: checkIn.soreness)
                             CheckInDetailValueRow(title: "压力", value: checkIn.stress)
+                            InraTrustStrip(
+                                source: "本机记录 · 晨间打卡",
+                                updatedAt: InraFormat.shortDate(checkIn.updatedAt),
+                                facts: [
+                                    InraTrustFact(label: "类型", value: "主观记录"),
+                                    InraTrustFact(label: "用途", value: "恢复与疲劳估算"),
+                                ],
+                                badge: "手动"
+                            )
                         }
                     }
                     Button {
@@ -1016,9 +1025,6 @@ struct StepsDetailView: View {
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
-                            Text("Apple 健康")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(Color.inraTertiaryText)
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—")
@@ -1036,6 +1042,16 @@ struct StepsDetailView: View {
                             : "今天累计 · 来自 Apple 健康")
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
+
+                        InraTrustStrip(
+                            source: "Apple 健康",
+                            updatedAt: model.healthUpdatedAt.map(InraFormat.shortDate),
+                            facts: [
+                                InraTrustFact(label: "口径", value: "今天累计"),
+                                InraTrustFact(label: "历史", value: "不补造趋势"),
+                            ],
+                            badge: model.healthIsShowingCachedSnapshot ? "快照" : nil
+                        )
                     }
                 }
 
@@ -1097,6 +1113,14 @@ struct AppleWorkoutDetailView: View {
                             ModuleDetailRow(
                                 title: "活动热量",
                                 value: workout.calories.map { "\(Int($0.rounded())) kcal" } ?? "—"
+                            )
+                            InraTrustStrip(
+                                source: "Apple 健康",
+                                updatedAt: InraFormat.shortDate(workout.start),
+                                facts: [
+                                    InraTrustFact(label: "范围", value: "最近一次训练"),
+                                    InraTrustFact(label: "口径", value: "阅读并展示原记录"),
+                                ]
                             )
                         }
                     }
