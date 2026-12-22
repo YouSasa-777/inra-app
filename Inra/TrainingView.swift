@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import CoreLocation
+import MapKit
 
 struct TrainingView: View {
     @EnvironmentObject private var model: InraAppModel
@@ -397,9 +399,16 @@ struct RideDetailView: View {
     @State private var showConfiguration = false
     @State private var showShareOptions = false
     @State private var analysis = RidePerformanceAnalysis()
+    @State private var mapImage: UIImage?
+    @StateObject private var locationProvider = RideLocationProvider()
 
     var body: some View {
-        ScrollView {
+        ZStack(alignment: .top) {
+            Color.black.ignoresSafeArea()
+            if preferences.usesMapBackground, let mapImage {
+                RideMapBackdrop(image: mapImage, height: 620)
+            }
+            ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 heroCard
                 if preferences.showsSection(.effort) {
@@ -432,7 +441,7 @@ struct RideDetailView: View {
             .padding(.top, 4)
             .padding(.bottom, 40)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Color.clear)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -483,11 +492,15 @@ struct RideDetailView: View {
                 ride: ride,
                 detail: detail,
                 rpe: model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)],
-                preferences: preferences
+                preferences: preferences,
+                mapImage: mapImage
             )
         }
         .onChange(of: preferences) { _, newValue in
             newValue.save()
+            if newValue.usesMapBackground, mapImage == nil {
+                Task { await loadMapImage() }
+            }
         }
         .task(id: ride.id) {
             guard let loaded = model.rideDetail(id: ride.id) else {
@@ -497,6 +510,7 @@ struct RideDetailView: View {
             }
             detail = loaded
             analysis = RidePerformanceAnalysis(records: loaded.records)
+            mapImage = nil
             loadError = nil
             do {
                 let files = try RideExporter.export(detail: loaded)
@@ -506,6 +520,8 @@ struct RideDetailView: View {
             } catch {
                 exportError = "导出文件生成失败：\(error.localizedDescription)"
             }
+            await loadMapImage()
+        }
         }
     }
 
@@ -517,7 +533,7 @@ struct RideDetailView: View {
             Text(distanceLineText)
                 .font(.system(size: 40, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(Color(red: 0.63, green: 0.98, blue: 0.08))
+                .foregroundStyle(Color(red: 0.741, green: 0.992, blue: 0.310))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(dateRangeText)
@@ -550,11 +566,38 @@ struct RideDetailView: View {
             ? "\(day.string(from: start))–\(time.string(from: end))"
             : "\(day.string(from: start))–\(day.string(from: end))"
     }
+
+    private var routeCoordinates: [CLLocationCoordinate2D] {
+        let raw = (detail?.records ?? []).compactMap { record -> CLLocationCoordinate2D? in
+            guard let latitude = record.latitude, let longitude = record.longitude,
+                  latitude.isFinite, longitude.isFinite,
+                  abs(latitude) > 0.0001, abs(longitude) > 0.0001 else { return nil }
+            return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        }
+        let step = max(1, raw.count / 600)
+        return raw.enumerated().compactMap { index, coordinate in
+            index % step == 0 ? coordinate : nil
+        }
+    }
+
+    private func loadMapImage() async {
+        guard mapImage == nil else { return }
+        let route = routeCoordinates
+        let center: CLLocationCoordinate2D?
+        if route.count >= 2 {
+            center = nil
+        } else {
+            center = await locationProvider.currentCoordinate()
+        }
+        guard let image = await RideMapSnapshotter.make(route: route, center: center) else { return }
+        mapImage = image
+    }
+
     private var rpeCard: some View {
         let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
         let seconds = currentSummary.durationSec ?? ride.durationSec ?? 0
         let load = rpe.map { Int((Double($0) * max(0, seconds) / 60).rounded()) }
-        let purple = Color(red: 0.68, green: 0.52, blue: 1.0)
+        let purple = Color(red: 0.698, green: 0.455, blue: 0.984)
         return RideAppleCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
@@ -663,20 +706,14 @@ struct RideDetailView: View {
                 RideAppleSectionTitle(title: "多图表")
                 if selected.isEmpty {
                     Text("在右上角设置里选择要显示的图表指标。")
-                        .font(.footnote)
-                        .foregroundStyle(Color.inraSecondaryText)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color.white.opacity(0.58))
                 } else {
-                    ForEach(selected) { metric in
-                        RideTimeSeriesCapsuleChart(
-                            metric: metric,
-                            buckets: analysis.series[metric] ?? []
-                        )
-                    }
+                    RideMultiSeriesCurveChart(metrics: selected, series: analysis.series)
                 }
             }
         }
     }
-
     private var ridePowerCurveCard: some View {
         RideAppleCard {
             VStack(alignment: .leading, spacing: 14) {
@@ -914,10 +951,10 @@ enum RideChartMetric: String, CaseIterable, Codable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .heartRate: return Color(red: 1.0, green: 0.30, blue: 0.23)
-        case .power: return Color(red: 0.82, green: 0.96, blue: 0.10)
-        case .cadence: return Color(red: 0.24, green: 0.80, blue: 0.86)
-        case .speed: return Color(red: 0.14, green: 0.62, blue: 1.0)
+        case .heartRate: return Color(red: 0.918, green: 0.298, blue: 0.184)
+        case .power: return Color(red: 0.741, green: 0.992, blue: 0.310)
+        case .cadence: return Color(red: 0.482, green: 0.890, blue: 0.894)
+        case .speed: return Color(red: 0.322, green: 0.702, blue: 0.969)
         }
     }
     var digits: Int {
@@ -1048,7 +1085,7 @@ struct RidePerformanceAnalysis {
         }.sorted { $0.0 < $1.0 }
         guard let firstDate = samples.first?.0, let lastDate = samples.last?.0 else { return [] }
         let duration = lastDate.timeIntervalSince(firstDate)
-        return [5, 60, 300, 1200].compactMap { seconds in
+        return [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600].compactMap { seconds in
             guard duration >= Double(seconds) - 2, samples.count >= seconds else { return nil }
             var start = 0
             var sum = 0.0
@@ -1134,13 +1171,13 @@ enum RideMetricKey: String, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .duration: return Color(red: 1.0, green: 0.86, blue: 0.22)
-        case .distance: return Color(red: 0.18, green: 0.65, blue: 1.0)
-        case .avgPower, .maxPower, .normalizedPower: return Color(red: 0.82, green: 0.96, blue: 0.10)
-        case .avgHR, .maxHR: return Color(red: 1.0, green: 0.40, blue: 0.27)
-        case .avgCadence, .maxCadence: return Color(red: 0.24, green: 0.80, blue: 0.86)
-        case .avgSpeed, .maxSpeed: return Color(red: 0.14, green: 0.62, blue: 1.0)
-        case .calories: return Color(red: 1.0, green: 0.24, blue: 0.44)
+        case .duration: return Color(red: 0.980, green: 0.898, blue: 0.337)
+        case .distance: return Color(red: 0.322, green: 0.702, blue: 0.969)
+        case .avgPower, .maxPower, .normalizedPower: return Color(red: 0.741, green: 0.992, blue: 0.310)
+        case .avgHR, .maxHR: return Color(red: 0.918, green: 0.298, blue: 0.184)
+        case .avgCadence, .maxCadence: return Color(red: 0.482, green: 0.890, blue: 0.894)
+        case .avgSpeed, .maxSpeed: return Color(red: 0.322, green: 0.702, blue: 0.969)
+        case .calories: return Color(red: 0.902, green: 0.208, blue: 0.318)
         case .ascent, .descent: return Color(red: 0.30, green: 0.82, blue: 0.55)
         default: return Color.inraText
         }
@@ -1172,6 +1209,7 @@ struct RideDetailPreferences: Codable, Equatable {
     var hiddenSections: Set<String> = []
     var hiddenMetrics: Set<String> = []
     var chartMetrics: Set<String> = Set([RideChartMetric.heartRate.rawValue, RideChartMetric.power.rawValue, RideChartMetric.cadence.rawValue])
+    var mapBackgroundEnabled: Bool? = true
 
     private static let key = "inra.ride_detail.preferences.v1"
 
@@ -1183,6 +1221,9 @@ struct RideDetailPreferences: Codable, Equatable {
     }
     func showsChartMetric(_ metric: RideChartMetric) -> Bool {
         chartMetrics.contains(metric.rawValue)
+    }
+    var usesMapBackground: Bool {
+        mapBackgroundEnabled ?? true
     }
     mutating func setSection(_ section: RideDetailSection, enabled: Bool) {
         if enabled { hiddenSections.remove(section.rawValue) } else { hiddenSections.insert(section.rawValue) }
@@ -1399,8 +1440,8 @@ struct RideHRPowerScatterChart: View {
                         )
                     }
 
-                    let firstColor = Color(red: 0.67, green: 0.52, blue: 1.0)
-                    let secondColor = Color(red: 1.0, green: 0.47, blue: 0.48)
+                    let firstColor = Color(red: 0.698, green: 0.455, blue: 0.984)
+                    let secondColor = Color(red: 0.918, green: 0.298, blue: 0.184)
                     let firstHalf = points.filter { !$0.isSecondHalf }
                     let secondHalf = points.filter { $0.isSecondHalf }
                     for point in firstHalf {
@@ -1436,9 +1477,9 @@ struct RideHRPowerScatterChart: View {
                     Spacer()
                     HStack(spacing: 14) {
                         Label("前半段", systemImage: "circle.fill")
-                            .foregroundStyle(Color(red: 0.67, green: 0.52, blue: 1.0))
+                            .foregroundStyle(Color(red: 0.698, green: 0.455, blue: 0.984))
                         Label("后半段", systemImage: "circle.fill")
-                            .foregroundStyle(Color(red: 1.0, green: 0.47, blue: 0.48))
+                            .foregroundStyle(Color(red: 0.918, green: 0.298, blue: 0.184))
                         Spacer()
                     }
                     .font(.caption2)
@@ -1455,40 +1496,92 @@ struct RideHRPowerScatterChart: View {
 
 struct RidePowerCurveView: View {
     let points: [RidePowerCurvePoint]
+    @State private var selectedIndex: Int?
 
     var body: some View {
         let maximum = max(points.map(\.watts).max() ?? 1, 1)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .bottom, spacing: 12) {
-                ForEach(points) { point in
-                    VStack(spacing: 6) {
-                        Text("\(Int(point.watts.rounded()))")
-                            .font(.system(size: 30, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.white)
-                        Capsule()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(red: 0.80, green: 0.45, blue: 1.0), Color(red: 0.38, green: 0.62, blue: 0.98)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .frame(width: 20, height: max(10, 92 * CGFloat(point.watts / maximum)))
-                        Text(point.label)
-                            .font(.system(size: 15, weight: .regular))
-                            .foregroundStyle(Color.white.opacity(0.58))
-                    }
-                    .frame(maxWidth: .infinity)
+            HStack(alignment: .firstTextBaseline) {
+                Text("最佳平均功率")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.58))
+                Spacer(minLength: 8)
+                if let selectedIndex, points.indices.contains(selectedIndex) {
+                    Text("\(points[selectedIndex].label) · \(Int(points[selectedIndex].watts.rounded())) W")
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(red: 0.741, green: 0.992, blue: 0.310))
+                } else {
+                    Text("峰值 \(Int(maximum.rounded())) W")
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white.opacity(0.58))
                 }
             }
-            Text("W · 按已记录功率样本估算")
-                .font(.system(size: 12))
-                .foregroundStyle(Color.white.opacity(0.4))
+
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                let height = proxy.size.height
+                let topPad: CGFloat = 10
+                let bottomPad: CGFloat = 22
+                let plotHeight = max(20, height - topPad - bottomPad)
+                let slotWidth = width / CGFloat(max(points.count, 1))
+                let barWidth = min(13, max(2.5, slotWidth * 0.56))
+
+                Canvas { context, size in
+                    for (index, point) in points.enumerated() {
+                        let cx = slotWidth * (CGFloat(index) + 0.5)
+                        let barHeight = max(3, plotHeight * CGFloat(point.watts / maximum))
+                        let rect = CGRect(x: cx - barWidth / 2, y: topPad + plotHeight - barHeight, width: barWidth, height: barHeight)
+                        let topColor = Color(red: 0.698, green: 0.455, blue: 0.984)
+                        let bottomColor = Color(red: 0.322, green: 0.702, blue: 0.969)
+                        let dim: Double = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.35
+                        context.fill(
+                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                            with: .linearGradient(
+                                Gradient(colors: [topColor.opacity(dim), bottomColor.opacity(dim)]),
+                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                            )
+                        )
+                        if selectedIndex == index {
+                            context.stroke(
+                                Path(roundedRect: rect.insetBy(dx: -1.2, dy: -1.2), cornerRadius: barWidth / 2 + 1.2),
+                                with: .color(Color.white.opacity(0.8)),
+                                style: StrokeStyle(lineWidth: 1.1)
+                            )
+                        }
+                    }
+                    for seconds in [5, 60, 300, 1200] {
+                        guard let index = points.firstIndex(where: { $0.seconds == seconds }) else { continue }
+                        let cx = slotWidth * (CGFloat(index) + 0.5)
+                        context.draw(
+                            Text(points[index].label)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(Color.white.opacity(0.52)),
+                            at: CGPoint(x: cx, y: size.height - 7),
+                            anchor: index == 0 ? .leading : .center
+                        )
+                    }
+                }
+                .contentShape(Rectangle())
+                .chartScrubGesture(onEnded: { selectedIndex = nil }) { location in
+                    guard !points.isEmpty else { return }
+                    let index = min(max(Int(location.x / max(slotWidth, 1)), 0), points.count - 1)
+                    if selectedIndex != index {
+                        selectedIndex = index
+                        InraHaptics.selection()
+                    }
+                }
+            }
+            .frame(height: 166)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("最佳平均功率曲线，\(points.count) 个时长胶囊柱")
+        .accessibilityValue("选中的时长可按住查看，峰值 \(Int(maximum.rounded())) 瓦")
+        .accessibilityHint("按住横向拖动查看各时长的最佳平均功率")
     }
 }
-
 struct RideDecouplingCard: View {
     let analysis: RidePerformanceAnalysis
 
@@ -1504,9 +1597,9 @@ struct RideDecouplingCard: View {
                 RideHRPowerScatterChart(points: analysis.scatter)
                     .frame(height: 190)
                 HStack(alignment: .top, spacing: 12) {
-                    decouplingStat(title: "有氧解耦", value: signedPercent(analysis.decouplingPercent), color: Color(red: 1.0, green: 0.50, blue: 0.62))
-                    decouplingStat(title: "心率漂移", value: signedPercent(analysis.heartRateDriftPercent), color: Color(red: 1.0, green: 0.61, blue: 0.36))
-                    decouplingStat(title: "功率 / 心率", value: analysis.powerHeartRateRatio.map { String(format: "%.2f", $0) } ?? "—", color: Color(red: 0.75, green: 0.58, blue: 1.0))
+                    decouplingStat(title: "有氧解耦", value: signedPercent(analysis.decouplingPercent), color: Color(red: 0.902, green: 0.208, blue: 0.318))
+                    decouplingStat(title: "心率漂移", value: signedPercent(analysis.heartRateDriftPercent), color: Color(red: 0.980, green: 0.898, blue: 0.337))
+                    decouplingStat(title: "功率 / 心率", value: analysis.powerHeartRateRatio.map { String(format: "%.2f", $0) } ?? "—", color: Color(red: 0.698, green: 0.455, blue: 0.984))
                 }
                 Text("前半 / 后半各取平均功率与平均心率。解耦 =（前半效率 ÷ 后半效率 − 1）× 100%，正值表示后半效率下降；漂移为后半心率相对前半的变化。")
                     .font(.system(size: 12))
@@ -1540,6 +1633,19 @@ struct RideDetailSettingsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    RideAppleCard {
+                        Toggle(isOn: mapBackgroundBinding) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("地图背景")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(Color.inraText)
+                                Text("Apple Fitness 风格地图，有 GPS 路线时显示路线")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
+                        }
+                        .tint(Color.accentColor)
+                    }
                     settingsGroup(title: "显示哪些卡片") {
                         ForEach(RideDetailSection.allCases) { section in
                             Toggle(isOn: sectionBinding(section)) {
@@ -1639,9 +1745,20 @@ struct RideDetailSettingsSheet: View {
             }
         )
     }
+    private var mapBackgroundBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.usesMapBackground },
+            set: { newValue in
+                var updated = preferences
+                updated.mapBackgroundEnabled = newValue
+                preferences = updated
+            }
+        )
+    }
 }
 
 struct RideShareOptions: Equatable {
+    var includeMap = true
     var includeMetrics = true
     var includeEffort = true
     var includeTimeCharts = true
@@ -1655,6 +1772,7 @@ struct RideShareOptionsSheet: View {
     let detail: RideDetail?
     let rpe: Int?
     let preferences: RideDetailPreferences
+    let mapImage: UIImage?
     @Environment(\.dismiss) private var dismiss
     @State private var options = RideShareOptions()
     @State private var preview: UIImage?
@@ -1669,6 +1787,7 @@ struct RideShareOptionsSheet: View {
                         .foregroundStyle(Color.inraText)
                     RideAppleCard {
                         VStack(alignment: .leading, spacing: 4) {
+                            shareToggle("地图背景", isOn: $options.includeMap)
                             shareToggle("核心数据", isOn: $options.includeMetrics)
                             shareToggle("运动后 RPE / sRPE", isOn: $options.includeEffort)
                             shareToggle("多图表（已选时间指标）", isOn: $options.includeTimeCharts)
@@ -1732,7 +1851,8 @@ struct RideShareOptionsSheet: View {
             analysis: analysis,
             rpe: rpe,
             preferences: preferences,
-            options: options
+            options: options,
+            mapImage: mapImage
         )
         .environment(\.colorScheme, .dark)
         let renderer = ImageRenderer(content: content)
@@ -1750,6 +1870,7 @@ struct RideShareLongImage: View {
     let rpe: Int?
     let preferences: RideDetailPreferences
     let options: RideShareOptions
+    let mapImage: UIImage?
 
     private var metrics: [RideMetricKey] {
         RideMetricKey.allCases.filter { preferences.showsMetric($0) }
@@ -1760,120 +1881,184 @@ struct RideShareLongImage: View {
         return Int((Double(rpe) * duration / 60).rounded())
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            header
-            if options.includeMetrics, !metrics.isEmpty {
-                shareBlock(title: "核心数据") {
-                    LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 12) {
-                        ForEach(metrics) { metric in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(metric.title).font(.caption2).foregroundStyle(Color.white.opacity(0.5))
-                                Text(metric.value(for: ride)).font(.system(size: 18, weight: .semibold, design: .rounded)).foregroundStyle(Color.white)
-                            }
-                        }
-                    }
-                }
-            }
-            if options.includeEffort, let rpe, let rpeLoad {
-                shareBlock(title: "运动后 RPE") {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("RPE \(rpe)").font(.system(size: 25, weight: .semibold, design: .rounded)).foregroundStyle(Color(red: 0.78, green: 0.55, blue: 1.0))
-                        Text("· sRPE \(rpeLoad)").font(.system(size: 15, weight: .medium)).foregroundStyle(Color.white.opacity(0.75))
-                        Spacer()
-                    }
-                }
-            }
-            if options.includeTimeCharts, detail != nil {
-                let selected = RideChartMetric.allCases.filter { preferences.showsChartMetric($0) && !(analysis.series[$0] ?? []).isEmpty }
-                if !selected.isEmpty {
-                    shareBlock(title: "多图表") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach(selected) { metric in
-                                RideTimeSeriesCapsuleChart(metric: metric, buckets: analysis.series[metric] ?? [], allowsScrub: false)
-                            }
-                        }
-                    }
-                }
-            }
-            if options.includeDecoupling, !analysis.scatter.isEmpty {
-                shareBlock(title: "解耦与漂移") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        RideHRPowerScatterChart(points: analysis.scatter).frame(height: 170)
-                        HStack(alignment: .top, spacing: 12) {
-                            shareStat(title: "有氧解耦", value: signedPercent(analysis.decouplingPercent))
-                            shareStat(title: "心率漂移", value: signedPercent(analysis.heartRateDriftPercent))
-                            shareStat(title: "功率 / 心率", value: analysis.powerHeartRateRatio.map { String(format: "%.2f", $0) } ?? "—")
-                        }
-                    }
-                }
-            }
-            if options.includePowerCurve, !analysis.powerCurve.isEmpty {
-                shareBlock(title: "最佳功率") {
-                    RidePowerCurveView(points: analysis.powerCurve)
-                }
-            }
-            if options.includeSource {
-                shareBlock(title: "数据来源") {
-                    Text("iGPSPORT \(ride.sourceRideId) · 原始 FIT 已保存在本机")
-                        .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.64))
-                }
-            }
-            HStack {
-                Text("Inra · 运动详情")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.white.opacity(0.35))
-                Spacer()
-                Text(InraFormat.shortDate(Date()))
-                    .font(.caption2)
-                    .foregroundStyle(Color.white.opacity(0.35))
-            }
-        }
-        .padding(20)
-        .frame(width: 390, alignment: .leading)
-        .background(Color(red: 0.045, green: 0.045, blue: 0.05))
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: "figure.indoor.cycle").foregroundStyle(Color(red: 0.55, green: 0.95, blue: 0.28))
-                Text(ride.displayTitle).font(.system(size: 25, weight: .bold)).foregroundStyle(.white)
-            }
-            Text(InraFormat.dayAndTime(ride.startAt))
-                .font(.caption)
-                .foregroundStyle(Color.white.opacity(0.55))
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(distanceText).font(.system(size: 46, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Color(red: 0.55, green: 0.95, blue: 0.28))
-                Text("公里").font(.system(size: 15, weight: .medium)).foregroundStyle(Color.white.opacity(0.55))
-                Spacer()
-                Text(InraFormat.compactDuration(ride.durationSec)).font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
-            }
-        }
+    private var dateRangeText: String {
+        guard let start = ride.startAt else { return "—" }
+        let end = start.addingTimeInterval(max(0, ride.durationSec ?? 0))
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "zh_CN")
+        day.dateFormat = "yyyy年M月d日 HH:mm"
+        let time = DateFormatter()
+        time.locale = Locale(identifier: "zh_CN")
+        time.dateFormat = "HH:mm"
+        return Calendar.current.isDate(start, inSameDayAs: end)
+            ? "\(day.string(from: start))–\(time.string(from: end))"
+            : "\(day.string(from: start))–\(day.string(from: end))"
     }
 
     private var distanceText: String {
-        guard let meters = ride.distanceM, meters.isFinite else { return "—" }
-        return String(format: "%.1f", meters / 1000)
+        guard let meters = ride.distanceM, meters.isFinite else { return "— 公里" }
+        return String(format: "%.2f 公里", meters / 1000)
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color(red: 0.008, green: 0.008, blue: 0.008)
+            if options.includeMap, let mapImage {
+                Image(uiImage: mapImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 390, height: 360, alignment: .top)
+                    .clipped()
+                    .overlay {
+                        LinearGradient(
+                            colors: [
+                                Color.black.opacity(0.06),
+                                Color.black.opacity(0.2),
+                                Color.black.opacity(0.78),
+                                Color.black,
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                if options.includeMetrics, !metrics.isEmpty {
+                    shareBlock(title: "体能训练详细信息") {
+                        LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 16) {
+                            ForEach(metrics) { metric in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(metric.title)
+                                        .font(.system(size: 15, weight: .regular))
+                                        .foregroundStyle(Color.white.opacity(0.58))
+                                    Text(metric.value(for: ride))
+                                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(metric.color)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.6)
+                                }
+                            }
+                        }
+                    }
+                }
+                if options.includeEffort, let rpe, let rpeLoad {
+                    shareBlock(title: "运动后 RPE") {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text("\(rpe)")
+                                .font(.system(size: 40, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color(red: 0.698, green: 0.455, blue: 0.984))
+                                .frame(width: 46, height: 46)
+                                .background(Color(red: 0.698, green: 0.455, blue: 0.984).opacity(0.28), in: Circle())
+                            Text(rpeLabel(rpe))
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(Color(red: 0.698, green: 0.455, blue: 0.984))
+                            Spacer(minLength: 6)
+                            VStack(alignment: .trailing, spacing: 1) {
+                                Text("sRPE")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Color.white.opacity(0.5))
+                                Text("\(rpeLoad)")
+                                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.white)
+                            }
+                        }
+                    }
+                }
+                if options.includeTimeCharts, detail != nil {
+                    let selected = RideChartMetric.allCases.filter { preferences.showsChartMetric($0) && !(analysis.series[$0] ?? []).isEmpty }
+                    if !selected.isEmpty {
+                        shareBlock(title: "多图表") {
+                            RideMultiSeriesCurveChart(metrics: selected, series: analysis.series, allowsScrub: false)
+                        }
+                    }
+                }
+                if options.includeDecoupling, !analysis.scatter.isEmpty {
+                    shareBlock(title: "解耦与漂移") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            RideHRPowerScatterChart(points: analysis.scatter).frame(height: 170)
+                            HStack(alignment: .top, spacing: 12) {
+                                shareStat(title: "有氧解耦", value: signedPercent(analysis.decouplingPercent), color: Color(red: 0.902, green: 0.208, blue: 0.318))
+                                shareStat(title: "心率漂移", value: signedPercent(analysis.heartRateDriftPercent), color: Color(red: 0.980, green: 0.898, blue: 0.337))
+                                shareStat(title: "功率 / 心率", value: analysis.powerHeartRateRatio.map { String(format: "%.2f", $0) } ?? "—", color: Color(red: 0.698, green: 0.455, blue: 0.984))
+                            }
+                        }
+                    }
+                }
+                if options.includePowerCurve, !analysis.powerCurve.isEmpty {
+                    shareBlock(title: "最佳功率") {
+                        RidePowerCurveView(points: analysis.powerCurve)
+                    }
+                }
+                if options.includeSource {
+                    shareBlock(title: "数据来源") {
+                        Text("iGPSPORT \(ride.sourceRideId) · 原始 FIT 已保存在本机")
+                            .font(.system(size: 15))
+                            .foregroundStyle(Color.white.opacity(0.6))
+                    }
+                }
+                HStack {
+                    Text("Inra · 运动详情")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                    Spacer()
+                    Text(InraFormat.shortDate(Date()))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                }
+            }
+            .padding(16)
+        }
+        .frame(width: 390, alignment: .leading)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(ride.displayTitle)
+                .font(.system(size: 32, weight: .bold))
+                .foregroundStyle(.white)
+            Text(distanceText)
+                .font(.system(size: 40, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color(red: 0.741, green: 0.992, blue: 0.310))
+            Text(dateRangeText)
+                .font(.system(size: 15, weight: .regular))
+                .monospacedDigit()
+                .foregroundStyle(Color.white.opacity(0.56))
+                .padding(.top, 2)
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 6)
     }
 
     private func shareBlock<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(.white)
             content()
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(
+            Color(red: 0.122, green: 0.122, blue: 0.122),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+        )
     }
 
-    private func shareStat(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(Color.white.opacity(0.55))
-            Text(value).font(.system(size: 19, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
+    private func shareStat(title: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(Color.white.opacity(0.58))
+            Text(value)
+                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1882,8 +2067,23 @@ struct RideShareLongImage: View {
         guard let value else { return "—" }
         return String(format: "%+.1f%%", value)
     }
-}
 
+    private func rpeLabel(_ rpe: Int) -> String {
+        switch rpe {
+        case 1: return "很轻"
+        case 2: return "轻"
+        case 3: return "轻松"
+        case 4: return "适中"
+        case 5: return "有点吃力"
+        case 6: return "吃力"
+        case 7: return "很吃力"
+        case 8: return "困难"
+        case 9: return "非常困难"
+        case 10: return "极限"
+        default: return "—"
+        }
+    }
+}
 struct InraActivityView: UIViewControllerRepresentable {
     let activityItems: [Any]
 
@@ -1908,7 +2108,7 @@ struct RideAppleCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
             .background(
-                Color(red: 0.110, green: 0.110, blue: 0.118),
+                Color(red: 0.122, green: 0.122, blue: 0.122),
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
     }
@@ -1921,5 +2121,389 @@ struct RideAppleSectionTitle: View {
         Text(title)
             .font(.system(size: 24, weight: .bold))
             .foregroundStyle(Color.white)
+    }
+}
+
+
+struct RideMultiSeriesCurveChart: View {
+    let metrics: [RideChartMetric]
+    let series: [RideChartMetric: [RideTimeBucket]]
+    var allowsScrub: Bool = true
+    @State private var selectedID: Int?
+
+    private var orderedIDs: [Int] {
+        Array(Set(metrics.flatMap { series[$0]?.map(\.id) ?? [] })).sorted()
+    }
+
+    private var dateByID: [Int: Date] {
+        var result: [Int: Date] = [:]
+        for metric in metrics {
+            for bucket in series[metric] ?? [] where result[bucket.id] == nil {
+                result[bucket.id] = bucket.date
+            }
+        }
+        return result
+    }
+
+    private func bucket(_ metric: RideChartMetric, id: Int) -> RideTimeBucket? {
+        series[metric]?.first { $0.id == id }
+    }
+
+    private func valueText(_ value: Double, metric: RideChartMetric) -> String {
+        String(format: "%.\(metric.digits)f", value) + " \(metric.unit)"
+    }
+
+    private func averageText(_ metric: RideChartMetric) -> String {
+        let values = (series[metric] ?? []).map(\.value)
+        guard !values.isEmpty else { return "—" }
+        return valueText(values.reduce(0, +) / Double(values.count), metric: metric)
+    }
+
+    private func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
+
+    var body: some View {
+        let ids = orderedIDs
+        let dates = dateByID
+        let firstDate = ids.first.flatMap { dates[$0] } ?? Date()
+        let lastDate = ids.last.flatMap { dates[$0] } ?? firstDate
+        let selectedDate = selectedID.flatMap { dates[$0] }
+        let selectedReadings = selectedID.map { id in
+            metrics.compactMap { metric -> (RideChartMetric, Double)? in
+                guard let bucket = bucket(metric, id: id) else { return nil }
+                return (metric, bucket.value)
+            }
+        } ?? []
+
+        VStack(alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(metrics) { metric in
+                    HStack(spacing: 6) {
+                        Circle().fill(metric.color).frame(width: 8, height: 8)
+                        Text(metric.title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                        Spacer(minLength: 3)
+                        Text(averageText(metric))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.46))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                }
+            }
+
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                let height = proxy.size.height
+                ZStack {
+                    Canvas { context, size in
+                        guard ids.count >= 2, lastDate > firstDate else { return }
+                        let left: CGFloat = 4
+                        let right: CGFloat = 4
+                        let top: CGFloat = 8
+                        let bottom: CGFloat = 14
+                        let plot = CGRect(x: left, y: top, width: max(20, size.width - left - right), height: max(20, size.height - top - bottom))
+                        for grid in 0...2 {
+                            let yy = plot.minY + plot.height * CGFloat(grid) / 2
+                            var line = Path()
+                            line.move(to: CGPoint(x: plot.minX, y: yy))
+                            line.addLine(to: CGPoint(x: plot.maxX, y: yy))
+                            context.stroke(line, with: .color(Color.white.opacity(0.09)), style: StrokeStyle(lineWidth: 0.6))
+                        }
+
+                        func xFor(_ date: Date) -> CGFloat {
+                            let fraction = date.timeIntervalSince(firstDate) / max(lastDate.timeIntervalSince(firstDate), 1)
+                            return plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
+                        }
+
+                        for metric in metrics {
+                            let buckets = (series[metric] ?? []).sorted { $0.id < $1.id }
+                            let values = buckets.map(\.value)
+                            guard let low = values.min(), let high = values.max(), buckets.count >= 2 else { continue }
+                            let span = max(high - low, 0.0001)
+                            let points = buckets.map { bucket -> CGPoint in
+                                CGPoint(
+                                    x: xFor(bucket.date),
+                                    y: plot.maxY - plot.height * CGFloat(min(max((bucket.value - low) / span, 0), 1))
+                                )
+                            }
+                            let line = smoothPath(points)
+                            context.stroke(
+                                line,
+                                with: .color(metric.color),
+                                style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+                            )
+                            if let selectedID, let selected = bucket(metric, id: selectedID) {
+                                let point = CGPoint(
+                                    x: xFor(selected.date),
+                                    y: plot.maxY - plot.height * CGFloat(min(max((selected.value - low) / span, 0), 1))
+                                )
+                                let dot = Path(ellipseIn: CGRect(x: point.x - 4.5, y: point.y - 4.5, width: 9, height: 9))
+                                context.fill(dot, with: .color(Color.black.opacity(0.9)))
+                                context.stroke(dot, with: .color(metric.color), style: StrokeStyle(lineWidth: 1.8))
+                            }
+                        }
+
+                        if let selectedDate {
+                            let xx = xFor(selectedDate)
+                            var guide = Path()
+                            guide.move(to: CGPoint(x: xx, y: plot.minY))
+                            guide.addLine(to: CGPoint(x: xx, y: plot.maxY))
+                            context.stroke(guide, with: .color(Color.white.opacity(0.34)), style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
+                        }
+
+                        let formatter = DateFormatter()
+                        formatter.locale = Locale(identifier: "zh_CN")
+                        formatter.dateFormat = "HH:mm"
+                        let labels: [(Date, CGFloat, UnitPoint)] = [
+                            (firstDate, plot.minX, .leading),
+                            (firstDate.addingTimeInterval(lastDate.timeIntervalSince(firstDate) / 2), plot.midX, .center),
+                            (lastDate, plot.maxX, .trailing),
+                        ]
+                        for (date, xx, anchor) in labels {
+                            context.draw(
+                                Text(formatter.string(from: date))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(Color.white.opacity(0.42)),
+                                at: CGPoint(x: xx, y: size.height - 5),
+                                anchor: anchor
+                            )
+                        }
+                    }
+                    if allowsScrub {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .chartScrubGesture(onEnded: { selectedID = nil }) { location in
+                                guard !ids.isEmpty else { return }
+                                let fraction = min(max(location.x / max(width, 1), 0), 0.9999)
+                                let index = min(max(Int(fraction * CGFloat(ids.count)), 0), ids.count - 1)
+                                let id = ids[index]
+                                if selectedID != id {
+                                    selectedID = id
+                                    InraHaptics.selection()
+                                }
+                            }
+                    }
+                }
+            }
+            .frame(height: 190)
+
+            if let selectedDate, !selectedReadings.isEmpty {
+                Text("\(timeText(selectedDate)) · " + selectedReadings.map { "\($0.0.title) \(valueText($0.1, metric: $0.0))" }.joined(separator: " · "))
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white.opacity(0.76))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            } else {
+                Text("同一时间轴 · 各指标按自身范围归一化叠加")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.white.opacity(0.4))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("多指标同一坐标曲线图")
+        .accessibilityValue(selectedReadings.isEmpty ? "未选择时刻，可按住拖动查看" : "已选择时刻")
+        .accessibilityHint("按住横向拖动查看同一时刻的各指标数值")
+    }
+
+    private func smoothPath(_ points: [CGPoint]) -> Path {
+        guard points.count > 1 else { return Path() }
+        var path = Path()
+        path.move(to: points[0])
+        for index in 0..<(points.count - 1) {
+            let p0 = index > 0 ? points[index - 1] : points[index]
+            let p1 = points[index]
+            let p2 = points[index + 1]
+            let p3 = index + 2 < points.count ? points[index + 2] : points[index + 1]
+            let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
+            let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
+            path.addCurve(to: p2, control1: c1, control2: c2)
+        }
+        return path
+    }
+}
+
+
+// MARK: - Ride map backdrop
+
+final class RideLocationProvider: NSObject, ObservableObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var authorizationContinuation: CheckedContinuation<CLAuthorizationStatus, Never>?
+    private var locationContinuation: CheckedContinuation<CLLocation?, Never>?
+    private var timeoutTask: Task<Void, Never>?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+    }
+
+    deinit { timeoutTask?.cancel() }
+
+    func currentCoordinate() async -> CLLocationCoordinate2D? {
+        guard CLLocationManager.locationServicesEnabled() else { return nil }
+        var status = manager.authorizationStatus
+        if status == .notDetermined {
+            status = await withCheckedContinuation { continuation in
+                authorizationContinuation = continuation
+                manager.requestWhenInUseAuthorization()
+            }
+        }
+        guard status == .authorizedWhenInUse || status == .authorizedAlways else { return nil }
+        let location: CLLocation? = await withCheckedContinuation { continuation in
+            locationContinuation = continuation
+            timeoutTask?.cancel()
+            timeoutTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                guard !Task.isCancelled else { return }
+                self?.finishLocation(nil)
+            }
+            manager.requestLocation()
+        }
+        return location?.coordinate
+    }
+
+    private func finishLocation(_ location: CLLocation?) {
+        guard let continuation = locationContinuation else { return }
+        locationContinuation = nil
+        timeoutTask?.cancel()
+        timeoutTask = nil
+        continuation.resume(returning: location)
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        guard status != .notDetermined, let continuation = authorizationContinuation else { return }
+        authorizationContinuation = nil
+        continuation.resume(returning: status)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        finishLocation(locations.last)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        finishLocation(nil)
+    }
+}
+
+enum RideMapSnapshotter {
+    static func make(
+        route: [CLLocationCoordinate2D],
+        center: CLLocationCoordinate2D?
+    ) async -> UIImage? {
+        let snapshot: MKMapSnapshot
+        do {
+            let options = MKMapSnapshotter.Options()
+            options.size = CGSize(width: 480, height: 620)
+            options.scale = 3
+            options.traitCollection = UITraitCollection(userInterfaceStyle: .dark)
+            options.pointOfInterestFilter = .excludingAll
+            options.showsBuildings = true
+            if route.count >= 2 {
+                options.region = region(for: route)
+            } else if let center {
+                options.region = MKCoordinateRegion(
+                    center: center,
+                    span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)
+                )
+            } else {
+                return nil
+            }
+            let snapshotter = MKMapSnapshotter(options: options)
+            let loaded: MKMapSnapshot = try await withCheckedThrowingContinuation { continuation in
+                snapshotter.start(with: DispatchQueue.global(qos: .userInitiated)) { snapshot, error in
+                    if let snapshot {
+                        continuation.resume(returning: snapshot)
+                    } else {
+                        continuation.resume(throwing: error ?? HealthKitWriterError.unavailable)
+                    }
+                }
+            }
+            snapshot = loaded
+        } catch {
+            return nil
+        }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = snapshot.image.scale
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: snapshot.image.size, format: format)
+        return renderer.image { _ in
+            snapshot.image.draw(at: .zero)
+            let lime = UIColor(red: 0.741, green: 0.992, blue: 0.310, alpha: 1)
+            if route.count >= 2 {
+                let path = UIBezierPath()
+                for (index, coordinate) in route.enumerated() {
+                    let point = snapshot.point(for: coordinate)
+                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                path.lineWidth = 8
+                path.lineCapStyle = .round
+                path.lineJoinStyle = .round
+                lime.setStroke()
+                path.stroke()
+            } else if let center {
+                let point = snapshot.point(for: center)
+                let dot = UIBezierPath(ovalIn: CGRect(x: point.x - 11, y: point.y - 11, width: 22, height: 22))
+                lime.setFill()
+                dot.fill()
+                UIColor.white.withAlphaComponent(0.9).setStroke()
+                dot.lineWidth = 4
+                dot.stroke()
+            }
+        }
+    }
+
+    private static func region(for route: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
+        let latitudes = route.map(\.latitude)
+        let longitudes = route.map(\.longitude)
+        guard let minLat = latitudes.min(), let maxLat = latitudes.max(),
+              let minLon = longitudes.min(), let maxLon = longitudes.max() else {
+            return MKCoordinateRegion(center: route[0], latitudinalMeters: 1_500, longitudinalMeters: 1_500)
+        }
+        let center = CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2)
+        return MKCoordinateRegion(
+            center: center,
+            span: MKCoordinateSpan(
+                latitudeDelta: max((maxLat - minLat) * 1.45, 0.008),
+                longitudeDelta: max((maxLon - minLon) * 1.45, 0.008)
+            )
+        )
+    }
+}
+
+struct RideMapBackdrop: View {
+    let image: UIImage
+    let height: CGFloat
+
+    var body: some View {
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFill()
+            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(height: height, alignment: .top)
+            .clipped()
+            .overlay {
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.10),
+                        Color.black.opacity(0.26),
+                        Color.black.opacity(0.82),
+                        Color.black,
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .frame(height: height, alignment: .top)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
     }
 }

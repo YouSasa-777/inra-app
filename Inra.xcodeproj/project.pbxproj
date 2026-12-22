@@ -350,6 +350,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Inra;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Inra 需要读取你的健康与健身数据，用于展示恢复、训练和趋势。";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Inra 需要把训练和饮食记录写入 Apple 健康。";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Inra 使用你的当前位置作为运动详情的 Apple 风格地图背景，不会上传到服务器。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -382,6 +383,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Inra;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Inra 需要读取你的健康与健身数据，用于展示恢复、训练和趋势。";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Inra 需要把训练和饮食记录写入 Apple 健康。";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Inra 使用你的当前位置作为运动详情的 Apple 风格地图背景，不会上传到服务器。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
