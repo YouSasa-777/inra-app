@@ -295,11 +295,10 @@ struct CapacityView: View {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.inraText)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 4)
-                .frame(height: 38)
+                .contentShape(Rectangle())
                 .background {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(.ultraThinMaterial)
