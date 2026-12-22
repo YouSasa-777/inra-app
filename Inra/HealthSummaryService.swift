@@ -28,6 +28,7 @@ final class HealthSummaryService {
         .cyclingPower,
         .cyclingCadence,
         .cyclingSpeed,
+        .vo2Max,
     ]
 
     private let writeQuantityIDs: [HKQuantityTypeIdentifier] = [
@@ -78,6 +79,13 @@ final class HealthSummaryService {
         snapshot.stepsToday = try? await stepsToday()
         snapshot.hourlySteps = try? await hourlyStepsToday()
         snapshot.latestWorkout = try? await latestWorkout()
+        snapshot.vo2Max = try? await latestQuantity(
+            .vo2Max,
+            unit: HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo)).unitDivided(by: .minute()),
+            label: "mL/kg·min",
+            days: 90
+        )
+        snapshot.recentWorkouts = try? await recentWorkouts()
         return snapshot
     }
 
@@ -140,10 +148,58 @@ final class HealthSummaryService {
                 title: Self.workoutTitle(workout.workoutActivityType),
                 start: workout.startDate,
                 durationSec: workout.duration,
-                calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie())
+                calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()),
+                isStrengthTraining: Self.isStrengthTraining(workout.workoutActivityType)
             )
         }
         return nil
+    }
+
+    /// Apple Health workouts used by the non-cycling sRPE log. Workouts written
+    /// by Inra itself and cycling rides are excluded so TSS and sRPE do not
+    /// count the same ride twice.
+    private func recentWorkouts() async throws -> [HealthWorkoutSummary] {
+        let start = Calendar.current.date(byAdding: .day, value: -42, to: Date()) ?? Date().addingTimeInterval(-3_628_800)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
+        let sort = [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]
+        let ownBundle = Bundle.main.bundleIdentifier
+        let workouts: [HKWorkout] = try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(
+                sampleType: HKObjectType.workoutType(),
+                predicate: predicate,
+                limit: 120,
+                sortDescriptors: sort
+            ) { _, samples, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+                }
+            }
+            store.execute(query)
+        }
+        return workouts.compactMap { workout in
+            guard workout.sourceRevision.source.bundleIdentifier != ownBundle,
+                  workout.workoutActivityType != .cycling,
+                  workout.duration > 0 else { return nil }
+            return HealthWorkoutSummary(
+                id: workout.uuid,
+                title: Self.workoutTitle(workout.workoutActivityType),
+                start: workout.startDate,
+                durationSec: workout.duration,
+                calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()),
+                isStrengthTraining: Self.isStrengthTraining(workout.workoutActivityType)
+            )
+        }
+    }
+
+    private static func isStrengthTraining(_ type: HKWorkoutActivityType) -> Bool {
+        switch type {
+        case .traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining:
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: Sleep and steps
@@ -273,5 +329,115 @@ final class HealthSummaryService {
         default:
             return "体能训练"
         }
+    }
+}
+
+
+// MARK: - General (non-cycling) sRPE training load
+
+struct GeneralWorkoutLoad: Identifiable, Equatable {
+    let id: UUID
+    let title: String
+    let start: Date
+    let durationSec: Double
+    let isStrength: Bool
+    let rpe: Int?
+    let load: Int?
+}
+
+struct GeneralDailyTrainingLoad: Identifiable, Equatable {
+    let date: Date
+    let load: Int
+    var id: Date { date }
+}
+
+struct GeneralTrainingLoadSummary: Equatable {
+    var entries: [GeneralWorkoutLoad] = []
+    var dailyLoads: [GeneralDailyTrainingLoad] = []
+    var load7d: Int = 0
+    var aerobicLoad7d: Int = 0
+    var strengthLoad7d: Int = 0
+    var average28d: Double = 0
+    var ratedCount: Int = 0
+    var totalWorkoutCount: Int = 0
+
+    static let empty = GeneralTrainingLoadSummary()
+
+    var hasAnyWorkout: Bool { totalWorkoutCount > 0 }
+    var hasRatedLoad: Bool { ratedCount > 0 }
+}
+
+enum GeneralTrainingLoadCalculator {
+    static func make(
+        workouts: [HealthWorkoutSummary],
+        rpes: [String: Int],
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> GeneralTrainingLoadSummary {
+        let today = calendar.startOfDay(for: now)
+        guard let windowStart = calendar.date(byAdding: .day, value: -27, to: today),
+              let recentStart = calendar.date(byAdding: .day, value: -6, to: today) else {
+            return .empty
+        }
+
+        var unique: [UUID: HealthWorkoutSummary] = [:]
+        for workout in workouts where workout.start >= windowStart && workout.start <= now.addingTimeInterval(300) {
+            unique[workout.id] = workout
+        }
+        let entries = unique.values.map { workout -> GeneralWorkoutLoad in
+            let rawRPE = rpes[workout.id.uuidString]
+            let rpe = rawRPE.flatMap { (1...10).contains($0) ? $0 : nil }
+            let load = rpe.map { Int((Double($0) * max(0, workout.durationSec) / 60).rounded()) }
+            return GeneralWorkoutLoad(
+                id: workout.id,
+                title: workout.title,
+                start: workout.start,
+                durationSec: workout.durationSec,
+                isStrength: workout.isStrengthTraining ?? false,
+                rpe: rpe,
+                load: load
+            )
+        }
+        .sorted { $0.start > $1.start }
+
+        var daily: [Date: Int] = [:]
+        for entry in entries {
+            guard let load = entry.load else { continue }
+            let day = calendar.startOfDay(for: entry.start)
+            daily[day, default: 0] += load
+        }
+        let dailyLoads = daily.keys.sorted().map { GeneralDailyTrainingLoad(date: $0, load: daily[$0] ?? 0) }
+
+        let recent = entries.filter { $0.start >= recentStart }
+        let recentLoad = recent.compactMap(\.load).reduce(0, +)
+        let aerobic = recent.filter { !$0.isStrength }.compactMap(\.load).reduce(0, +)
+        let strength = recent.filter(\.isStrength).compactMap(\.load).reduce(0, +)
+        let total = entries.compactMap(\.load).reduce(0, +)
+
+        return GeneralTrainingLoadSummary(
+            entries: entries,
+            dailyLoads: dailyLoads,
+            load7d: recentLoad,
+            aerobicLoad7d: aerobic,
+            strengthLoad7d: strength,
+            average28d: Double(total) / 28.0,
+            ratedCount: entries.filter { $0.rpe != nil }.count,
+            totalWorkoutCount: entries.count
+        )
+    }
+}
+
+enum WorkoutRPEStore {
+    private static let key = "inra.workout_rpe.v1"
+
+    static func load() -> [String: Int] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let values = try? JSONDecoder().decode([String: Int].self, from: data) else { return [:] }
+        return values
+    }
+
+    static func save(_ values: [String: Int]) {
+        guard let data = try? JSONEncoder().encode(values) else { return }
+        UserDefaults.standard.set(data, forKey: key)
     }
 }

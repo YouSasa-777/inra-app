@@ -82,6 +82,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var isWritingBack = false
     @Published private(set) var writebackRideID: Int64?
     @Published private(set) var writebackMessage = ""
+    @Published private(set) var workoutRPEs: [String: Int] = WorkoutRPEStore.load()
 
     private let db: RideDatabase?
     private let healthService = HealthSummaryService()
@@ -304,6 +305,17 @@ final class InraAppModel: ObservableObject {
         } catch {
             storeError = error.localizedDescription
         }
+    }
+
+    func setWorkoutRPE(_ rpe: Int?, for workoutID: UUID) {
+        var updated = workoutRPEs
+        if let rpe, (1...10).contains(rpe) {
+            updated[workoutID.uuidString] = rpe
+        } else {
+            updated.removeValue(forKey: workoutID.uuidString)
+        }
+        workoutRPEs = updated
+        WorkoutRPEStore.save(updated)
     }
 
     private func rebuildRecoveryState(now: Date = Date()) {

@@ -248,6 +248,7 @@ private func trainingLoadDateLabel(_ date: Date?) -> String {
 struct CapacityView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var windowDays = 42
+    @State private var rpeTarget: HealthWorkoutSummary?
 
     private let windows = [14, 42, 90]
 
@@ -255,7 +256,7 @@ struct CapacityView: View {
         NavigationStack {
             InraPageScaffold(
                 title: "体能",
-                onRefresh: { await model.syncNow() }
+                onRefresh: { await model.refreshAll() }
             ) {
                 let analytics = TrainingLoadAnalytics.compute(
                     rides: model.rides,
@@ -283,6 +284,7 @@ struct CapacityView: View {
                             insufficientCard(analytics)
                         }
                     }
+                    generalTrainingSection
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 2)
@@ -312,6 +314,14 @@ struct CapacityView: View {
                 .accessibilityLabel("体能设置")
                 .padding(.trailing, 18)
                 .padding(.top, 9)
+            }
+            .sheet(item: $rpeTarget) { workout in
+                WorkoutRPEInputSheet(
+                    workout: workout,
+                    initialRPE: model.workoutRPEs[workout.id.uuidString]
+                ) { rpe in
+                    model.setWorkoutRPE(rpe, for: workout.id)
+                }
             }
         }
     }
@@ -591,6 +601,153 @@ struct CapacityView: View {
         }
     }
 
+    private var generalTraining: GeneralTrainingLoadSummary {
+        GeneralTrainingLoadCalculator.make(
+            workouts: model.health.recentWorkouts ?? [],
+            rpes: model.workoutRPEs
+        )
+    }
+
+    private var generalTrainingSection: some View {
+        let summary = generalTraining
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("日常训练负荷")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.inraText)
+            if let vo2 = model.health.vo2Max {
+                cardioFitnessCard(vo2)
+            }
+            InraCard {
+                VStack(alignment: .leading, spacing: 14) {
+                    if summary.hasAnyWorkout {
+                        if summary.hasRatedLoad {
+                            HStack(alignment: .top, spacing: 18) {
+                                generalLoadStat(title: "近 7 天", value: "\(summary.load7d)", unit: "sRPE")
+                                generalLoadStat(title: "有氧 / 操课", value: "\(summary.aerobicLoad7d)", unit: "sRPE")
+                                generalLoadStat(title: "力量训练", value: "\(summary.strengthLoad7d)", unit: "sRPE")
+                            }
+                            if summary.dailyLoads.count >= 2 {
+                                CapsuleTrendChart(
+                                    points: summary.dailyLoads.map {
+                                        CapsuleTrendPoint(date: $0.date, value: Double($0.load))
+                                    },
+                                    rangeDays: 28,
+                                    valueFormat: "%.0f",
+                                    baseValue: 0
+                                )
+                                .frame(height: 132)
+                                .accessibilityLabel("近 28 天日常训练负荷趋势")
+                            }
+                        } else {
+                            Text("给最近的运动设置一个 RPE（1–10），就能看到日常训练负荷。")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        VStack(spacing: 0) {
+                            ForEach(Array(summary.entries.prefix(5))) { entry in
+                                Button {
+                                    rpeTarget = model.health.recentWorkouts?.first { $0.id == entry.id }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: entry.isStrength ? "dumbbell.fill" : "figure.mixed.cardio")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(Color.inraSecondaryText)
+                                            .frame(width: 26)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(entry.title)
+                                                .font(.system(size: 16, weight: .medium))
+                                                .foregroundStyle(Color.inraText)
+                                            Text("\(InraFormat.shortDate(entry.start)) · \(InraFormat.compactDuration(entry.durationSec))")
+                                                .font(.footnote)
+                                                .monospacedDigit()
+                                                .foregroundStyle(Color.inraSecondaryText)
+                                        }
+                                        Spacer(minLength: 8)
+                                        if let rpe = entry.rpe, let load = entry.load {
+                                            Text("RPE \(rpe) · \(load)")
+                                                .font(.footnote.weight(.semibold))
+                                                .monospacedDigit()
+                                                .foregroundStyle(Color.inraText)
+                                        } else {
+                                            Text("设置 RPE")
+                                                .font(.footnote.weight(.semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                        }
+                                    }
+                                    .padding(.vertical, 9)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if entry.id != summary.entries.prefix(5).last?.id {
+                                    Divider().overlay(Color.inraSeparator.opacity(0.55))
+                                }
+                            }
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("最近 28 天还没有 Apple 健康的其他运动")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Color.inraText)
+                            Text("Apple Watch 或健身 App 写入的操课、力量训练、跑步等会出现在这里。")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inraSecondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func generalLoadStat(title: String, value: String, unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(Color.inraSecondaryText)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value)
+                    .font(.system(size: 25, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.inraText)
+                Text(unit)
+                    .font(.caption2)
+                    .foregroundStyle(Color.inraTertiaryText)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cardioFitnessCard(_ metric: HealthMetric) -> some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("心肺体能 · VO₂max")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Spacer(minLength: 8)
+                    Text("Apple 健康")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraTertiaryText)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(String(format: "%.1f", metric.value))
+                        .font(.system(size: 44, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraText)
+                    Text(metric.unit)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                    Spacer(minLength: 8)
+                    Text(InraFormat.shortDate(metric.date))
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+            }
+        }
+    }
     private var emptyCard: some View {
         InraCard {
             VStack(alignment: .leading, spacing: 8) {
@@ -932,5 +1089,88 @@ private struct TrainingLoadChartCard<Content: View>: View {
                 content
             }
         }
+    }
+}
+
+
+private struct WorkoutRPEInputSheet: View {
+    let workout: HealthWorkoutSummary
+    let initialRPE: Int?
+    let onSave: (Int?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection: Int?
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(workout.title)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Text("\(InraFormat.shortDate(workout.start)) · \(InraFormat.compactDuration(workout.durationSec))")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraSecondaryText)
+                    Text("这次运动有多吃力？选一个 RPE（1–10）")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .padding(.top, 3)
+                }
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
+                    ForEach(1...10, id: \.self) { value in
+                        Button {
+                            selection = value
+                        } label: {
+                            Text("\(value)")
+                                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(selection == value ? Color.white : Color.inraText)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(selection == value ? Color.accentColor : Color.inraField)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Text("1 很轻 · 5 有些吃力 · 7 吃力 · 10 极限")
+                    .font(.caption)
+                    .foregroundStyle(Color.inraTertiaryText)
+
+                Button {
+                    onSave(selection)
+                    dismiss()
+                } label: {
+                    Text("保存 RPE")
+                }
+                .buttonStyle(InraGradientButtonStyle())
+                .disabled(selection == nil)
+                .opacity(selection == nil ? 0.55 : 1)
+
+                if initialRPE != nil {
+                    Button("清除这次评分") {
+                        onSave(nil)
+                        dismiss()
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.inraSecondaryText)
+                }
+                Spacer()
+            }
+            .padding(20)
+            .background(InraAmbientBackground())
+            .navigationTitle("运动后 RPE")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+            }
+            .onAppear { selection = initialRPE }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

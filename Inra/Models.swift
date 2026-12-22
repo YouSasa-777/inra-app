@@ -155,6 +155,7 @@ struct HealthWorkoutSummary: Equatable, Hashable, Identifiable, Codable {
     let start: Date
     let durationSec: Double
     let calories: Double?
+    var isStrengthTraining: Bool? = nil
 }
 
 struct HealthStepBucket: Equatable, Codable {
@@ -169,6 +170,8 @@ struct HealthSnapshot: Equatable, Codable {
     var stepsToday: Double?
     var latestWorkout: HealthWorkoutSummary?
     var hourlySteps: [HealthStepBucket]? = nil
+    var vo2Max: HealthMetric? = nil
+    var recentWorkouts: [HealthWorkoutSummary]? = nil
 
     static let empty = HealthSnapshot()
 
@@ -179,6 +182,8 @@ struct HealthSnapshot: Equatable, Codable {
             || (stepsToday ?? 0) > 0
             || latestWorkout != nil
             || (hourlySteps?.contains { $0.count > 0 } ?? false)
+            || vo2Max != nil
+            || !(recentWorkouts ?? []).isEmpty
     }
 
     /// Fill fields that a fresh HealthKit read did not return with the last
@@ -199,6 +204,8 @@ struct HealthSnapshot: Equatable, Codable {
         if merged.stepsToday == nil { merged.stepsToday = usableCache.stepsToday }
         if merged.latestWorkout == nil { merged.latestWorkout = usableCache.latestWorkout }
         if merged.hourlySteps == nil { merged.hourlySteps = usableCache.hourlySteps }
+        if merged.vo2Max == nil { merged.vo2Max = usableCache.vo2Max }
+        if merged.recentWorkouts == nil { merged.recentWorkouts = usableCache.recentWorkouts }
         return merged
     }
 
