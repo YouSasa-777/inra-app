@@ -32,6 +32,16 @@ enum SleepStage: Int, CaseIterable, Identifiable {
         }
     }
 
+    var chartTitle: String {
+        switch self {
+        case .awake: return "清醒"
+        case .core: return "核心"
+        case .deep: return "深睡"
+        case .rem: return "REM"
+        case .unspecified: return "未分类"
+        }
+    }
+
     var isAsleep: Bool { self != .awake }
 
     var color: Color {
@@ -317,6 +327,338 @@ struct SleepStageHistoryChart: View {
     }
 }
 
+/// Apple Health-style last-night hypnogram: the vertical level is the stage
+/// and the horizontal position is the exact time, so the stage at any moment
+/// is directly readable.
+struct SleepStageHypnogram: View {
+    let segments: [SleepStageSegment]
+    let fallbackDay: Date
+    @State private var selectedTime: Date?
+    private let labelWidth: CGFloat = 58
+
+    private var domain: (start: Date, end: Date) {
+        let start = segments.map(\.start).min() ?? fallbackDay
+        let end = segments.map(\.end).max() ?? start.addingTimeInterval(1)
+        return (start, end > start ? end : start.addingTimeInterval(1))
+    }
+
+    private var levels: [SleepStage] {
+        var levels: [SleepStage] = [.awake, .rem, .core, .deep]
+        if segments.contains(where: { $0.stage == .unspecified }) {
+            levels.append(.unspecified)
+        }
+        return levels
+    }
+
+    private var pickedSegment: SleepStageSegment? {
+        guard let selectedTime else { return nil }
+        return segments.first { $0.start <= selectedTime && selectedTime <= $0.end }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let domain = self.domain
+            let levels = self.levels
+            let activeSegment = pickedSegment
+            let span = max(domain.end.timeIntervalSince(domain.start), 1)
+
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    let plot = CGRect(
+                        x: labelWidth,
+                        y: 6,
+                        width: max(20, size.width - labelWidth - 2),
+                        height: max(24, size.height - 28)
+                    )
+                    let rowHeight = plot.height / CGFloat(levels.count)
+
+                    for (index, stage) in levels.enumerated() {
+                        let centerY = plot.minY + rowHeight * (CGFloat(index) + 0.5)
+                        var line = Path()
+                        line.move(to: CGPoint(x: plot.minX, y: centerY))
+                        line.addLine(to: CGPoint(x: plot.maxX, y: centerY))
+                        context.stroke(
+                            line,
+                            with: .color(Color.inraSeparator.opacity(0.5)),
+                            style: StrokeStyle(lineWidth: 0.6)
+                        )
+                        context.draw(
+                            Text(stage.chartTitle)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(Color.inraSecondaryText),
+                            at: CGPoint(x: labelWidth - 6, y: centerY),
+                            anchor: .trailing
+                        )
+                    }
+
+                    // Thin vertical links at stage changes make the time of
+                    // each transition clear without collapsing the timeline.
+                    if segments.count > 1 {
+                        for index in 1..<segments.count {
+                            let previous = segments[index - 1]
+                            let current = segments[index]
+                            guard let previousLevel = levels.firstIndex(of: previous.stage),
+                                  let currentLevel = levels.firstIndex(of: current.stage),
+                                  previousLevel != currentLevel else { continue }
+                            let x = plot.minX + plot.width * CGFloat(
+                                min(max(current.start.timeIntervalSince(domain.start) / span, 0), 1)
+                            )
+                            var link = Path()
+                            link.move(to: CGPoint(x: x, y: plot.minY + rowHeight * (CGFloat(previousLevel) + 0.5)))
+                            link.addLine(to: CGPoint(x: x, y: plot.minY + rowHeight * (CGFloat(currentLevel) + 0.5)))
+                            context.stroke(
+                                link,
+                                with: .color(Color.inraSecondaryText.opacity(0.28)),
+                                style: StrokeStyle(lineWidth: 1, lineCap: .round)
+                            )
+                        }
+                    }
+
+                    let blockHeight = min(22, rowHeight * 0.62)
+                    for segment in segments {
+                        guard let level = levels.firstIndex(of: segment.stage) else { continue }
+                        let start = max(segment.start, domain.start)
+                        let end = min(segment.end, domain.end)
+                        guard end > start else { continue }
+                        let x1 = plot.minX + plot.width * CGFloat(start.timeIntervalSince(domain.start) / span)
+                        let x2 = plot.minX + plot.width * CGFloat(end.timeIntervalSince(domain.start) / span)
+                        let centerY = plot.minY + rowHeight * (CGFloat(level) + 0.5)
+                        let rect = CGRect(
+                            x: x1,
+                            y: centerY - blockHeight / 2,
+                            width: max(4, x2 - x1),
+                            height: blockHeight
+                        )
+                        context.fill(
+                            Path(roundedRect: rect, cornerRadius: min(6, blockHeight / 2)),
+                            with: .color(segment.stage.color)
+                        )
+                    }
+
+                    if let activeSegment, let selectedTime {
+                        let x = plot.minX + plot.width * CGFloat(
+                            min(max(selectedTime.timeIntervalSince(domain.start) / span, 0), 1)
+                        )
+                        var guide = Path()
+                        guide.move(to: CGPoint(x: x, y: plot.minY))
+                        guide.addLine(to: CGPoint(x: x, y: plot.maxY))
+                        context.stroke(
+                            guide,
+                            with: .color(Color.white.opacity(0.42)),
+                            style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
+                        )
+                        _ = activeSegment
+                    }
+
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier: "zh_CN")
+                    formatter.dateFormat = "HH:mm"
+                    let tickCount = 4
+                    for index in 0..<tickCount {
+                        let fraction = CGFloat(index) / CGFloat(tickCount - 1)
+                        let x = plot.minX + plot.width * fraction
+                        let date = domain.start.addingTimeInterval(span * Double(fraction))
+                        context.draw(
+                            Text(formatter.string(from: date))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundColor(Color.inraTertiaryText),
+                            at: CGPoint(x: x, y: size.height - 10),
+                            anchor: index == 0 ? .leading : (index == tickCount - 1 ? .trailing : .center)
+                        )
+                    }
+                }
+
+                if let activeSegment, let selectedTime {
+                    let plotWidth = max(20, width - labelWidth - 2)
+                    let fraction = selectedTime.timeIntervalSince(domain.start) / span
+                    let anchorX = labelWidth + plotWidth * CGFloat(min(max(fraction, 0), 1))
+                    ChartScrubReadout(
+                        date: selectedTime,
+                        value: activeSegment.stage.chartTitle,
+                        timeOnly: true
+                    )
+                    .position(x: min(max(anchorX, 72), max(72, width - 72)), y: 18)
+                    .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+            .chartScrubGesture(onEnded: { selectedTime = nil }) { location in
+                let plot = CGRect(x: labelWidth, y: 6, width: max(20, width - labelWidth - 2), height: max(24, proxy.size.height - 28))
+                let fraction = min(max((location.x - plot.minX) / max(plot.width, 1), 0), 0.9999)
+                let target = domain.start.addingTimeInterval(span * Double(fraction))
+                if let segment = segments.first(where: { target >= $0.start && target <= $0.end }) {
+                    let pointInSegment = min(max(target, segment.start), segment.end)
+                    if selectedTime != pointInSegment {
+                        selectedTime = pointInSegment
+                        InraHaptics.selection()
+                    }
+                } else {
+                    selectedTime = nil
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("昨夜睡眠阶段时间轴。从上到下为清醒、REM、核心睡眠、深度睡眠。")
+        .accessibilityValue(accessibilitySelection)
+        .accessibilityHint("在图表上按住横向拖动可查看某一刻的睡眠阶段")
+    }
+
+    private var accessibilitySelection: String {
+        let stages = SleepStage.displayOrder.map { stage -> String in
+            let seconds = segments.filter { $0.stage == stage }.reduce(0) {
+                $0 + $1.end.timeIntervalSince($1.start)
+            }
+            return "\(stage.chartTitle) \(InraFormat.duration(seconds))"
+        }
+        return stages.joined(separator: "，")
+    }
+}
+
+/// The small capsule-bar chart the user asked to trial on Sleep first:
+/// one gradient pill per night, colored by sleep duration, rounded at both ends.
+struct SleepDurationPillChart: View {
+    let days: [Date]
+    let nights: [SleepNightSummary?]
+    let calendar: Calendar
+    @State private var selectedIndex: Int?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            let activeIndex = selectedIndex
+
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    guard !days.isEmpty, days.count == nights.count else { return }
+                    let plot = CGRect(x: 0, y: 20, width: size.width, height: max(20, size.height - 20 - 24))
+                    let maxHours = max(10, nights.compactMap { $0?.asleepSeconds }.max().map { $0 / 3600 } ?? 10)
+                    let slotWidth = plot.width / CGFloat(days.count)
+                    let barWidth = min(15, max(2, slotWidth * 0.52))
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier: "zh_CN")
+                    formatter.dateFormat = "M/d"
+
+                    // Two quiet guides, like the reference capsule chart.
+                    for fraction in [CGFloat(1) / 3, CGFloat(2) / 3] {
+                        let x = plot.minX + plot.width * fraction
+                        var guide = Path()
+                        guide.move(to: CGPoint(x: x, y: plot.minY))
+                        guide.addLine(to: CGPoint(x: x, y: plot.maxY))
+                        context.stroke(
+                            guide,
+                            with: .color(Color.inraSeparator.opacity(0.45)),
+                            style: StrokeStyle(lineWidth: 0.6)
+                        )
+                    }
+
+                    for (index, night) in nights.enumerated() {
+                        guard let night else { continue }
+                        let hours = night.asleepSeconds / 3600
+                        let fraction = CGFloat(min(max(hours / maxHours, 0), 1))
+                        let barHeight = max(4, plot.height * fraction)
+                        let centerX = plot.minX + slotWidth * (CGFloat(index) + 0.5)
+                        let rect = CGRect(
+                            x: centerX - barWidth / 2,
+                            y: plot.maxY - barHeight,
+                            width: barWidth,
+                            height: barHeight
+                        )
+                        let colors = gradientColors(for: hours)
+                        context.fill(
+                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                            with: .linearGradient(
+                                Gradient(colors: colors),
+                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                            )
+                        )
+                        if activeIndex == index {
+                            context.stroke(
+                                Path(roundedRect: rect.insetBy(dx: -1.5, dy: -1.5), cornerRadius: barWidth / 2 + 1.5),
+                                with: .color(Color.white.opacity(0.75)),
+                                style: StrokeStyle(lineWidth: 1.1)
+                            )
+                        }
+                    }
+
+                    let labelIndexes = Array(Set([0, days.count / 2, days.count - 1])).sorted()
+                    for index in labelIndexes {
+                        let centerX = plot.minX + slotWidth * (CGFloat(index) + 0.5)
+                        context.draw(
+                            Text(formatter.string(from: days[index]))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundColor(Color.inraTertiaryText),
+                            at: CGPoint(
+                                x: index == 0 ? plot.minX : (index == days.count - 1 ? plot.maxX : centerX),
+                                y: size.height - 8
+                            ),
+                            anchor: index == 0 ? .leading : (index == days.count - 1 ? .trailing : .center)
+                        )
+                    }
+                }
+
+                if let activeIndex, activeIndex < days.count, let night = nights[activeIndex] {
+                    ChartScrubReadout(
+                        date: days[activeIndex],
+                        value: InraFormat.duration(night.asleepSeconds)
+                    )
+                    .position(
+                        x: min(max(width * CGFloat(activeIndex) / CGFloat(max(days.count, 1)), 86), max(86, width - 86)),
+                        y: 14
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+            .chartScrubGesture(onEnded: { selectedIndex = nil }) { location in
+                guard !days.isEmpty, days.count == nights.count else { return }
+                let fraction = min(max(location.x / max(width, 1), 0), 0.9999)
+                let index = min(max(Int(fraction * CGFloat(days.count)), 0), days.count - 1)
+                if nights[index] != nil {
+                    if selectedIndex != index {
+                        selectedIndex = index
+                        InraHaptics.selection()
+                    }
+                } else {
+                    selectedIndex = nil
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("近期睡眠时长柱状图。每晚一根圆角胶囊柱，颜色从青绿到蓝紫再到粉色表示睡眠时长由短到长。")
+        .accessibilityValue(accessibilitySelection)
+        .accessibilityHint("在图表上按住横向拖动可查看某一晚的睡眠时长")
+    }
+
+    private var accessibilitySelection: String {
+        guard let selectedIndex, selectedIndex < days.count, let night = nights[selectedIndex] else {
+            return "未选择日期，可按住横向拖动查看"
+        }
+        return "已选 \(InraFormat.shortDate(days[selectedIndex]))，\(InraFormat.duration(night.asleepSeconds))"
+    }
+
+    private func gradientColors(for hours: Double) -> [Color] {
+        if hours >= 8 {
+            return [
+                Color(red: 0.96, green: 0.38, blue: 0.74),
+                Color(red: 0.54, green: 0.40, blue: 0.98),
+            ]
+        }
+        if hours >= 6.5 {
+            return [
+                Color(red: 0.55, green: 0.48, blue: 0.98),
+                Color(red: 0.32, green: 0.53, blue: 0.95),
+            ]
+        }
+        return [
+            Color(red: 0.47, green: 0.88, blue: 0.78),
+            Color(red: 0.35, green: 0.61, blue: 0.96),
+        ]
+    }
+}
+
 struct SleepDetailScreen: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var range: TrendRange = .week
@@ -396,7 +738,8 @@ struct SleepDetailScreen: View {
                                 .foregroundStyle(Color.inraSecondaryText)
                         }
                     }
-                    SleepStageDistributionBar(totals: night.stageTotals)
+                    SleepStageHypnogram(segments: night.segments, fallbackDay: night.day)
+                        .frame(height: 210)
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(night.stageTotals) { stage in
                             HStack(spacing: 8) {
@@ -471,8 +814,8 @@ struct SleepDetailScreen: View {
                         .foregroundStyle(Color.inraSecondaryText)
                         .frame(maxWidth: .infinity, minHeight: 150)
                 } else {
-                    SleepStageHistoryChart(days: recentDays, nights: recentNights, calendar: calendar)
-                        .frame(height: 220)
+                    SleepDurationPillChart(days: recentDays, nights: recentNights, calendar: calendar)
+                        .frame(height: 200)
                 }
             }
         }
@@ -487,6 +830,10 @@ struct SleepDetailScreen: View {
                         .foregroundStyle(Color.inraSecondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("阶段映射：清醒 = 2，核心 = 3，深睡 = 4，REM = 5，未分类 = 1 或 6。睡眠详情里的阶段占比以昨夜记录到的全部阶段时长为分母；参考时长是通用参考，不是个人目标。")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("近期睡眠柱状图：每晚一根圆角胶囊柱，高度为总睡眠时长；颜色只是时长视觉编码，不是健康判断。")
                         .font(.caption)
                         .foregroundStyle(Color.inraSecondaryText)
                         .fixedSize(horizontal: false, vertical: true)
