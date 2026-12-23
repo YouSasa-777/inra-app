@@ -41,21 +41,22 @@ extension Color {
     static let inraVioletLight = Color(red: 0.44, green: 0.25, blue: 0.97)
 
     /// Activity metrics keep their Apple-style hues on dark cards. On a light
-    /// module surface the same hue is darkened to stay legible against white.
+    /// module surface only the glaring yellow/green pair is shifted to a
+    /// softer, still saturated tone; purple, red and blue stay unchanged.
     func inraAdaptiveInk(for colorScheme: ColorScheme) -> Color {
         guard colorScheme == .light else { return self }
         let ui = UIColor(self)
-        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
-        guard ui.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        guard ui.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
             return self
         }
-        let ink = UIColor(
-            hue: hue,
-            saturation: min(1, saturation),
-            brightness: min(brightness * 0.55, 0.48),
-            alpha: alpha
-        )
-        return Color(uiColor: ink)
+        if abs(red - 0.980) < 0.02, abs(green - 0.898) < 0.02, abs(blue - 0.337) < 0.02 {
+            return Color(red: 181 / 255, green: 138 / 255, blue: 18 / 255)
+        }
+        if abs(red - 0.741) < 0.02, abs(green - 0.992) < 0.02, abs(blue - 0.310) < 0.02 {
+            return Color(red: 118 / 255, green: 155 / 255, blue: 18 / 255)
+        }
+        return self
     }
 }
 

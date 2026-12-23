@@ -156,6 +156,27 @@ struct HealthWorkoutSummary: Equatable, Hashable, Identifiable, Codable {
     let durationSec: Double
     let calories: Double?
     var isStrengthTraining: Bool? = nil
+    var averageHeartRate: Double? = nil
+}
+
+enum ActivityPreviewMetric: String, CaseIterable, Identifiable, Codable {
+    case duration
+    case heartRate
+    case calories
+    case distance
+    case power
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .duration: return "时长"
+        case .heartRate: return "平均心率"
+        case .calories: return "活动热量"
+        case .distance: return "距离"
+        case .power: return "平均功率"
+        }
+    }
 }
 
 struct HealthStepBucket: Equatable, Codable {

@@ -205,8 +205,7 @@ struct BodyBatteryDetailView: View {
                                 observed: assessment.bodyBatteryTimeline,
                                 forecast: assessment.bodyBatteryForecast,
                                 tint: Color.accentColor,
-                                modeForDate: { battery?.mode(at: $0) },
-                                drains: battery?.bars ?? []
+                                modeForDate: { battery?.mode(at: $0) }
                             )
                             .frame(height: 195)
                         }

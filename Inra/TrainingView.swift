@@ -310,6 +310,7 @@ private struct RecentHealthWorkoutCard: View {
     let workout: HealthWorkoutSummary
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.inraModuleDetailTint) private var moduleTint
+    @EnvironmentObject private var model: InraAppModel
 
     var body: some View {
         let tint = (moduleTint ?? ActivityPreviewPalette.tint(forTitle: workout.title)).inraAdaptiveInk(for: colorScheme)
@@ -339,23 +340,33 @@ private struct RecentHealthWorkoutCard: View {
                         .accessibilityHidden(true)
                 }
 
-                HStack(alignment: .top, spacing: 8) {
-                    RideStatBlock(
-                        value: InraFormat.compactDuration(workout.durationSec),
-                        label: "时长",
-                        valueColor: ActivityPreviewPalette.time
-                    )
-                    if let calories = workout.calories {
-                        RideStatBlock(
-                            value: "\(Int(calories.rounded())) kcal",
-                            label: "活动热量",
-                            valueColor: ActivityPreviewPalette.calories
-                        )
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 72), spacing: 8, alignment: .leading)],
+                    alignment: .leading,
+                    spacing: 10
+                ) {
+                    ForEach(model.activityPreviewMetrics) { metric in
+                        let item = previewMetric(metric)
+                        RideStatBlock(value: item.value, label: item.label, valueColor: item.color)
                     }
-                    Spacer(minLength: 0)
                 }
                 .padding(.top, 2)
             }
+        }
+    }
+
+    private func previewMetric(_ metric: ActivityPreviewMetric) -> (value: String, label: String, color: Color) {
+        switch metric {
+        case .duration:
+            return (InraFormat.compactDuration(workout.durationSec), "时长", ActivityPreviewPalette.time)
+        case .heartRate:
+            return (workout.averageHeartRate.map { "\(Int($0.rounded())) 次/分" } ?? "—", "平均心率", ActivityPreviewPalette.heart)
+        case .calories:
+            return (workout.calories.map { "\(Int($0.rounded())) kcal" } ?? "—", "活动热量", ActivityPreviewPalette.calories)
+        case .distance:
+            return ("—", "距离", ActivityPreviewPalette.distance)
+        case .power:
+            return ("—", "平均功率", ActivityPreviewPalette.power)
         }
     }
 }
@@ -365,6 +376,7 @@ struct RideSummaryCard: View {
     let ride: RideSummary
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.inraModuleDetailTint) private var moduleTint
+    @EnvironmentObject private var model: InraAppModel
 
     var body: some View {
         let distanceTint = (moduleTint ?? ActivityPreviewPalette.distance).inraAdaptiveInk(for: colorScheme)
@@ -395,14 +407,33 @@ struct RideSummaryCard: View {
                         .accessibilityHidden(true)
                 }
 
-                HStack(alignment: .top, spacing: 8) {
-                    RideStatBlock(value: InraFormat.compactDuration(ride.durationSec), label: "时间", valueColor: ActivityPreviewPalette.time)
-                    RideStatBlock(value: InraFormat.distance(ride.distanceM), label: "距离", valueColor: ActivityPreviewPalette.distance)
-                    RideStatBlock(value: InraFormat.watts(ride.avgPower), label: "平均功率", valueColor: ActivityPreviewPalette.power)
-                    RideStatBlock(value: InraFormat.bpm(ride.avgHR), label: "平均心率", valueColor: ActivityPreviewPalette.heart)
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 72), spacing: 8, alignment: .leading)],
+                    alignment: .leading,
+                    spacing: 10
+                ) {
+                    ForEach(model.activityPreviewMetrics) { metric in
+                        let item = previewMetric(metric)
+                        RideStatBlock(value: item.value, label: item.label, valueColor: item.color)
+                    }
                 }
                 .padding(.top, 2)
             }
+        }
+    }
+
+    private func previewMetric(_ metric: ActivityPreviewMetric) -> (value: String, label: String, color: Color) {
+        switch metric {
+        case .duration:
+            return (InraFormat.compactDuration(ride.durationSec), "时长", ActivityPreviewPalette.time)
+        case .heartRate:
+            return (InraFormat.bpm(ride.avgHR), "平均心率", ActivityPreviewPalette.heart)
+        case .calories:
+            return (ride.calories.map { "\(Int($0.rounded())) kcal" } ?? "—", "活动热量", ActivityPreviewPalette.calories)
+        case .distance:
+            return (InraFormat.distance(ride.distanceM), "距离", ActivityPreviewPalette.distance)
+        case .power:
+            return (InraFormat.watts(ride.avgPower), "平均功率", ActivityPreviewPalette.power)
         }
     }
 }
@@ -440,6 +471,7 @@ struct RideDetailView: View {
     @State private var showRewriteConfirmation = false
     @State private var showSource = false
     @State private var showRPE = false
+    @State private var showAllMetrics = false
     @State private var preferences = RideDetailPreferences.load()
     @State private var showConfiguration = false
     @State private var showShareOptions = false
@@ -458,16 +490,20 @@ struct RideDetailView: View {
     @Environment(\.inraModuleDetailBackground) private var moduleDetailBackground
     @Environment(\.inraModuleDetailSurfaceIsLight) private var moduleDetailSurfaceIsLight
     @Environment(\.inraModuleDetailTint) private var moduleDetailTint
+    @AppStorage(InraBackgroundStorage.mainColorKey) private var mainColorHex = ""
+    @AppStorage(InraBackgroundStorage.imageTokenKey) private var backgroundImageToken = ""
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color.black.ignoresSafeArea()
-            if preferences.usesMapBackground, let mapImage {
-                RideMapBackdrop(image: mapImage, height: 780)
-            }
+            InraAmbientBackground().ignoresSafeArea()
             ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                heroCard
+                if preferences.usesMapBackground, let region = currentMapRegion {
+                    rideMapHero(region: region)
+                        .padding(.horizontal, -18)
+                } else {
+                    heroCard
+                }
                 if preferences.showsSection(.coreMetrics),
                    RideMetricKey.allCases.contains(where: { preferences.showsMetric($0) }) {
                     metricsCard
@@ -495,7 +531,7 @@ struct RideDetailView: View {
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.top, 128)
+            .padding(.top, usesInlineMap ? 8 : 128)
             .padding(.bottom, 40)
             .background {
                 GeometryReader { proxy in
@@ -570,7 +606,7 @@ struct RideDetailView: View {
             }
         }
         .tint(Color.inraText)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, detailAppearanceScheme)
         .alert("重新写回 Apple 健康？", isPresented: $showRewriteConfirmation) {
             Button("重新写回", role: .destructive) {
                 Task {
@@ -594,6 +630,7 @@ struct RideDetailView: View {
         }
         .sheet(isPresented: $showConfiguration) {
             RideDetailSettingsSheet(preferences: $preferences)
+                .environment(\.colorScheme, .dark)
                 .environment(\.inraModuleDetailBackground, nil)
                 .environment(\.inraModuleDetailSurfaceIsLight, false)
         }
@@ -605,6 +642,7 @@ struct RideDetailView: View {
                 preferences: preferences,
                 mapImage: mapImage
             )
+            .environment(\.colorScheme, .dark)
             .environment(\.inraModuleDetailBackground, nil)
             .environment(\.inraModuleDetailSurfaceIsLight, false)
         }
@@ -673,28 +711,13 @@ struct RideDetailView: View {
 
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if preferences.usesMapBackground, mapImage != nil {
-                Button {
-                    openMapEditor()
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "chevron.down")
-                        Text("下拉展开地图")
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.inraText.opacity(0.58))
-                }
-                .buttonStyle(.plain)
-                .padding(.bottom, 4)
-                .accessibilityLabel("打开可缩放的地图")
-            }
             Text(ride.displayTitle)
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(Color.inraText)
             Text(distanceLineText)
                 .font(.system(size: 40, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(Color(red: 0.741, green: 0.992, blue: 0.310))
+                .foregroundStyle(Color(red: 0.741, green: 0.992, blue: 0.310).inraAdaptiveInk(for: detailAppearanceScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(dateRangeText)
@@ -705,6 +728,52 @@ struct RideDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
+    }
+
+    private var detailAppearanceScheme: ColorScheme {
+        if !backgroundImageToken.isEmpty { return .dark }
+        if let color = UIColor(inraHex: mainColorHex) {
+            return color.inraIsLightBackground ? .light : .dark
+        }
+        return model.appearanceMode.colorScheme ?? .light
+    }
+
+    private var detailMainColor: Color {
+        let fallback = UIColor(hex: detailAppearanceScheme == .dark ? 0x151517 : 0xF2F2F7)
+        return Color(uiColor: UIColor(inraHex: mainColorHex) ?? fallback)
+    }
+
+    private var usesInlineMap: Bool {
+        preferences.usesMapBackground && currentMapRegion != nil
+    }
+
+    private func rideMapHero(region: MKCoordinateRegion) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            RideDetailInteractiveMap(route: routeCoordinates, initialRegion: region) { updated in
+                currentMapRegion = updated
+                RideMapRegionStore.save(updated, for: ride.id)
+            }
+            .frame(height: 455)
+            .clipped()
+
+            LinearGradient(
+                stops: [
+                    .init(color: detailMainColor.opacity(0), location: 0),
+                    .init(color: detailMainColor.opacity(0.22), location: 0.42),
+                    .init(color: detailMainColor, location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 290)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(false)
+
+            heroCard
+                .padding(.horizontal, 18)
+                .padding(.bottom, 12)
+        }
+        .frame(height: 455)
     }
 
     private var distanceLineText: String {
@@ -873,17 +942,29 @@ struct RideDetailView: View {
     }
 
     private var metricsCard: some View {
-        let visible = RideMetricKey.allCases.filter { preferences.showsMetric($0) }
+        let enabled = RideMetricKey.allCases.filter { preferences.showsMetric($0) }
+        let priorities: [RideMetricKey] = [.duration, .distance, .calories, .avgHR]
+        var primary = priorities.filter { enabled.contains($0) }
+        for key in enabled where primary.count < 4 && !primary.contains(key) {
+            primary.append(key)
+        }
+        let visible = showAllMetrics ? enabled : primary
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Text("体能训练详细信息")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Color.inraText)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.inraText.opacity(0.5))
-                Spacer(minLength: 0)
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { showAllMetrics.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("体能训练详细信息")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Color.inraText)
+                    Image(systemName: showAllMetrics ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.inraText.opacity(0.5))
+                    Spacer(minLength: 0)
+                }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(showAllMetrics ? "收起运动数据" : "展开全部运动数据")
             .padding(.horizontal, 4)
             RideAppleCard {
                 LazyVGrid(
@@ -2836,6 +2917,48 @@ struct RideMapBackdrop: View {
         .frame(height: height)
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
+    }
+}
+
+/// The map at the top of the ride detail page. It lives in the scrolling
+/// content like Apple Fitness, so it moves away as the data cards are read.
+/// Pan, zoom and rotation are direct; the final region is persisted.
+private struct RideDetailInteractiveMap: View {
+    let route: [CLLocationCoordinate2D]
+    let initialRegion: MKCoordinateRegion
+    let onRegionChange: (MKCoordinateRegion) -> Void
+    @State private var position: MapCameraPosition
+
+    init(
+        route: [CLLocationCoordinate2D],
+        initialRegion: MKCoordinateRegion,
+        onRegionChange: @escaping (MKCoordinateRegion) -> Void
+    ) {
+        self.route = route
+        self.initialRegion = initialRegion
+        self.onRegionChange = onRegionChange
+        _position = State(initialValue: .region(initialRegion))
+    }
+
+    var body: some View {
+        Map(position: $position, interactionModes: [.pan, .zoom, .rotate]) {
+            if route.count >= 2 {
+                MapPolyline(coordinates: route)
+                    .stroke(Color(red: 0.741, green: 0.992, blue: 0.310), lineWidth: 4.5)
+            } else {
+                Annotation("", coordinate: initialRegion.center) {
+                    Circle()
+                        .fill(Color(red: 0.741, green: 0.992, blue: 0.310))
+                        .frame(width: 20, height: 20)
+                        .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 3))
+                }
+            }
+        }
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted))
+        .onMapCameraChange(frequency: .onEnd) { context in
+            onRegionChange(context.region)
+        }
+        .accessibilityLabel("可拖动缩放的运动地图")
     }
 }
 

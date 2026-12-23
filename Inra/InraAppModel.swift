@@ -50,6 +50,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var activityRecentCount = 3
     @Published private(set) var activitySportPreviewCount = 3
     @Published private(set) var activityShowTypes = true
+    @Published private(set) var activityPreviewMetrics: [ActivityPreviewMetric] = [.duration, .heartRate, .calories]
     @Published private(set) var activityEnabledSportIDs: [String] = ActivitySportCatalog.defaultEnabledIDs
     @Published private(set) var rides: [RideSummary] = []
     @Published private(set) var health = HealthSnapshot.empty
@@ -101,6 +102,7 @@ final class InraAppModel: ObservableObject {
     private static let activityRecentCountKey = "inra.activity.recent_count.v1"
     private static let activitySportPreviewCountKey = "inra.activity.sport_preview_count.v1"
     private static let activityShowTypesKey = "inra.activity.show_types.v1"
+    private static let activityPreviewMetricsKey = "inra.activity.preview_metrics.v1"
     private static let activitySportsKey = "inra.activity.enabled_sports.v1"
 
     private static let newRidesPerSync = 10
@@ -140,6 +142,11 @@ final class InraAppModel: ObservableObject {
         }
         if defaults.object(forKey: Self.activitySportPreviewCountKey) != nil {
             self.activitySportPreviewCount = min(max(defaults.integer(forKey: Self.activitySportPreviewCountKey), 1), 7)
+        }
+        if let saved = defaults.stringArray(forKey: Self.activityPreviewMetricsKey) {
+            var seen = Set<ActivityPreviewMetric>()
+            let parsed = saved.compactMap(ActivityPreviewMetric.init(rawValue:)).filter { seen.insert($0).inserted }
+            if !parsed.isEmpty { self.activityPreviewMetrics = parsed }
         }
         if let savedSports = defaults.stringArray(forKey: Self.activitySportsKey) {
             var seen = Set<String>()
@@ -647,6 +654,18 @@ final class InraAppModel: ObservableObject {
         guard visible != activityShowTypes else { return }
         activityShowTypes = visible
         UserDefaults.standard.set(visible, forKey: Self.activityShowTypesKey)
+    }
+
+    func setActivityPreviewMetric(_ metric: ActivityPreviewMetric, enabled: Bool) {
+        var updated = activityPreviewMetrics
+        if enabled {
+            if !updated.contains(metric) { updated.append(metric) }
+        } else {
+            updated.removeAll { $0 == metric }
+        }
+        guard !updated.isEmpty, updated != activityPreviewMetrics else { return }
+        activityPreviewMetrics = updated
+        UserDefaults.standard.set(updated.map(\.rawValue), forKey: Self.activityPreviewMetricsKey)
     }
 
     func setActivitySportEnabled(_ id: String, enabled: Bool) {

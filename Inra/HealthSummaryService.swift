@@ -144,13 +144,15 @@ final class HealthSummaryService {
             store.execute(query)
         }
         for workout in workouts where workout.sourceRevision.source.bundleIdentifier != ownBundle {
+            let heartRate = await averageHeartRate(for: workout)
             return HealthWorkoutSummary(
                 id: workout.uuid,
                 title: Self.workoutTitle(workout.workoutActivityType),
                 start: workout.startDate,
                 durationSec: workout.duration,
                 calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()),
-                isStrengthTraining: Self.isStrengthTraining(workout.workoutActivityType)
+                isStrengthTraining: Self.isStrengthTraining(workout.workoutActivityType),
+                averageHeartRate: heartRate
             )
         }
         return nil
@@ -179,18 +181,44 @@ final class HealthSummaryService {
             }
             store.execute(query)
         }
-        return workouts.compactMap { workout in
+        var summaries: [HealthWorkoutSummary] = []
+        for (index, workout) in workouts.enumerated() {
             guard workout.sourceRevision.source.bundleIdentifier != ownBundle,
                   workout.workoutActivityType != .cycling,
-                  workout.duration > 0 else { return nil }
-            return HealthWorkoutSummary(
+                  workout.duration > 0 else { continue }
+            // Recent preview cards can show average HR. Only the newest
+            // workouts need the extra HealthKit statistics query.
+            let heartRate = index < 24 ? await averageHeartRate(for: workout) : nil
+            summaries.append(HealthWorkoutSummary(
                 id: workout.uuid,
                 title: Self.workoutTitle(workout.workoutActivityType),
                 start: workout.startDate,
                 durationSec: workout.duration,
                 calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()),
-                isStrengthTraining: Self.isStrengthTraining(workout.workoutActivityType)
-            )
+                isStrengthTraining: Self.isStrengthTraining(workout.workoutActivityType),
+                averageHeartRate: heartRate
+            ))
+        }
+        return summaries
+    }
+
+    private func averageHeartRate(for workout: HKWorkout) async -> Double? {
+        guard let type = HKObjectType.quantityType(forIdentifier: .heartRate) else { return nil }
+        let unit = HKUnit.count().unitDivided(by: .minute())
+        let predicate = HKQuery.predicateForSamples(
+            withStart: workout.startDate,
+            end: workout.endDate,
+            options: .strictStartDate
+        )
+        return await withCheckedContinuation { continuation in
+            let query = HKStatisticsQuery(
+                quantityType: type,
+                quantitySamplePredicate: predicate,
+                options: .discreteAverage
+            ) { _, statistics, _ in
+                continuation.resume(returning: statistics?.averageQuantity()?.doubleValue(for: unit))
+            }
+            store.execute(query)
         }
     }
 

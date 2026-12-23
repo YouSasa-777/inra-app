@@ -20,6 +20,18 @@ struct ActivityPageEditorView: View {
                 .listRowBackground(Color.inraCard)
 
                 NavigationLink {
+                    ActivityPreviewMetricsSettingsView()
+                } label: {
+                    editorRow(
+                        icon: "chart.bar.xaxis",
+                        title: "预览数据项",
+                        status: model.activityPreviewMetrics.map(\.title).joined(separator: " · "),
+                        isOn: !model.activityPreviewMetrics.isEmpty
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
                     ActivityTypesSettingsView()
                 } label: {
                     editorRow(
@@ -78,6 +90,48 @@ struct ActivityPageEditorView: View {
             Spacer(minLength: 8)
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// Secondary page for choosing the metrics shown on ride / Apple workout preview cards.
+struct ActivityPreviewMetricsSettingsView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(ActivityPreviewMetric.allCases) { metric in
+                    Toggle(isOn: Binding(
+                        get: { model.activityPreviewMetrics.contains(metric) },
+                        set: { model.setActivityPreviewMetric(metric, enabled: $0) }
+                    )) {
+                        Label(metric.title, systemImage: icon(for: metric))
+                            .font(.system(size: 16, weight: .medium))
+                    }
+                    .tint(Color.inraAccent)
+                    .listRowBackground(Color.inraCard)
+                }
+            } header: {
+                Text("运动预览数据")
+            } footer: {
+                Text("默认显示时长、平均心率、活动热量。可以再打开距离、平均功率；至少保留一项。没有该指标的运动显示「—」。")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("预览数据项")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func icon(for metric: ActivityPreviewMetric) -> String {
+        switch metric {
+        case .duration: return "timer"
+        case .heartRate: return "heart.fill"
+        case .calories: return "flame.fill"
+        case .distance: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .power: return "bolt.fill"
+        }
     }
 }
 

@@ -969,7 +969,6 @@ struct SummaryBodyBatteryDayChart: View {
     /// scrubbable through the shared direction-locked chart gesture.
     var allowsScrubbing: Bool = true
     var modeForDate: ((Date) -> String?)? = nil
-    var drains: [BodyBatteryDrainBar] = []
     @State private var selectedDate: Date?
 
     var body: some View {
@@ -1037,33 +1036,6 @@ struct SummaryBodyBatteryDayChart: View {
                         for point in sortedObserved { draw(point, isForecast: false) }
                         for point in sortedForecast where point.date > (sortedObserved.last?.date ?? .distantPast) {
                             draw(point, isForecast: true)
-                        }
-
-                        // Hourly drain is drawn into the same plot and anchored
-                        // to the same bottom edge as the battery capsules.
-                        if !drains.isEmpty {
-                            let overlayHeight = min(40, max(18, size.height * 0.26))
-                            let hourlyWidth = plotWidth / 24 + 0.6
-                            for bar in drains where bar.drain > 0.01 {
-                                let center = dayStart.addingTimeInterval((Double(bar.id) + 0.5) * 3600)
-                                let height = max(3, overlayHeight * CGFloat(min(bar.drain / 8.0, 1)))
-                                let rect = CGRect(
-                                    x: x(center) - hourlyWidth / 2,
-                                    y: size.height - bottomPad - height,
-                                    width: hourlyWidth,
-                                    height: height
-                                )
-                                let color: Color
-                                switch bar.band {
-                                case .low: color = Color.green
-                                case .medium: color = Color.yellow
-                                case .high: color = Color.red
-                                }
-                                context.fill(
-                                    Path(roundedRect: rect, cornerRadius: 2.2),
-                                    with: .color(color.opacity(0.92))
-                                )
-                            }
                         }
 
                         if let activeReading {
