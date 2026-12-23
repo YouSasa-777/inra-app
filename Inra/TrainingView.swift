@@ -2882,7 +2882,7 @@ struct RideEffortBarShape: Shape {
         let radius = max(1, min(rect.width * 0.24, rect.height * 0.48))
         let points = [
             CGPoint(x: rect.minX, y: rect.maxY),
-            CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.23),
+            CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.38),
             CGPoint(x: rect.maxX, y: rect.minY),
             CGPoint(x: rect.maxX, y: rect.maxY),
         ]
