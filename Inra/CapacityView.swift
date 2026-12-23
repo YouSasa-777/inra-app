@@ -1342,14 +1342,17 @@ struct RideEffortRatingScale: View {
                 }
                 Color.clear
                     .contentShape(Rectangle())
-                    .chartScrubGesture { location in
-                        let dots = dotCenters(width: width)
-                        guard let nearest = dots.min(by: { abs($0.x - location.x) < abs($1.x - location.x) }) else { return }
-                        if selection != nearest.rating {
-                            selection = nearest.rating
-                            InraHaptics.selection()
-                        }
-                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                let dots = dotCenters(width: width)
+                                guard let nearest = dots.min(by: { abs($0.x - value.location.x) < abs($1.x - value.location.x) }) else { return }
+                                if selection != nearest.rating {
+                                    selection = nearest.rating
+                                    InraHaptics.selection()
+                                }
+                            }
+                    )
             }
             .frame(width: width, height: height)
         }
