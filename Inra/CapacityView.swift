@@ -1119,7 +1119,7 @@ struct WorkoutRPEInputSheet: View {
                             Image(systemName: "xmark")
                                 .font(.system(size: 20, weight: .semibold))
                                 .foregroundStyle(Color.white)
-                                .frame(width: 48, height: 48)
+                                .frame(width: 56, height: 56)
                                 .background(Color.white.opacity(0.12), in: Circle())
                                 .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
                         }
@@ -1133,29 +1133,30 @@ struct WorkoutRPEInputSheet: View {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 22, weight: .bold))
                                 .foregroundStyle(Color.black)
-                                .frame(width: 48, height: 48)
+                                .frame(width: 56, height: 56)
                                 .background(Color.white.opacity(selection == nil ? 0.4 : 1), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .disabled(selection == nil)
                         .accessibilityLabel("保存耗能评级")
                     }
-                    .padding(.top, 12)
+                    .padding(.top, 10)
+                    .padding(.horizontal, -4)
 
-                    Spacer(minLength: 30)
+                    Spacer().frame(height: 72)
                     Text("为耗能评级")
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
-                    Spacer(minLength: 42)
+                    Spacer().frame(height: 50)
 
                     RideEffortRatingScale(selection: $selection)
-                        .frame(height: 194)
+                        .frame(height: 165)
 
                     labelPill
                         .padding(.top, 18)
 
-                    Spacer(minLength: 90)
+                    Spacer(minLength: 0)
 
                     NavigationLink {
                         TrainingLoadDetailView()
@@ -1288,10 +1289,10 @@ struct RideEffortRatingScale: View {
     @Binding var selection: Int?
 
     private let groupSpecs: [(x: CGFloat, width: CGFloat, height: CGFloat, dots: Int)] = [
-        (0.00, 0.26, 0.35, 3),
-        (0.30, 0.26, 0.62, 3),
-        (0.60, 0.18, 0.75, 2),
-        (0.82, 0.18, 1.00, 2),
+        (0.000, 0.285, 0.35, 3),
+        (0.303, 0.280, 0.62, 3),
+        (0.606, 0.185, 0.75, 2),
+        (0.810, 0.190, 1.00, 2),
     ]
 
     var body: some View {
