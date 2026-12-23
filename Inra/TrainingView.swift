@@ -754,22 +754,27 @@ struct RideDetailView: View {
             }
             .frame(height: 455)
             .clipped()
-            // Fade the map itself to transparent instead of covering it with
+            // Cut the map itself out at the bottom instead of covering it with
             // an opaque main-color gradient. The full InraAmbientBackground
             // (main color, top glow and optional image) then shows through
-            // continuously as the map scrolls away.
-            .mask(
+            // continuously as the map scrolls away. Using destination-out on
+            // the layer keeps the map extending behind the status bar; a
+            // SwiftUI .mask here caused the top safe-area strip to show.
+            .overlay {
                 LinearGradient(
-                stops: [
-                    .init(color: .black, location: 0),
-                    .init(color: .black, location: 0.45),
-                    .init(color: .black.opacity(0.70), location: 0.70),
-                    .init(color: .black.opacity(0), location: 1),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
+                    stops: [
+                        .init(color: .black.opacity(0), location: 0),
+                        .init(color: .black.opacity(0), location: 0.45),
+                        .init(color: .black.opacity(0.30), location: 0.70),
+                        .init(color: .black, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
                 )
-            )
+                .blendMode(.destinationOut)
+                .allowsHitTesting(false)
+            }
+            .compositingGroup()
 
             heroCard
                 .padding(.horizontal, 18)
