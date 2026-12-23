@@ -765,8 +765,8 @@ struct RideDetailView: View {
 
     private var rpeCard: some View {
         let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
-        let teal = Color(red: 0.482, green: 0.890, blue: 0.894)
-        let disc = Color(red: 0.149, green: 0.290, blue: 0.275)
+        let accent = rpe.map { RideEffortVisuals.accent(for: $0) } ?? Color.white
+        let disc = rpe == nil ? Color.white.opacity(0.16) : accent.opacity(0.28)
         return Button {
             showRPE = true
         } label: {
@@ -785,14 +785,14 @@ struct RideDetailView: View {
                         Text("\(rpe)")
                             .font(.system(size: 20, weight: .semibold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(teal)
+                            .foregroundStyle(accent)
                             .frame(width: 28, height: 28)
                             .background(disc, in: Circle())
                         Text(rpeLabel(rpe))
                             .font(.system(size: 26, weight: .semibold))
-                            .foregroundStyle(teal)
+                            .foregroundStyle(accent)
                         Spacer(minLength: 8)
-                        RideEffortMeterView(fillFraction: Double(rpe) / 10)
+                        RideEffortMeterView(fillFraction: Double(rpe) / 10, tint: accent)
                             .frame(width: 54, height: 36)
                             .padding(.bottom, 3)
                     }
@@ -802,7 +802,7 @@ struct RideDetailView: View {
                             .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(Color.white.opacity(0.58))
                         Spacer(minLength: 8)
-                        RideEffortMeterView(fillFraction: 0)
+                        RideEffortMeterView(fillFraction: 0, tint: accent)
                             .frame(width: 54, height: 36)
                             .padding(.bottom, 3)
                     }
@@ -845,19 +845,7 @@ struct RideDetailView: View {
     }
 
     private func rpeLabel(_ rpe: Int) -> String {
-        switch rpe {
-        case 1: return "很轻"
-        case 2: return "轻"
-        case 3: return "轻松"
-        case 4: return "适中"
-        case 5: return "有点吃力"
-        case 6: return "吃力"
-        case 7: return "困难"
-        case 8: return "很困难"
-        case 9: return "非常困难"
-        case 10: return "极限"
-        default: return "—"
-        }
+        workoutRPELabel(rpe)
     }
     private var distanceNumber: String {
         guard let meters = ride.distanceM, meters.isFinite else { return "—" }
@@ -2266,17 +2254,18 @@ struct RideShareLongImage: View {
                     }
                 }
                 if options.includeEffort, let rpe, let rpeLoad {
+                    let accent = RideEffortVisuals.accent(for: rpe)
                     shareBlock(title: "运动后 RPE") {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text("\(rpe)")
                                 .font(.system(size: 40, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
-                                .foregroundStyle(Color(red: 0.698, green: 0.455, blue: 0.984))
+                                .foregroundStyle(accent)
                                 .frame(width: 46, height: 46)
-                                .background(Color(red: 0.698, green: 0.455, blue: 0.984).opacity(0.28), in: Circle())
+                                .background(accent.opacity(0.28), in: Circle())
                             Text(rpeLabel(rpe))
                                 .font(.system(size: 26, weight: .semibold))
-                                .foregroundStyle(Color(red: 0.698, green: 0.455, blue: 0.984))
+                                .foregroundStyle(accent)
                             Spacer(minLength: 6)
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text("sRPE")
@@ -2390,19 +2379,7 @@ struct RideShareLongImage: View {
     }
 
     private func rpeLabel(_ rpe: Int) -> String {
-        switch rpe {
-        case 1: return "很轻"
-        case 2: return "轻"
-        case 3: return "轻松"
-        case 4: return "适中"
-        case 5: return "有点吃力"
-        case 6: return "吃力"
-        case 7: return "困难"
-        case 8: return "很困难"
-        case 9: return "非常困难"
-        case 10: return "极限"
-        default: return "—"
-        }
+        workoutRPELabel(rpe)
     }
 }
 struct InraActivityView: UIViewControllerRepresentable {
@@ -2839,27 +2816,84 @@ struct RideMapBackdrop: View {
 
 /// The small ascending silhouette at the trailing edge of Apple's 「耗能」 card.
 /// The rating fills it left-to-right as a proportion of 10.
+enum RideEffortVisuals {
+    // Top/bottom background colors sampled from Apple's RPE screens for grades 2, 4, 7 and 10;
+    // the other grades are interpolated between those anchors.
+    private static let backgroundTopHex = [
+        "25625F", "295A56", "2E5263", "304770", "3B426F",
+        "483B78", "57347A", "632E67", "6C2C5A", "732D4D",
+    ]
+    private static let backgroundBottomHex = [
+        "0E2529", "112428", "111D2F", "111636", "1B183B",
+        "261C48", "360D50", "3F0F3E", "440D2C", "470D1C",
+    ]
+    // Brighter accent for the detail-page effort card and share block, in the same hue family.
+    private static let accentHex = [
+        "6FE1D2", "7BE3E4", "70D2EF", "70B7FF", "7E9EFF",
+        "9A86FF", "B274FB", "CA70DA", "F06B9B", "FF6B7A",
+    ]
+
+    private static func color(hex: String) -> Color {
+        let value = UInt64(hex, radix: 16) ?? 0
+        return Color(
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255
+        )
+    }
+
+    private static func index(for rpe: Int?) -> Int {
+        min(max(rpe ?? 7, 1), 10) - 1
+    }
+
+    static func backgroundTop(for rpe: Int?) -> Color {
+        color(hex: backgroundTopHex[index(for: rpe)])
+    }
+
+    static func backgroundBottom(for rpe: Int?) -> Color {
+        color(hex: backgroundBottomHex[index(for: rpe)])
+    }
+
+    static func accent(for rpe: Int) -> Color {
+        color(hex: accentHex[index(for: rpe)])
+    }
+
+    static func label(for rpe: Int) -> String {
+        switch rpe {
+        case 1...3: return "轻松"
+        case 4...6: return "适中"
+        case 7...8: return "困难"
+        case 9...10: return "竭尽全力"
+        default: return "未评级"
+        }
+    }
+}
+
 struct RideEffortMeterView: View {
     let fillFraction: Double
+    var tint: Color = Color(red: 0.482, green: 0.890, blue: 0.894)
 
     var body: some View {
         Canvas { context, size in
             let unlit = Color(red: 0.157, green: 0.157, blue: 0.165)
-            let lit = Color(red: 0.482, green: 0.890, blue: 0.894)
-            let specs: [(x: CGFloat, width: CGFloat, height: CGFloat)] = [
-                (0.00, 0.26, 0.24),
-                (0.30, 0.26, 0.55),
-                (0.60, 0.18, 0.78),
-                (0.82, 0.18, 1.00),
+            let specs: [(x: CGFloat, width: CGFloat)] = [
+                (0.00, 0.26),
+                (0.30, 0.26),
+                (0.60, 0.18),
+                (0.82, 0.18),
             ]
             let paths: [Path] = specs.map { spec in
-                    let rect = CGRect(
-                        x: spec.x * size.width,
-                        y: size.height * (1 - spec.height),
-                        width: spec.width * size.width,
-                        height: spec.height * size.height
-                    )
-                    return RideEffortBarShape().path(in: rect)
+                // Same single top envelope as the large RPE scale: 10% → 100% across the width.
+                let leftHeight = 0.10 + 0.90 * spec.x
+                let rightHeight = 0.10 + 0.90 * (spec.x + spec.width)
+                let rect = CGRect(
+                    x: spec.x * size.width,
+                    y: size.height * (1 - rightHeight),
+                    width: spec.width * size.width,
+                    height: rightHeight * size.height
+                )
+                let topLeftFraction = (rightHeight - leftHeight) / max(rightHeight, 0.001)
+                return RideEffortBarShape(topLeftFraction: topLeftFraction).path(in: rect)
             }
             for path in paths {
                 context.fill(path, with: .color(unlit))
@@ -2869,7 +2903,7 @@ struct RideEffortMeterView: View {
             context.drawLayer { layer in
                 layer.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * fraction, height: size.height)))
                 for path in paths {
-                    layer.fill(path, with: .color(lit))
+                    layer.fill(path, with: .color(tint))
                 }
             }
         }

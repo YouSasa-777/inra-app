@@ -1109,8 +1109,9 @@ struct WorkoutRPEInputSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                RideEffortRatingBackground()
+                RideEffortRatingBackground(rating: selection)
                     .ignoresSafeArea()
+                    .animation(.easeInOut(duration: 0.22), value: selection)
                 VStack(spacing: 0) {
                     HStack {
                         Button {
@@ -1188,7 +1189,7 @@ struct WorkoutRPEInputSheet: View {
             .alert("耗能评级说明", isPresented: $showInfo) {
                 Button("好", role: .cancel) {}
             } message: {
-                Text("1 很轻，7 困难，10 极限。评级只保存在本机，用于计算 sRPE 与训练负荷。")
+                Text("1–3 轻松，4–6 适中，7–8 困难，9–10 竭尽全力。评级只保存在本机，用于计算 sRPE 与训练负荷。")
             }
         }
         .presentationDetents([.large])
@@ -1241,45 +1242,26 @@ struct WorkoutRPEInputSheet: View {
 }
 
 func workoutRPELabel(_ rpe: Int) -> String {
-    switch rpe {
-    case 1: return "很轻"
-    case 2: return "轻"
-    case 3: return "轻松"
-    case 4: return "适中"
-    case 5: return "有点吃力"
-    case 6: return "吃力"
-    case 7: return "困难"
-    case 8: return "很困难"
-    case 9: return "非常困难"
-    case 10: return "极限"
-    default: return "未评级"
-    }
+    RideEffortVisuals.label(for: rpe)
 }
 
 private struct RideEffortRatingBackground: View {
+    let rating: Int?
+
     var body: some View {
+        let top = RideEffortVisuals.backgroundTop(for: rating)
+        let bottom = RideEffortVisuals.backgroundBottom(for: rating)
         ZStack {
             LinearGradient(
-                stops: [
-                    .init(color: Color(red: 0.39, green: 0.27, blue: 0.54), location: 0),
-                    .init(color: Color(red: 0.32, green: 0.17, blue: 0.46), location: 0.38),
-                    .init(color: Color(red: 0.24, green: 0.05, blue: 0.36), location: 0.78),
-                    .init(color: Color(red: 0.34, green: 0.17, blue: 0.46), location: 1),
-                ],
+                colors: [top, bottom],
                 startPoint: .top,
                 endPoint: .bottom
             )
             RadialGradient(
-                colors: [Color(red: 0.58, green: 0.42, blue: 0.76).opacity(0.48), .clear],
+                colors: [Color.white.opacity(0.08), .clear],
                 center: .topLeading,
                 startRadius: 10,
                 endRadius: 390
-            )
-            RadialGradient(
-                colors: [Color(red: 0.53, green: 0.30, blue: 0.69).opacity(0.32), .clear],
-                center: .bottomTrailing,
-                startRadius: 20,
-                endRadius: 420
             )
         }
     }
