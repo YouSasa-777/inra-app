@@ -306,7 +306,7 @@ struct CapacityView: View {
                         .fill(.ultraThinMaterial)
                         .overlay {
                             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.26), lineWidth: 0.7)
+                                .strokeBorder(Color.inraText.opacity(0.26), lineWidth: 0.7)
                         }
                         .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 5)
                 }
@@ -326,6 +326,7 @@ struct CapacityView: View {
                 }
             }
         }
+        .inraModuleDetailTheme(kind: .trainingLoad)
     }
 
     private func windowPoints(from all: [TrainingLoadPoint]) -> [TrainingLoadPoint] {
@@ -427,7 +428,7 @@ struct CapacityView: View {
                     .position(x: proxy.size.width / 2, y: 14)
 
                 Capsule()
-                    .fill(Color.white.opacity(0.86))
+                    .fill(Color.inraText.opacity(0.86))
                     .frame(width: 2, height: 16)
                     .position(x: formZoneX(-20, width: proxy.size.width, isPercent: isPercent), y: 14)
 
@@ -436,7 +437,7 @@ struct CapacityView: View {
                     .frame(width: 19, height: 19)
                     .overlay {
                         Circle()
-                            .strokeBorder(Color.white.opacity(0.95), lineWidth: 2.6)
+                            .strokeBorder(Color.inraText.opacity(0.95), lineWidth: 2.6)
                     }
                     .shadow(color: Color.black.opacity(0.28), radius: 3, y: 1)
                     .position(x: formZoneX(value, width: proxy.size.width, isPercent: isPercent), y: 14)
@@ -471,7 +472,7 @@ struct CapacityView: View {
                         .padding(.vertical, 9)
                         .background {
                             Capsule()
-                                .fill(windowDays == days ? Color.white.opacity(0.15) : Color.white.opacity(0.035))
+                                .fill(windowDays == days ? Color.inraText.opacity(0.15) : Color.inraText.opacity(0.05))
                         }
                 }
                 .buttonStyle(.plain)

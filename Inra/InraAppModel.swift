@@ -344,7 +344,8 @@ final class InraAppModel: ObservableObject {
             let hrv = try db.fetchHealthSamples(kind: "hrv_sdnn", from: start, to: now)
             let rhr = try db.fetchHealthSamples(kind: "resting_heart_rate", from: start, to: now)
             let sleep = try db.fetchHealthSamples(kind: "sleep_analysis", from: start, to: now)
-            recovery = RecoveryEngine.assess(
+            let previousRecovery = recovery
+            var nextRecovery = RecoveryEngine.assess(
                 hrvSamples: hrv,
                 rhrSamples: rhr,
                 sleepSamples: sleep,
@@ -354,6 +355,27 @@ final class InraAppModel: ObservableObject {
                 hourlySteps: health.hourlySteps ?? [],
                 now: now
             )
+            // The battery is a continuous state, not a calendar-day value.
+            // Carrying it across 00:00 must not make it disappear or jump
+            // upward when today's step counter is back at zero.
+            if let wake = nextRecovery.wakeTime,
+               wake < today,
+               let previous = previousRecovery.bodyBatteryCurrent,
+               let candidate = nextRecovery.bodyBatteryCurrent,
+               candidate > previous {
+                nextRecovery.bodyBatteryCurrent = previous
+            }
+            if nextRecovery.bodyBatteryCurrent == nil,
+               let previous = previousRecovery.bodyBatteryCurrent {
+                nextRecovery.bodyBatteryMorning = previousRecovery.bodyBatteryMorning
+                nextRecovery.bodyBatteryCurrent = previous
+                nextRecovery.batteryAwakeHours = previousRecovery.batteryAwakeHours
+                nextRecovery.batterySteps = previousRecovery.batterySteps
+                nextRecovery.batteryTodayTSS = previousRecovery.batteryTodayTSS
+                nextRecovery.wakeTime = previousRecovery.wakeTime
+                nextRecovery.lastNightSleepSeconds = previousRecovery.lastNightSleepSeconds
+            }
+            recovery = nextRecovery
             trendData = RecoveryEngine.trends(
                 hrvSamples: hrv,
                 rhrSamples: rhr,

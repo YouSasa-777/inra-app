@@ -48,6 +48,7 @@ private struct CapacityRideListCard: View {
                     }
                     NavigationLink {
                         RideDetailView(ride: ride)
+                            .inraModuleDetailTheme(kind: .recentRide)
                     } label: {
                         HStack(alignment: .center, spacing: 10) {
                             VStack(alignment: .leading, spacing: 3) {
@@ -1061,7 +1062,7 @@ struct StepsDetailView: View {
                                 .foregroundStyle(Color.inraSecondaryText)
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—")
+                            Text("\(Int((model.health.stepsToday ?? 0).rounded()).formatted())")
                                 .font(.system(size: 52, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)

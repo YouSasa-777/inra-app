@@ -32,10 +32,11 @@ struct M2SnapshotTests {
         fresh.hrv = HealthMetric(value: 61, unit: "ms", date: now)
         fresh.stepsToday = 300
 
-        // A new calendar day must not carry yesterday's step total or "last night" sleep.
+        // A new calendar day starts at zero steps, but the most recent sleep
+        // remains the valid "last sleep" until a newer sleep is recorded.
         let crossedDay = fresh.fillingMissing(from: cached, cachedAt: yesterday, now: now)
         check(crossedDay.stepsToday == 300, "fresh steps win over yesterday's steps")
-        check(crossedDay.sleepSeconds == nil, "yesterday's sleep is dropped on a new day")
+        check(crossedDay.sleepSeconds == 36_000, "yesterday's sleep remains the most recent sleep on a new day")
         check(crossedDay.hrv?.value == 61, "fresh HRV wins")
         check(crossedDay.restingHeartRate?.value == 55, "yesterday's latest RHR is still a dated reading")
         check(crossedDay.latestWorkout?.title == "骑行", "yesterday's latest workout is still dated history")
@@ -48,9 +49,18 @@ struct M2SnapshotTests {
         check(sameDay.restingHeartRate?.value == 55, "same-day RHR may fill a missing field")
         check(sameDay.hourlySteps?.first?.count == 1_234, "same-day hourly step buckets may fill a missing field")
 
-        // No cache timestamp is treated as untrusted for day-scoped values.
+        // A fresh new-day snapshot with no step samples normalizes to zero,
+        // while the previous night's sleep remains available as the latest sleep.
+        var emptyNewDay = HealthSnapshot.empty
+        emptyNewDay.stepsToday = nil
+        let zeroStepDay = emptyNewDay.fillingMissing(from: cached, cachedAt: yesterday, now: now)
+        check(zeroStepDay.stepsToday == 0, "a new day with no steps normalizes to zero, not nil")
+        check(zeroStepDay.sleepSeconds == 36_000, "a new day keeps the latest sleep")
+
+        // No cache timestamp cannot supply today's step buckets, but sleep is
+        // still the most recent completed sleep rather than a "today" value.
         let noTimestamp = fresh.fillingMissing(from: cached, cachedAt: nil, now: now)
-        check(noTimestamp.sleepSeconds == nil, "cache without a timestamp must not supply sleep")
+        check(noTimestamp.sleepSeconds == 36_000, "cache without a timestamp may still supply the latest sleep")
         check(noTimestamp.hourlySteps == nil, "cache without a timestamp must not supply hourly steps")
 
         let key = "inra.health_snapshot_cache.v1"
@@ -61,8 +71,8 @@ struct M2SnapshotTests {
             print("FAILED: stale cache with persistent readings should still load")
             exit(1)
         }
-        check(stale.snapshot.stepsToday == nil, "cache load drops yesterday's steps")
-        check(stale.snapshot.sleepSeconds == nil, "cache load drops yesterday's sleep")
+        check(stale.snapshot.stepsToday == 0, "cache load resets yesterday's steps to zero")
+        check(stale.snapshot.sleepSeconds == 36_000, "cache load keeps the most recent sleep")
         check(stale.snapshot.hrv?.value == 42, "cache load keeps dated HRV")
         check(stale.updatedAt == yesterday, "cache load preserves original snapshot timestamp")
 

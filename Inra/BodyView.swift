@@ -242,7 +242,7 @@ struct BodyView: View {
     }
 
     private var stepsValue: String {
-        model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—"
+        "\(Int((model.health.stepsToday ?? 0).rounded()).formatted())"
     }
 
     private func latestWorkoutCard(_ workout: HealthWorkoutSummary) -> some View {

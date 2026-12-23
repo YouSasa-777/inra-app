@@ -209,12 +209,12 @@ struct HealthSnapshot: Equatable, Codable {
         return merged
     }
 
-    /// Steps are a today-only total and sleep means "last night". Neither may
-    /// be carried into a new calendar day from yesterday's dashboard cache.
+    /// The step total belongs to today, so a new calendar day starts at zero.
+    /// Sleep is different: it means the most recent completed sleep, which is
+    /// still valid data after midnight until a newer sleep is recorded.
     func clearingDayScopedValues() -> HealthSnapshot {
         var copy = self
-        copy.stepsToday = nil
-        copy.sleepSeconds = nil
+        copy.stepsToday = 0
         copy.hourlySteps = nil
         return copy
     }

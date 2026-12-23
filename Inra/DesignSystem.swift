@@ -39,6 +39,24 @@ extension Color {
     static let inraHeroBase = Color(red: 0.042, green: 0.034, blue: 0.060)
     static let inraRoseLight = Color(red: 0.98, green: 0.20, blue: 0.40)
     static let inraVioletLight = Color(red: 0.44, green: 0.25, blue: 0.97)
+
+    /// Activity metrics keep their Apple-style hues on dark cards. On a light
+    /// module surface the same hue is darkened to stay legible against white.
+    func inraAdaptiveInk(for colorScheme: ColorScheme) -> Color {
+        guard colorScheme == .light else { return self }
+        let ui = UIColor(self)
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        guard ui.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else {
+            return self
+        }
+        let ink = UIColor(
+            hue: hue,
+            saturation: min(1, saturation),
+            brightness: min(brightness * 0.55, 0.48),
+            alpha: alpha
+        )
+        return Color(uiColor: ink)
+    }
 }
 
 private struct InraModuleDetailTintKey: EnvironmentKey {
@@ -47,6 +65,10 @@ private struct InraModuleDetailTintKey: EnvironmentKey {
 
 private struct InraModuleDetailBackgroundKey: EnvironmentKey {
     static let defaultValue: Color? = nil
+}
+
+private struct InraModuleDetailSurfaceIsLightKey: EnvironmentKey {
+    static let defaultValue: Bool = false
 }
 
 extension EnvironmentValues {
@@ -58,6 +80,14 @@ extension EnvironmentValues {
     var inraModuleDetailBackground: Color? {
         get { self[InraModuleDetailBackgroundKey.self] }
         set { self[InraModuleDetailBackgroundKey.self] = newValue }
+    }
+
+    /// Whether this module has an explicitly chosen light background. The
+    /// activity detail page keeps its dark hero/map chrome, so only its cards
+    /// should switch their text to the light-surface palette.
+    var inraModuleDetailSurfaceIsLight: Bool {
+        get { self[InraModuleDetailSurfaceIsLightKey.self] }
+        set { self[InraModuleDetailSurfaceIsLightKey.self] = newValue }
     }
 }
 
@@ -83,6 +113,7 @@ private struct InraModuleDetailThemeModifier: ViewModifier {
             content
                 .environment(\.inraModuleDetailTint, tint)
                 .environment(\.inraModuleDetailBackground, background)
+                .environment(\.inraModuleDetailSurfaceIsLight, light)
                 .environment(\.colorScheme, light ? .light : .dark)
                 .tint(tint)
                 .accentColor(tint)
@@ -92,12 +123,14 @@ private struct InraModuleDetailThemeModifier: ViewModifier {
             content
                 .environment(\.inraModuleDetailTint, tint)
                 .environment(\.inraModuleDetailBackground, Color(uiColor: UIColor(hex: 0x050506)))
+                .environment(\.inraModuleDetailSurfaceIsLight, false)
                 .tint(tint)
                 .accentColor(tint)
         } else {
             content
                 .environment(\.inraModuleDetailTint, tint)
                 .environment(\.inraModuleDetailBackground, nil)
+                .environment(\.inraModuleDetailSurfaceIsLight, false)
                 .tint(tint)
                 .accentColor(tint)
         }

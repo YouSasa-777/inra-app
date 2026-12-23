@@ -69,7 +69,7 @@ struct TrainingView: View {
                         Capsule()
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.82), Color.white.opacity(0.15)],
+                                    colors: [Color.inraText.opacity(0.82), Color.inraText.opacity(0.15)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 ),
@@ -111,6 +111,7 @@ struct TrainingView: View {
                     .inraModuleDetailTheme(kind: .recentRide)
             } label: {
                 RideSummaryCard(ride: ride)
+                    .inraModuleDetailTheme(kind: .recentRide)
             }
             .buttonStyle(.plain)
         case .appleWorkout(let workout):
@@ -119,6 +120,7 @@ struct TrainingView: View {
                     .inraModuleDetailTheme(kind: .appleWorkout)
             } label: {
                 RecentHealthWorkoutCard(workout: workout)
+                    .inraModuleDetailTheme(kind: .appleWorkout)
             }
             .buttonStyle(.plain)
         }
@@ -306,15 +308,17 @@ private enum ActivityPreviewPalette {
 
 private struct RecentHealthWorkoutCard: View {
     let workout: HealthWorkoutSummary
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.inraModuleDetailTint) private var moduleTint
 
     var body: some View {
-        let tint = ActivityPreviewPalette.tint(forTitle: workout.title)
+        let tint = (moduleTint ?? ActivityPreviewPalette.tint(forTitle: workout.title)).inraAdaptiveInk(for: colorScheme)
         return InraCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(ActivityPreviewPalette.timeText(workout.start))
                     .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(Color.inraText)
 
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: ActivityPreviewPalette.icon(forTitle: workout.title))
@@ -325,13 +329,13 @@ private struct RecentHealthWorkoutCard: View {
                         .accessibilityHidden(true)
                     Text(workout.title)
                         .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.32))
+                        .foregroundStyle(Color.inraTertiaryText)
                         .accessibilityHidden(true)
                 }
 
@@ -359,32 +363,35 @@ private struct RecentHealthWorkoutCard: View {
 /// One ride card, shared by Today and Training.
 struct RideSummaryCard: View {
     let ride: RideSummary
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.inraModuleDetailTint) private var moduleTint
 
     var body: some View {
-        InraCard {
+        let distanceTint = (moduleTint ?? ActivityPreviewPalette.distance).inraAdaptiveInk(for: colorScheme)
+        return InraCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(ActivityPreviewPalette.timeText(ride.startAt))
                     .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(Color.inraText)
 
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: ride.isIndoor ? "figure.indoor.cycle" : "figure.outdoor.cycle")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(ActivityPreviewPalette.distance)
+                        .foregroundStyle(distanceTint)
                         .frame(width: 36, height: 36)
-                        .background(ActivityPreviewPalette.distance.opacity(0.15), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .background(distanceTint.opacity(0.15), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         .accessibilityHidden(true)
                     Text(ride.displayTitle)
                         .font(.system(size: 21, weight: .semibold))
                         .tracking(-0.2)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.32))
+                        .foregroundStyle(Color.inraTertiaryText)
                         .accessibilityHidden(true)
                 }
 
@@ -403,19 +410,20 @@ struct RideSummaryCard: View {
 struct RideStatBlock: View {
     let value: String
     let label: String
-    var valueColor: Color = Color.white
+    var valueColor: Color = Color.inraText
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(value)
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(valueColor)
+                .foregroundStyle(valueColor.inraAdaptiveInk(for: colorScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.68)
             Text(label)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.55))
+                .foregroundStyle(Color.inraSecondaryText)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -447,6 +455,9 @@ struct RideDetailView: View {
     @State private var rideScrollMinY: CGFloat = 0
     @State private var rideScrollRestMinY: CGFloat?
     @State private var rideMapPullArmed = true
+    @Environment(\.inraModuleDetailBackground) private var moduleDetailBackground
+    @Environment(\.inraModuleDetailSurfaceIsLight) private var moduleDetailSurfaceIsLight
+    @Environment(\.inraModuleDetailTint) private var moduleDetailTint
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -520,7 +531,7 @@ struct RideDetailView: View {
                     openMapEditor()
                 } label: {
                     Image(systemName: "map")
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                 }
                 .accessibilityLabel("打开地图")
                 Button {
@@ -530,14 +541,14 @@ struct RideDetailView: View {
                         if isRideSyncBusy {
                             ProgressView()
                                 .controlSize(.mini)
-                                .tint(Color.white)
+                                .tint(Color.inraText)
                         } else {
                             Image(systemName: isHealthSynced ? "checkmark.circle.fill" : "arrow.triangle.2.circlepath.circle")
-                                .foregroundStyle(isHealthSynced ? Color(red: 0.741, green: 0.992, blue: 0.310) : Color.white)
+                                .foregroundStyle(isHealthSynced ? Color(red: 0.741, green: 0.992, blue: 0.310) : Color.inraText)
                         }
                         Text(syncToolbarLabel)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(isHealthSynced ? Color(red: 0.741, green: 0.992, blue: 0.310) : Color.white)
+                            .foregroundStyle(isHealthSynced ? Color(red: 0.741, green: 0.992, blue: 0.310) : Color.inraText)
                     }
                 }
                 .disabled(isRideSyncBusy || model.isWritingBack)
@@ -546,19 +557,19 @@ struct RideDetailView: View {
                     showConfiguration = true
                 } label: {
                     Image(systemName: "slider.horizontal.3")
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                 }
                 .accessibilityLabel("选择显示的数据和卡片")
                 Button {
                     showShareOptions = true
                 } label: {
                     Image(systemName: "square.and.arrow.up")
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                 }
                 .accessibilityLabel("分享长图")
             }
         }
-        .tint(Color.white)
+        .tint(Color.inraText)
         .environment(\.colorScheme, .dark)
         .alert("重新写回 Apple 健康？", isPresented: $showRewriteConfirmation) {
             Button("重新写回", role: .destructive) {
@@ -583,6 +594,8 @@ struct RideDetailView: View {
         }
         .sheet(isPresented: $showConfiguration) {
             RideDetailSettingsSheet(preferences: $preferences)
+                .environment(\.inraModuleDetailBackground, nil)
+                .environment(\.inraModuleDetailSurfaceIsLight, false)
         }
         .sheet(isPresented: $showShareOptions) {
             RideShareOptionsSheet(
@@ -592,6 +605,8 @@ struct RideDetailView: View {
                 preferences: preferences,
                 mapImage: mapImage
             )
+            .environment(\.inraModuleDetailBackground, nil)
+            .environment(\.inraModuleDetailSurfaceIsLight, false)
         }
         .sheet(isPresented: $showZoneSettings) {
             RideZoneSettingsSheet(
@@ -603,6 +618,8 @@ struct RideDetailView: View {
                 focus: zoneSettingsFocus
             )
             .environment(\.colorScheme, .dark)
+            .environment(\.inraModuleDetailBackground, nil)
+            .environment(\.inraModuleDetailSurfaceIsLight, false)
         }
         .fullScreenCover(isPresented: $showMapEditor) {
             if let currentMapRegion {
@@ -616,6 +633,8 @@ struct RideDetailView: View {
                     Task { await loadMapImage() }
                 }
                 .environment(\.colorScheme, .dark)
+                .environment(\.inraModuleDetailBackground, nil)
+                .environment(\.inraModuleDetailSurfaceIsLight, false)
             } else {
                 Color.black.ignoresSafeArea()
             }
@@ -663,7 +682,7 @@ struct RideDetailView: View {
                         Text("下拉展开地图")
                     }
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.58))
+                    .foregroundStyle(Color.inraText.opacity(0.58))
                 }
                 .buttonStyle(.plain)
                 .padding(.bottom, 4)
@@ -671,7 +690,7 @@ struct RideDetailView: View {
             }
             Text(ride.displayTitle)
                 .font(.system(size: 32, weight: .bold))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(Color.inraText)
             Text(distanceLineText)
                 .font(.system(size: 40, weight: .semibold, design: .rounded))
                 .monospacedDigit()
@@ -681,7 +700,7 @@ struct RideDetailView: View {
             Text(dateRangeText)
                 .font(.system(size: 15, weight: .regular))
                 .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.54))
+                .foregroundStyle(Color.inraText.opacity(0.54))
                 .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -765,8 +784,8 @@ struct RideDetailView: View {
 
     private var rpeCard: some View {
         let rpe = model.workoutRPEs[WorkoutRPEStore.rideKey(ride.id)]
-        let accent = rpe.map { RideEffortVisuals.accent(for: $0) } ?? Color.white
-        let disc = rpe == nil ? Color.white.opacity(0.16) : accent.opacity(0.28)
+        let accent = rpe.map { RideEffortVisuals.accent(for: $0) } ?? Color.inraText
+        let disc = rpe == nil ? Color.inraText.opacity(0.16) : accent.opacity(0.28)
         return Button {
             showRPE = true
         } label: {
@@ -774,10 +793,10 @@ struct RideDetailView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("耗能")
                         .font(.system(size: 15, weight: .regular))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                     Image(systemName: "plusminus")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.38))
+                        .foregroundStyle(Color.inraText.opacity(0.38))
                     Spacer(minLength: 0)
                 }
                 if let rpe {
@@ -800,7 +819,7 @@ struct RideDetailView: View {
                     HStack(alignment: .bottom, spacing: 10) {
                         Text("未评级")
                             .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.58))
+                            .foregroundStyle(Color.inraText.opacity(0.58))
                         Spacer(minLength: 8)
                         RideEffortMeterView(fillFraction: 0, tint: accent)
                             .frame(width: 54, height: 27.3)
@@ -811,9 +830,10 @@ struct RideDetailView: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                Color.inraModuleCard,
+                moduleDetailBackground ?? Color.inraModuleCard,
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
+            .environment(\.colorScheme, moduleDetailSurfaceIsLight ? .light : .dark)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -858,10 +878,10 @@ struct RideDetailView: View {
             HStack(spacing: 6) {
                 Text("体能训练详细信息")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(Color.inraText)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.5))
+                    .foregroundStyle(Color.inraText.opacity(0.5))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 4)
@@ -936,7 +956,7 @@ struct RideDetailView: View {
                 if selected.isEmpty {
                     Text("在右上角设置里选择要显示的图表指标。")
                         .font(.system(size: 15))
-                        .foregroundStyle(Color.white.opacity(0.58))
+                        .foregroundStyle(Color.inraText.opacity(0.58))
                 } else {
                     RideMultiSeriesCurveChart(metrics: selected, series: analysis.series)
                 }
@@ -958,11 +978,11 @@ struct RideDetailView: View {
                 if let detail {
                     Text("\(detail.records.count) 个 record · \(detail.laps.count) 个 lap")
                         .font(.system(size: 17, weight: .regular))
-                        .foregroundStyle(Color.white.opacity(0.88))
+                        .foregroundStyle(Color.inraText.opacity(0.88))
                     if let first = detail.records.first, let last = detail.records.last {
                         Text("\(InraFormat.shortDate(first.timestamp)) – \(InraFormat.shortDate(last.timestamp))")
                             .font(.system(size: 15, weight: .regular))
-                            .foregroundStyle(Color.white.opacity(0.56))
+                            .foregroundStyle(Color.inraText.opacity(0.56))
                     }
                     HStack(spacing: 8) {
                         NavigationLink {
@@ -1025,7 +1045,7 @@ struct RideDetailView: View {
             } label: {
                 Label("数据来源", systemImage: "doc.text.magnifyingglass")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(Color.inraText)
             }
             .tint(Color.inraSecondaryText)
         }
@@ -1036,7 +1056,7 @@ struct RideDetailView: View {
             Text(title)
         }
         .font(.caption.weight(.semibold))
-        .foregroundStyle(Color.inraAccent)
+                            .foregroundStyle(moduleDetailTint ?? Color.inraAccent)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Color.inraField, in: Capsule())
@@ -1048,16 +1068,16 @@ struct RideDetailView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Apple 健康")
                         .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Image(systemName: "heart.text.square.fill")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.inraAccent)
+                        .foregroundStyle(moduleDetailTint ?? Color.inraAccent)
                         .accessibilityHidden(true)
                 }
                 Text(writebackText)
                     .font(.system(size: 15, weight: .regular))
-                    .foregroundStyle(Color.white.opacity(0.6))
+                    .foregroundStyle(Color.inraText.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if model.writebackRideID == ride.id, !model.writebackMessage.isEmpty {
@@ -1088,7 +1108,7 @@ struct RideDetailView: View {
                 } else {
                     Label("已写入 Apple 健康", systemImage: "checkmark.circle.fill")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.inraAccent)
+                        .foregroundStyle(moduleDetailTint ?? Color.inraAccent)
                         .padding(.top, 2)
                     Button("重新写回 Apple 健康…") {
                         showRewriteConfirmation = true
@@ -1135,16 +1155,17 @@ struct RideMetricView: View {
     let title: String
     let value: String
     var valueColor: Color = Color.inraText
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(Color.white.opacity(0.58))
+                .foregroundStyle(Color.inraText.opacity(0.58))
             Text(value)
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(valueColor)
+                .foregroundStyle(valueColor.inraAdaptiveInk(for: colorScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.58)
         }
@@ -1516,6 +1537,7 @@ struct RideTimeSeriesCapsuleChart: View {
     let buckets: [RideTimeBucket]
     var allowsScrub: Bool = true
     @State private var selectedIndex: Int?
+    @Environment(\.colorScheme) private var colorScheme
 
     private var selectedBucket: RideTimeBucket? {
         guard let selectedIndex, buckets.indices.contains(selectedIndex) else { return nil }
@@ -1528,19 +1550,19 @@ struct RideTimeSeriesCapsuleChart: View {
                 Circle().fill(metric.color).frame(width: 7, height: 7)
                 Text(metric.title)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(Color.inraText)
                 Spacer(minLength: 6)
                 if let selectedBucket {
                     Text("\(Self.timeText(selectedBucket.date)) · \(Self.valueText(selectedBucket.value, metric: metric))")
                         .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(metric.color)
+                        .foregroundStyle(metric.color.inraAdaptiveInk(for: colorScheme))
                 } else {
                     let average = buckets.isEmpty ? 0 : buckets.map(\.value).reduce(0, +) / Double(buckets.count)
                     Text("平均 \(Self.valueText(average, metric: metric))")
                         .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(Color.white.opacity(0.56))
+                        .foregroundStyle(Color.inraText.opacity(0.56))
                 }
             }
             GeometryReader { proxy in
@@ -1574,7 +1596,7 @@ struct RideTimeSeriesCapsuleChart: View {
                             if selectedIndex == index {
                                 context.stroke(
                                     Path(roundedRect: rect.insetBy(dx: -1.2, dy: -1.2), cornerRadius: barWidth / 2 + 1.2),
-                                    with: .color(Color.white.opacity(0.8)),
+                                    with: .color(Color.inraText.opacity(0.8)),
                                     style: StrokeStyle(lineWidth: 1)
                                 )
                             }
@@ -1593,7 +1615,7 @@ struct RideTimeSeriesCapsuleChart: View {
                             context.draw(
                                 Text(formatter.string(from: date))
                                     .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(Color.white.opacity(0.4)),
+                                    .foregroundColor(Color.inraText.opacity(0.4)),
                                 at: CGPoint(x: x, y: size.height - 7),
                                 anchor: anchor
                             )
@@ -1647,6 +1669,7 @@ struct RideTimeSeriesCapsuleChart: View {
 struct RideHRPowerScatterChart: View {
     let points: [RideHRPowerPoint]
     var allowsInteraction: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { proxy in
@@ -1686,7 +1709,7 @@ struct RideHRPowerScatterChart: View {
                         context.draw(
                             Text("\(Int(value.rounded()))")
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(Color.white.opacity(0.4)),
+                                .foregroundColor(Color.inraText.opacity(0.4)),
                             at: CGPoint(x: plot.minX - 5, y: yy),
                             anchor: .trailing
                         )
@@ -1697,7 +1720,7 @@ struct RideHRPowerScatterChart: View {
                         context.draw(
                             Text("\(Int(value.rounded()))W")
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(Color.white.opacity(0.4)),
+                                .foregroundColor(Color.inraText.opacity(0.4)),
                             at: CGPoint(x: xx, y: size.height - 8),
                             anchor: index == 0 ? .leading : (index == 2 ? .trailing : .center)
                         )
@@ -1740,9 +1763,9 @@ struct RideHRPowerScatterChart: View {
                     Spacer()
                     HStack(spacing: 14) {
                         Label("前半段", systemImage: "circle.fill")
-                            .foregroundStyle(Color(red: 0.698, green: 0.455, blue: 0.984))
+                            .foregroundStyle(Color(red: 0.698, green: 0.455, blue: 0.984).inraAdaptiveInk(for: colorScheme))
                         Label("后半段", systemImage: "circle.fill")
-                            .foregroundStyle(Color(red: 0.918, green: 0.298, blue: 0.184))
+                            .foregroundStyle(Color(red: 0.918, green: 0.298, blue: 0.184).inraAdaptiveInk(for: colorScheme))
                         Spacer()
                     }
                     .font(.caption2)
@@ -1760,6 +1783,7 @@ struct RideHRPowerScatterChart: View {
 struct RidePowerCurveView: View {
     let points: [RidePowerCurvePoint]
     @State private var selectedIndex: Int?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let maximum = max(points.map(\.watts).max() ?? 1, 1)
@@ -1767,18 +1791,18 @@ struct RidePowerCurveView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("最佳平均功率")
                     .font(.system(size: 15, weight: .regular))
-                    .foregroundStyle(Color.white.opacity(0.58))
+                    .foregroundStyle(Color.inraText.opacity(0.58))
                 Spacer(minLength: 8)
                 if let selectedIndex, points.indices.contains(selectedIndex) {
                     Text("\(points[selectedIndex].label) · \(Int(points[selectedIndex].watts.rounded())) W")
                         .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(Color(red: 0.741, green: 0.992, blue: 0.310))
+                        .foregroundStyle(Color(red: 0.741, green: 0.992, blue: 0.310).inraAdaptiveInk(for: colorScheme))
                 } else {
                     Text("峰值 \(Int(maximum.rounded())) W")
                         .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(Color.white.opacity(0.58))
+                        .foregroundStyle(Color.inraText.opacity(0.58))
                 }
             }
 
@@ -1810,7 +1834,7 @@ struct RidePowerCurveView: View {
                         if selectedIndex == index {
                             context.stroke(
                                 Path(roundedRect: rect.insetBy(dx: -1.2, dy: -1.2), cornerRadius: barWidth / 2 + 1.2),
-                                with: .color(Color.white.opacity(0.8)),
+                                with: .color(Color.inraText.opacity(0.8)),
                                 style: StrokeStyle(lineWidth: 1.1)
                             )
                         }
@@ -1821,7 +1845,7 @@ struct RidePowerCurveView: View {
                         context.draw(
                             Text(points[index].label)
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(Color.white.opacity(0.52)),
+                                .foregroundColor(Color.inraText.opacity(0.52)),
                             at: CGPoint(x: cx, y: size.height - 7),
                             anchor: index == 0 ? .leading : .center
                         )
@@ -1847,6 +1871,7 @@ struct RidePowerCurveView: View {
 }
 struct RideDecouplingCard: View {
     let analysis: RidePerformanceAnalysis
+    @Environment(\.colorScheme) private var colorScheme
 
     private func signedPercent(_ value: Double?) -> String {
         guard let value else { return "—" }
@@ -1866,7 +1891,7 @@ struct RideDecouplingCard: View {
                 }
                 Text("前半 / 后半各取平均功率与平均心率。解耦 =（前半效率 ÷ 后半效率 − 1）× 100%，正值表示后半效率下降；漂移为后半心率相对前半的变化。")
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.white.opacity(0.42))
+                    .foregroundStyle(Color.inraText.opacity(0.42))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1876,11 +1901,11 @@ struct RideDecouplingCard: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(Color.white.opacity(0.58))
+                .foregroundStyle(Color.inraText.opacity(0.58))
             Text(value)
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(color)
+                .foregroundStyle(color.inraAdaptiveInk(for: colorScheme))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1945,7 +1970,7 @@ struct RideDetailSettingsSheet: View {
                                     }
                                 }
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color.white.opacity(0.62))
+                                .foregroundStyle(Color.inraText.opacity(0.62))
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("调整\(kind.title)图顺序")
                                 Toggle(isOn: zoneChartVisibilityBinding(kind)) {
@@ -2117,7 +2142,7 @@ struct RideShareOptionsSheet: View {
                             .resizable()
                             .scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.inraText.opacity(0.16), lineWidth: 0.6))
                         Button("分享这张长图") {
                             showSystemShare = true
                         }
@@ -2241,7 +2266,7 @@ struct RideShareLongImage: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(metric.title)
                                         .font(.system(size: 15, weight: .regular))
-                                        .foregroundStyle(Color.white.opacity(0.58))
+                                        .foregroundStyle(Color.inraText.opacity(0.58))
                                     Text(metric.value(for: ride))
                                         .font(.system(size: 28, weight: .semibold, design: .rounded))
                                         .monospacedDigit()
@@ -2270,11 +2295,11 @@ struct RideShareLongImage: View {
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text("sRPE")
                                     .font(.system(size: 13))
-                                    .foregroundStyle(Color.white.opacity(0.5))
+                                    .foregroundStyle(Color.inraText.opacity(0.5))
                                 Text("\(rpeLoad)")
                                     .font(.system(size: 26, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
-                                    .foregroundStyle(Color.white)
+                                    .foregroundStyle(Color.inraText)
                             }
                         }
                     }
@@ -2308,17 +2333,17 @@ struct RideShareLongImage: View {
                     shareBlock(title: "数据来源") {
                         Text("iGPSPORT \(ride.sourceRideId) · 原始 FIT 已保存在本机")
                             .font(.system(size: 15))
-                            .foregroundStyle(Color.white.opacity(0.6))
+                            .foregroundStyle(Color.inraText.opacity(0.6))
                     }
                 }
                 HStack {
                     Text("Inra · 运动详情")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.35))
+                        .foregroundStyle(Color.inraText.opacity(0.35))
                     Spacer()
                     Text(InraFormat.shortDate(Date()))
                         .font(.system(size: 12))
-                        .foregroundStyle(Color.white.opacity(0.35))
+                        .foregroundStyle(Color.inraText.opacity(0.35))
                 }
             }
             .padding(16)
@@ -2338,7 +2363,7 @@ struct RideShareLongImage: View {
             Text(dateRangeText)
                 .font(.system(size: 15, weight: .regular))
                 .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.56))
+                .foregroundStyle(Color.inraText.opacity(0.56))
                 .padding(.top, 2)
         }
         .padding(.horizontal, 4)
@@ -2364,7 +2389,7 @@ struct RideShareLongImage: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(Color.white.opacity(0.58))
+                .foregroundStyle(Color.inraText.opacity(0.58))
             Text(value)
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .monospacedDigit()
@@ -2396,6 +2421,8 @@ struct InraActivityView: UIViewControllerRepresentable {
 
 struct RideAppleCard<Content: View>: View {
     let content: Content
+    @Environment(\.inraModuleDetailBackground) private var moduleDetailBackground
+    @Environment(\.inraModuleDetailSurfaceIsLight) private var moduleDetailSurfaceIsLight
 
     init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -2406,9 +2433,10 @@ struct RideAppleCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
             .background(
-                Color.inraModuleCard,
+                moduleDetailBackground ?? Color.inraModuleCard,
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
+            .environment(\.colorScheme, moduleDetailSurfaceIsLight ? .light : .dark)
     }
 }
 
@@ -2418,7 +2446,7 @@ struct RideAppleSectionTitle: View {
     var body: some View {
         Text(title)
             .font(.system(size: 24, weight: .bold))
-            .foregroundStyle(Color.white)
+            .foregroundStyle(Color.inraText)
     }
 }
 
@@ -2484,11 +2512,11 @@ struct RideMultiSeriesCurveChart: View {
                         Circle().fill(metric.color).frame(width: 8, height: 8)
                         Text(metric.title)
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(Color.inraText)
                         Spacer(minLength: 3)
                         Text(averageText(metric))
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.46))
+                            .foregroundStyle(Color.inraText.opacity(0.46))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
@@ -2511,7 +2539,7 @@ struct RideMultiSeriesCurveChart: View {
                             var line = Path()
                             line.move(to: CGPoint(x: plot.minX, y: yy))
                             line.addLine(to: CGPoint(x: plot.maxX, y: yy))
-                            context.stroke(line, with: .color(Color.white.opacity(0.09)), style: StrokeStyle(lineWidth: 0.6))
+                            context.stroke(line, with: .color(Color.inraText.opacity(0.09)), style: StrokeStyle(lineWidth: 0.6))
                         }
 
                         func xFor(_ date: Date) -> CGFloat {
@@ -2552,7 +2580,7 @@ struct RideMultiSeriesCurveChart: View {
                             var guide = Path()
                             guide.move(to: CGPoint(x: xx, y: plot.minY))
                             guide.addLine(to: CGPoint(x: xx, y: plot.maxY))
-                            context.stroke(guide, with: .color(Color.white.opacity(0.34)), style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
+                            context.stroke(guide, with: .color(Color.inraText.opacity(0.34)), style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
                         }
 
                         let formatter = DateFormatter()
@@ -2567,7 +2595,7 @@ struct RideMultiSeriesCurveChart: View {
                             context.draw(
                                 Text(formatter.string(from: date))
                                     .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(Color.white.opacity(0.42)),
+                                    .foregroundColor(Color.inraText.opacity(0.42)),
                                 at: CGPoint(x: xx, y: size.height - 5),
                                 anchor: anchor
                             )
@@ -2595,13 +2623,13 @@ struct RideMultiSeriesCurveChart: View {
                 Text("\(timeText(selectedDate)) · " + selectedReadings.map { "\($0.0.title) \(valueText($0.1, metric: $0.0))" }.joined(separator: " · "))
                     .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(Color.white.opacity(0.76))
+                    .foregroundStyle(Color.inraText.opacity(0.76))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             } else {
                 Text("同一时间轴 · 各指标按自身范围归一化叠加")
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.white.opacity(0.4))
+                    .foregroundStyle(Color.inraText.opacity(0.4))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -2755,7 +2783,7 @@ enum RideMapSnapshotter {
                 let dot = UIBezierPath(ovalIn: CGRect(x: point.x - 11, y: point.y - 11, width: 22, height: 22))
                 lime.setFill()
                 dot.fill()
-                UIColor.white.withAlphaComponent(0.9).setStroke()
+                UIColor.inraText.withAlphaComponent(0.9).setStroke()
                 dot.lineWidth = 4
                 dot.stroke()
             }
@@ -3391,6 +3419,7 @@ struct RideZoneChartCard: View {
     let axis: RideChartXAxis
     let onAxisChange: (RideChartXAxis) -> Void
     let onEditZones: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     private var zoneCount: Int { max(boundaries.count + 1, 1) }
 
@@ -3400,13 +3429,13 @@ struct RideZoneChartCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(kind.title)
                         .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     if data.maximum > 0 {
                         Text(kind.formatValue(data.maximum))
                             .font(.system(size: 15, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(Color.white.opacity(0.55))
+                            .foregroundStyle(Color.inraText.opacity(0.55))
                     }
                 }
 
@@ -3417,15 +3446,15 @@ struct RideZoneChartCard: View {
                         } label: {
                             Text(option.title)
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(axis == option ? Color.white : Color.white.opacity(0.5))
+                                .foregroundStyle(axis == option ? Color.inraText : Color.inraText.opacity(0.5))
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 5)
                                 .background(
-                                    axis == option ? Color.white.opacity(0.16) : Color.clear,
+                                    axis == option ? Color.inraText.opacity(0.16) : Color.clear,
                                     in: Capsule()
                                 )
                                 .overlay {
-                                    Capsule().strokeBorder(Color.white.opacity(axis == option ? 0 : 0.12), lineWidth: 0.6)
+                                    Capsule().strokeBorder(Color.inraText.opacity(axis == option ? 0 : 0.12), lineWidth: 0.6)
                                 }
                         }
                         .buttonStyle(.plain)
@@ -3437,7 +3466,7 @@ struct RideZoneChartCard: View {
                     } label: {
                         Label("区间设置", systemImage: "slider.horizontal.3")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.68))
+                            .foregroundStyle(Color.inraText.opacity(0.68))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("自定义\(kind.title)区间")
@@ -3446,14 +3475,14 @@ struct RideZoneChartCard: View {
                 if data.points.isEmpty {
                     Text(axis == .distance ? "这条记录里没有可用的路程数据。" : "这条记录里没有可用的\(kind.title)数据。")
                         .font(.system(size: 15))
-                        .foregroundStyle(Color.white.opacity(0.48))
+                        .foregroundStyle(Color.inraText.opacity(0.48))
                         .frame(maxWidth: .infinity, minHeight: 96, alignment: .center)
                 } else {
                     RideZoneCapsuleChart(kind: kind, data: data, boundaries: boundaries, colors: colors, axis: axis)
                     Text("平均\(kind.formatValue(data.average)) \(kind.unit)")
                         .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(kind.averageColor)
+                        .foregroundStyle(kind.averageColor.inraAdaptiveInk(for: colorScheme))
                         .padding(.top, -4)
 
                     VStack(spacing: 8) {
@@ -3465,7 +3494,7 @@ struct RideZoneChartCard: View {
 
                     Text("每个\(kind.title)区间的估计时间。")
                         .font(.system(size: 12))
-                        .foregroundStyle(Color.white.opacity(0.4))
+                        .foregroundStyle(Color.inraText.opacity(0.4))
                         .padding(.top, 1)
                 }
             }
@@ -3473,12 +3502,13 @@ struct RideZoneChartCard: View {
     }
 
     private func zoneRow(_ zone: Int) -> some View {
-        let color = colors.indices.contains(zone) ? colors[zone] : Color.white.opacity(0.4)
+        let color = colors.indices.contains(zone) ? colors[zone] : Color.inraText.opacity(0.4)
+        let ink = color.inraAdaptiveInk(for: colorScheme)
         let duration = data.zoneDurations.indices.contains(zone) ? data.zoneDurations[zone] : 0
         return HStack(spacing: 6) {
             Text("区间\(zone + 1)")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(color)
+                .foregroundStyle(ink)
                 .frame(width: 55, alignment: .leading)
             Capsule()
                 .fill(color)
@@ -3486,11 +3516,11 @@ struct RideZoneChartCard: View {
             Text(rideZoneClock(duration))
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(Color.white)
+                .foregroundStyle(Color.inraText)
             Spacer(minLength: 6)
             Text(rangeLabel(zone))
                 .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(Color.white.opacity(0.46))
+                .foregroundStyle(Color.inraText.opacity(0.46))
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
         }
@@ -3537,19 +3567,19 @@ struct RideZoneCapsuleChart: View {
                         let xx = leftPad + plotWidth * fraction
                         line.move(to: CGPoint(x: xx, y: topPad))
                         line.addLine(to: CGPoint(x: xx, y: baselineY))
-                        context.stroke(line, with: .color(Color.white.opacity(fraction == 0 ? 0.14 : 0.055)), style: StrokeStyle(lineWidth: 0.6))
+                        context.stroke(line, with: .color(Color.inraText.opacity(fraction == 0 ? 0.14 : 0.055)), style: StrokeStyle(lineWidth: 0.6))
                     }
                     var bottom = Path()
                     bottom.move(to: CGPoint(x: leftPad, y: baselineY))
                     bottom.addLine(to: CGPoint(x: leftPad + plotWidth, y: baselineY))
-                    context.stroke(bottom, with: .color(Color.white.opacity(0.18)), style: StrokeStyle(lineWidth: 0.7))
+                    context.stroke(bottom, with: .color(Color.inraText.opacity(0.18)), style: StrokeStyle(lineWidth: 0.7))
 
                     for (index, point) in data.points.enumerated() {
                         let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
                         let barHeight = max(2, plotHeight * CGFloat(min(max(point.value / maximum, 0), 1)))
                         let rect = CGRect(x: xx - barWidth / 2, y: baselineY - barHeight, width: barWidth, height: barHeight)
                         let zone = RideZoneResolver.zoneIndex(value: point.value, boundaries: boundaries)
-                        let color = colors.indices.contains(zone) ? colors[zone] : Color.white.opacity(0.35)
+                        let color = colors.indices.contains(zone) ? colors[zone] : Color.inraText.opacity(0.35)
                         let dim = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.3
                         context.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(color.opacity(dim)))
                     }
@@ -3561,7 +3591,7 @@ struct RideZoneCapsuleChart: View {
                         context.draw(
                             Text(xLabel(distance))
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(Color.white.opacity(0.42)),
+                                .foregroundColor(Color.inraText.opacity(0.42)),
                             at: CGPoint(x: xx, y: labelY),
                             anchor: anchor
                         )
@@ -3638,7 +3668,7 @@ struct RideZoneSettingsSheet: View {
                     Button("恢复默认区间") {
                         preferences = RideZonePreferences()
                     }
-                    .foregroundStyle(Color.white.opacity(0.7))
+                    .foregroundStyle(Color.inraText.opacity(0.7))
                 }
             }
             .scrollContentBackground(.hidden)
@@ -3665,7 +3695,7 @@ struct RideZoneSettingsSheet: View {
                      ? "暂未同步到 iGPSPORT 心率区间，将自动回退到储备心率。"
                      : "使用 iGPSPORT 同步的 \(syncedHeartRateBoundaries.count + 1) 个心率区间。")
                     .font(.footnote)
-                    .foregroundStyle(Color.white.opacity(0.55))
+                    .foregroundStyle(Color.inraText.opacity(0.55))
             }
             if preferences.heartRateZoneMethod == .reserve || preferences.heartRateZoneMethod == .maxHR {
                 numberField("最大心率", placeholder: ride.maxHR.map { String(format: "%.0f", $0) } ?? "190", text: textBinding(\.maxHeartRate))
@@ -3683,10 +3713,10 @@ struct RideZoneSettingsSheet: View {
             Text("当前分界：\(boundariesText(.heartRate))")
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.46))
+                .foregroundStyle(Color.inraText.opacity(0.46))
             Text("储备心率 = 静息心率 + 最大心率与静息心率之差 × 60% / 70% / 80% / 90%；LTHR 使用 81% / 89% / 93% / 99%。")
                 .font(.caption2)
-                .foregroundStyle(Color.white.opacity(0.36))
+                .foregroundStyle(Color.inraText.opacity(0.36))
         } header: {
             Text("心率区间")
         }
@@ -3704,7 +3734,7 @@ struct RideZoneSettingsSheet: View {
                      ? "暂未同步到 iGPSPORT 功率区间，将按 FTP 估算的 7 个区间。"
                      : "使用 iGPSPORT 同步的 \(syncedPowerBoundaries.count + 1) 个功率区间。")
                     .font(.footnote)
-                    .foregroundStyle(Color.white.opacity(0.55))
+                    .foregroundStyle(Color.inraText.opacity(0.55))
             }
             if preferences.powerZoneMethod == .custom {
                 TextField("例如 110,150,185,220,260,320", text: textBinding(\.customPower))
@@ -3713,7 +3743,7 @@ struct RideZoneSettingsSheet: View {
             Text("当前分界：\(boundariesText(.power))")
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.46))
+                .foregroundStyle(Color.inraText.opacity(0.46))
         } header: {
             Text("功率区间")
         }
@@ -3732,12 +3762,12 @@ struct RideZoneSettingsSheet: View {
             } else {
                 Text("使用此骑行平均速度的 70% / 85% / 100% / 115% 作为 5 个区间分界。")
                     .font(.footnote)
-                    .foregroundStyle(Color.white.opacity(0.55))
+                    .foregroundStyle(Color.inraText.opacity(0.55))
             }
             Text("当前分界：\(boundariesText(.speed))")
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.46))
+                .foregroundStyle(Color.inraText.opacity(0.46))
         } header: {
             Text("速度区间")
         } footer: {
@@ -3870,7 +3900,7 @@ struct RideMapEditorView: View {
                                 .fill(Color(red: 0.741, green: 0.992, blue: 0.310))
                                 .frame(width: 20, height: 20)
                                 .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 3))
-                                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
+                                .overlay(Circle().stroke(Color.inraText.opacity(0.8), lineWidth: 1))
                         }
                     }
                 }
@@ -3886,7 +3916,7 @@ struct RideMapEditorView: View {
                 VStack(spacing: 9) {
                     Label("拖动调整位置 · 双指缩放", systemImage: "hand.draw")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.7))
+                        .foregroundStyle(Color.inraText.opacity(0.7))
                     Button {
                         dismiss()
                     } label: {

@@ -75,8 +75,9 @@ final class HealthSummaryService {
             label: "次/分",
             days: 7
         )
-        snapshot.sleepSeconds = try? await sleepSecondsLastNight()
-        snapshot.stepsToday = try? await stepsToday()
+        snapshot.sleepSeconds = try? await sleepSecondsMostRecent()
+        // A new day with no samples yet is zero steps, not an unknown value.
+        snapshot.stepsToday = (try? await stepsToday()) ?? 0
         snapshot.hourlySteps = try? await hourlyStepsToday()
         snapshot.latestWorkout = try? await latestWorkout()
         snapshot.vo2Max = try? await latestQuantity(
@@ -204,13 +205,11 @@ final class HealthSummaryService {
 
     // MARK: Sleep and steps
 
-    private func sleepSecondsLastNight() async throws -> Double? {
+    private func sleepSecondsMostRecent() async throws -> Double? {
         guard let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return nil }
-        let calendar = Calendar.current
-        let startOfToday = calendar.startOfDay(for: Date())
-        let windowStart = calendar.date(byAdding: .hour, value: -6, to: startOfToday)
-            ?? startOfToday.addingTimeInterval(-21_600)
-        let predicate = HKQuery.predicateForSamples(withStart: windowStart, end: Date(), options: .strictStartDate)
+        let now = Date()
+        let windowStart = now.addingTimeInterval(-48 * 3_600)
+        let predicate = HKQuery.predicateForSamples(withStart: windowStart, end: now, options: .strictStartDate)
         let sort = [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
 
         let samples: [HKCategorySample] = try await withCheckedThrowingContinuation { continuation in
@@ -237,20 +236,36 @@ final class HealthSummaryService {
             .sorted { $0.start < $1.start }
 
         guard !intervals.isEmpty else { return nil }
-        var total: TimeInterval = 0
-        var currentStart = intervals[0].start
-        var currentEnd = intervals[0].end
-        for interval in intervals.dropFirst() {
-            if interval.start <= currentEnd {
-                currentEnd = max(currentEnd, interval.end)
+        // Several stage segments form one sleep session. Use the most recent
+        // session (the last group before a gap of 4+ hours) instead of a
+        // calendar-day window, so just after midnight it still shows the last
+        // night's complete sleep rather than becoming empty.
+        var sessions: [[(start: Date, end: Date)]] = []
+        for interval in intervals {
+            if let lastEnd = sessions.last?.map({ $0.end }).max(),
+               interval.start.timeIntervalSince(lastEnd) > 4 * 3_600 {
+                sessions.append([interval])
+            } else if sessions.isEmpty {
+                sessions.append([interval])
             } else {
-                total += max(0, currentEnd.timeIntervalSince(currentStart))
-                currentStart = interval.start
-                currentEnd = interval.end
+                sessions[sessions.count - 1].append(interval)
             }
         }
-        total += max(0, currentEnd.timeIntervalSince(currentStart))
+        guard let latest = sessions.last else { return nil }
+        let total = mergedDuration(latest)
         return total > 0 ? total : nil
+    }
+
+    private func mergedDuration(_ intervals: [(start: Date, end: Date)]) -> TimeInterval {
+        var merged: [(start: Date, end: Date)] = []
+        for interval in intervals.sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, interval.start <= last.end {
+                merged[merged.count - 1].end = max(last.end, interval.end)
+            } else {
+                merged.append(interval)
+            }
+        }
+        return merged.reduce(0) { $0 + max(0, $1.end.timeIntervalSince($1.start)) }
     }
 
     private func stepsToday() async throws -> Double? {
@@ -266,7 +281,7 @@ final class HealthSummaryService {
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
-                    continuation.resume(returning: statistics?.sumQuantity()?.doubleValue(for: .count()))
+                    continuation.resume(returning: statistics?.sumQuantity()?.doubleValue(for: .count()) ?? 0)
                 }
             }
             store.execute(query)

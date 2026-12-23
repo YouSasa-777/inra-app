@@ -428,7 +428,11 @@ enum RecoveryEngine {
 
         // MARK: Last night's sleep
 
-        if let sleep = sleepForNight(samples: sleepSamples, day: today, cutoff: now, calendar: calendar) {
+        if let sleep = mostRecentSleep(
+            samples: sleepSamples,
+            now: now,
+            calendar: calendar
+        ) {
             assessment.lastNightSleepSeconds = sleep.seconds
             assessment.wakeTime = sleep.wakeTime
         }
@@ -781,6 +785,24 @@ enum RecoveryEngine {
         let total = merged.reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) }
         guard total > 0 else { return nil }
         return (total, merged.last?.end)
+    }
+
+    /// The summary always describes the most recent sleep, not "a sleep that
+    /// happened after today's midnight". Just after 00:00 the previous day's
+    /// sleep is still the correct headline and keeps the body battery alive.
+    private static func mostRecentSleep(
+        samples: [StoredHealthSample],
+        now: Date,
+        calendar: Calendar
+    ) -> (seconds: Double, wakeTime: Date?)? {
+        let today = calendar.startOfDay(for: now)
+        for offset in 0...2 {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            if let sleep = sleepForNight(samples: samples, day: day, cutoff: now, calendar: calendar) {
+                return sleep
+            }
+        }
+        return nil
     }
 
     private static func segmented(_ values: [(Date, Double)]) -> [TrendPoint] {

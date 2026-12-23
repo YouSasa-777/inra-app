@@ -210,7 +210,7 @@ struct TodayView: View {
     }
 
     private var stepsValue: String {
-        model.health.stepsToday.map { Int($0.rounded()).formatted() } ?? "—"
+        "\(Int((model.health.stepsToday ?? 0).rounded()).formatted())"
     }
 
     private var hasNoHealthData: Bool {
@@ -250,8 +250,10 @@ struct TodayView: View {
 
             NavigationLink {
                 RideDetailView(ride: ride)
+                    .inraModuleDetailTheme(kind: .recentRide)
             } label: {
                 RideSummaryCard(ride: ride)
+                    .inraModuleDetailTheme(kind: .recentRide)
             }
             .buttonStyle(.plain)
         }
