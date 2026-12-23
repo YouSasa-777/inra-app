@@ -483,6 +483,7 @@ struct RideDetailView: View {
     @State private var zoneSettingsFocus: RideDetailZoneChartKind?
     @State private var showMapEditor = false
     @State private var currentMapRegion: MKCoordinateRegion?
+    @State private var mapAnchor: CLLocationCoordinate2D?
     @State private var isRideSyncActionRunning = false
     @State private var rideScrollMinY: CGFloat = 0
     @State private var rideScrollRestMinY: CGFloat?
@@ -542,6 +543,7 @@ struct RideDetailView: View {
                 }
             }
         }
+        .ignoresSafeArea(edges: usesInlineMap ? .top : [])
         .coordinateSpace(name: "rideDetailScroll")
         .onPreferenceChange(RideDetailScrollOffsetKey.self) { value in
             if rideScrollRestMinY == nil { rideScrollRestMinY = value }
@@ -749,7 +751,7 @@ struct RideDetailView: View {
 
     private func rideMapHero(region: MKCoordinateRegion) -> some View {
         ZStack(alignment: .bottomLeading) {
-            RideDetailInteractiveMap(route: routeCoordinates, initialRegion: region) { updated in
+            RideDetailInteractiveMap(route: routeCoordinates, initialRegion: region, anchor: mapAnchor) { updated in
                 currentMapRegion = updated
                 RideMapRegionStore.save(updated, for: ride.id)
             }
@@ -815,6 +817,14 @@ struct RideDetailView: View {
         let route = routeCoordinates
         var center: CLLocationCoordinate2D?
         var region = RideMapRegionStore.load(for: ride.id)
+        if mapAnchor == nil {
+            if let first = route.first {
+                mapAnchor = first
+                RideMapAnchorStore.save(first, for: ride.id)
+            } else if let savedAnchor = RideMapAnchorStore.load(for: ride.id) {
+                mapAnchor = savedAnchor
+            }
+        }
         if region == nil {
             if route.count >= 2 {
                 region = RideMapSnapshotter.region(for: route)
@@ -830,6 +840,11 @@ struct RideDetailView: View {
         }
         guard let region else { return }
         currentMapRegion = region
+        if mapAnchor == nil {
+            let anchor = region.center
+            mapAnchor = anchor
+            RideMapAnchorStore.save(anchor, for: ride.id)
+        }
         guard let image = await RideMapSnapshotter.make(route: route, center: center, regionOverride: region) else { return }
         mapImage = image
     }
@@ -2926,16 +2941,19 @@ struct RideMapBackdrop: View {
 private struct RideDetailInteractiveMap: View {
     let route: [CLLocationCoordinate2D]
     let initialRegion: MKCoordinateRegion
+    let anchor: CLLocationCoordinate2D?
     let onRegionChange: (MKCoordinateRegion) -> Void
     @State private var position: MapCameraPosition
 
     init(
         route: [CLLocationCoordinate2D],
         initialRegion: MKCoordinateRegion,
+        anchor: CLLocationCoordinate2D?,
         onRegionChange: @escaping (MKCoordinateRegion) -> Void
     ) {
         self.route = route
         self.initialRegion = initialRegion
+        self.anchor = anchor
         self.onRegionChange = onRegionChange
         _position = State(initialValue: .region(initialRegion))
     }
@@ -2945,8 +2963,9 @@ private struct RideDetailInteractiveMap: View {
             if route.count >= 2 {
                 MapPolyline(coordinates: route)
                     .stroke(Color(red: 0.741, green: 0.992, blue: 0.310), lineWidth: 4.5)
-            } else {
-                Annotation("", coordinate: initialRegion.center) {
+            }
+            if let anchor {
+                Annotation("", coordinate: anchor) {
                     Circle()
                         .fill(Color(red: 0.741, green: 0.992, blue: 0.310))
                         .frame(width: 20, height: 20)
@@ -3987,6 +4006,32 @@ enum RideMapRegionStore {
         )
         guard let data = try? JSONEncoder().encode(stored) else { return }
         UserDefaults.standard.set(data, forKey: key(for: rideID))
+    }
+}
+
+/// The actual ride location is independent from where the user pans the map.
+/// Keep it for indoor rides that have no GPS route so the dot never follows the
+/// viewport centre while the map is being edited.
+enum RideMapAnchorStore {
+    private static func latitudeKey(_ rideID: Int64) -> String { "inra.ride.map_anchor.v1.\(rideID).latitude" }
+    private static func longitudeKey(_ rideID: Int64) -> String { "inra.ride.map_anchor.v1.\(rideID).longitude" }
+
+    static func load(for rideID: Int64) -> CLLocationCoordinate2D? {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: latitudeKey(rideID)) != nil,
+              defaults.object(forKey: longitudeKey(rideID)) != nil else { return nil }
+        let latitude = defaults.double(forKey: latitudeKey(rideID))
+        let longitude = defaults.double(forKey: longitudeKey(rideID))
+        guard latitude.isFinite, longitude.isFinite,
+              abs(latitude) <= 90, abs(longitude) <= 180 else { return nil }
+        return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    static func save(_ coordinate: CLLocationCoordinate2D, for rideID: Int64) {
+        guard coordinate.latitude.isFinite, coordinate.longitude.isFinite,
+              abs(coordinate.latitude) <= 90, abs(coordinate.longitude) <= 180 else { return }
+        UserDefaults.standard.set(coordinate.latitude, forKey: latitudeKey(rideID))
+        UserDefaults.standard.set(coordinate.longitude, forKey: longitudeKey(rideID))
     }
 }
 
