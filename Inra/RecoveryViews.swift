@@ -896,7 +896,7 @@ struct TrendLineChart: View {
                     let groups = Dictionary(grouping: points, by: \.segment)
                         .values
                         .map { $0.sorted { $0.date < $1.date } }
-                    let capsuleWidth = min(9, max(3.5, plot.width / CGFloat(max(range.rawValue, 1)) * 0.30))
+                    let capsuleWidth = min(4.8, max(2.2, plot.width / CGFloat(max(range.rawValue, 1)) * 0.26))
                     let capsuleLength = min(13, max(6, plot.height * 0.16))
                     for group in groups {
                         for point in group {
@@ -1045,7 +1045,7 @@ struct TrendSleepChart: View {
                     let plot = CGRect(x: 32, y: 8, width: max(20, size.width - 40), height: max(20, size.height - 30))
                     let maxValue = max((points.map(\.value).max() ?? 0) * 1.16, 8)
                     let domain = domainEnd.timeIntervalSince(domainStart)
-                    let barWidth = max(2.2, min(13, plot.width / CGFloat(max(range.rawValue, 1)) * 0.62))
+                    let barWidth = max(1.8, min(5.0, plot.width / CGFloat(max(range.rawValue, 1)) * 0.32))
                     let capsuleLength = min(13, max(6, plot.height * 0.15))
                     let color = Color.accentColor.opacity(0.55)
                     let selectedColor = Color.accentColor
@@ -1266,7 +1266,7 @@ struct CapsuleTrendChart: View {
                     }
 
                     let slotWidth = plot.width / CGFloat(max(rangeDays, 1))
-                    let barWidth = min(18, max(2, slotWidth * 0.58))
+                    let barWidth = min(4.8, max(1.8, slotWidth * 0.32))
                     let capsuleLength = min(14, max(6, plot.height * 0.15))
                     for point in points {
                         let valueY = y(point.value)

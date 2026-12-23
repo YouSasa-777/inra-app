@@ -996,7 +996,7 @@ struct SummaryBodyBatteryDayChart: View {
                         let typicalGap = zip(all, all.dropFirst()).map { max($1.date.timeIntervalSince($0.date), 1) }.sorted()
                         let medianGap = typicalGap.isEmpty ? daySpan / 48 : typicalGap[typicalGap.count / 2]
                         let slotWidth = plotWidth * CGFloat(medianGap / daySpan)
-                        let barWidth = min(12, max(2, slotWidth * 0.64))
+                        let barWidth = min(5.2, max(2.2, slotWidth * 0.38))
 
                         func x(_ date: Date) -> CGFloat {
                             let fraction = min(max(date.timeIntervalSince(dayStart) / daySpan, 0), 1)
@@ -1254,11 +1254,11 @@ struct SummarySparkline: View {
 
                     let gaps = zip(sortedPoints, sortedPoints.dropFirst()).map { max($1.date.timeIntervalSince($0.date), 1) }.sorted()
                     let medianGap = gaps.isEmpty ? dateSpan : gaps[gaps.count / 2]
-                    let barWidth = min(10, max(1.5, size.width * CGFloat(medianGap / dateSpan) * 0.58))
+                    let barWidth = min(4.6, max(1.8, size.width * CGFloat(medianGap / dateSpan) * 0.34))
                     for point in sortedPoints {
                         let xx = xFor(point.date)
                         let top = yFor(point.value)
-                        let capsuleLength = min(14, max(6, size.height * 0.22))
+                        let capsuleLength = min(16, max(9, size.height * 0.28))
                         let rect = CGRect(
                             x: xx - barWidth / 2,
                             y: top,

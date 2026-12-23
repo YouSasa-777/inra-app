@@ -2705,7 +2705,7 @@ struct RideMultiSeriesCurveChart: View {
                                     y: plot.maxY - plot.height * CGFloat(min(max((bucket.value - low) / span, 0), 1))
                                 )
                             }
-                            let capsuleWidth = min(5, max(2.4, plot.width / CGFloat(max(buckets.count, 1)) * 0.36))
+                            let capsuleWidth = min(4.2, max(2.2, plot.width / CGFloat(max(buckets.count, 1)) * 0.30))
                             let capsuleLength = min(13, max(6, plot.height * 0.16))
                             for point in points {
                                 let top = min(point.y, plot.maxY - capsuleLength)

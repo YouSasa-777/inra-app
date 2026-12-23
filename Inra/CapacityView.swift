@@ -903,7 +903,7 @@ struct TrainingLoadChart: View {
                         let pointCount = min(row.values.count, count)
                         let seriesCount = max(series.count, 1)
                         let slotWidth = count > 1 ? plotWidth / CGFloat(count - 1) : plotWidth
-                        let groupWidth = min(18, max(2, slotWidth * 0.56))
+                        let groupWidth = min(6.0, max(2, slotWidth * 0.38))
                         let barWidth = seriesCount > 1
                             ? max(1.5, (groupWidth - CGFloat(seriesCount - 1)) / CGFloat(seriesCount))
                             : groupWidth
