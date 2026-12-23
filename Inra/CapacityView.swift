@@ -1152,7 +1152,7 @@ struct WorkoutRPEInputSheet: View {
                     Spacer().frame(height: 50)
 
                     RideEffortRatingScale(selection: $selection)
-                        .frame(height: 165)
+                        .frame(height: 185)
 
                     labelPill
                         .padding(.top, 18)
@@ -1270,50 +1270,34 @@ private struct RideEffortRatingBackground: View {
 struct RideEffortRatingScale: View {
     @Binding var selection: Int?
 
-    private let groupSpecs: [(x: CGFloat, width: CGFloat, dots: Int)] = [
-        (0.0000, 0.2893, 3),
-        (0.3075, 0.2847, 3),
-        (0.6082, 0.1913, 2),
-        (0.8178, 0.1822, 2),
-    ]
-
-    /// One shared top line for the whole four-stage scale. The shapes are only
-    /// slices of this ramp; the thin gaps between them do not restart the rise.
-    private func envelopeHeight(at normalizedX: CGFloat) -> CGFloat {
-        let x = min(max(normalizedX, 0), 1)
-        return 0.175 + 0.825 * x
-    }
+    // Coordinates measured in the 457×231 Apple reference frame (the mask asset uses the same frame).
+    private let referenceWidth: CGFloat = 457
+    private let referenceHeight: CGFloat = 231
+    private let referenceBaseline: CGFloat = 223
+    private let dotXs: [CGFloat] = [28.5, 70.5, 112.5, 161.2, 203.2, 244.63, 294.0, 335.72, 384.63, 426.63]
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
+            let scaleY = height / referenceHeight
             ZStack {
+                Image("RideEffortShapeMask")
+                    .resizable()
+                    .renderingMode(.template)
+                    .foregroundStyle(Color.white.opacity(0.13))
+                    .frame(width: width, height: height)
+                    .allowsHitTesting(false)
+
                 Canvas { context, size in
-                    for spec in groupSpecs {
-                        let topLeft = envelopeHeight(at: spec.x)
-                        let topRight = envelopeHeight(at: spec.x + spec.width)
-                        let rect = CGRect(
-                            x: spec.x * size.width,
-                            y: size.height * (1 - topRight),
-                            width: spec.width * size.width,
-                            height: topRight * size.height
-                        )
-                        let topLeftFraction = (topRight - topLeft) / max(topRight, 0.001)
-                        context.fill(
-                            RideEffortBarShape(
-                                topLeftFraction: topLeftFraction,
-                                cornerRadius: size.width * 0.036
-                            ).path(in: rect),
-                            with: .color(Color.white.opacity(0.13))
-                        )
-                    }
+                    let unit = size.width / referenceWidth
                     let dots = dotCenters(width: size.width)
+                    let dotY = 210.4 * size.height / referenceHeight
+                    let diameter = 6 * unit
                     for dot in dots where dot.rating != selection {
-                        let diameter: CGFloat = 6
                         let rect = CGRect(
                             x: dot.x - diameter / 2,
-                            y: size.height - 14 - diameter / 2,
+                            y: dotY - diameter / 2,
                             width: diameter,
                             height: diameter
                         )
@@ -1321,13 +1305,15 @@ struct RideEffortRatingScale: View {
                     }
                     if let selection,
                        let dot = dots.first(where: { $0.rating == selection }) {
-                        let barHeight = envelopeHeight(at: dot.x / max(size.width, 1)) * size.height
-                        let barWidth = size.width * 0.085
+                        let barWidth = 41 * unit
+                        let referenceX = dot.x / max(unit, 0.001)
+                        let top = (191.288 - 0.3647 * referenceX) * scaleY
+                        let bottom = referenceBaseline * scaleY
                         let rect = CGRect(
                             x: dot.x - barWidth / 2,
-                            y: size.height - barHeight,
+                            y: top,
                             width: barWidth,
-                            height: barHeight
+                            height: bottom - top
                         )
                         context.fill(
                             Path(roundedRect: rect, cornerRadius: barWidth / 2),
@@ -1367,21 +1353,9 @@ struct RideEffortRatingScale: View {
     }
 
     private func dotCenters(width: CGFloat) -> [(rating: Int, x: CGFloat)] {
-        var result: [(rating: Int, x: CGFloat)] = []
-        var rating = 1
-        for spec in groupSpecs {
-            let start = spec.x * width
-            let groupWidth = spec.width * width
-            let count = spec.dots
-            for index in 0..<count {
-                let fraction: CGFloat = count == 3
-                    ? (CGFloat(index) * 2 + 1) / 6
-                    : (CGFloat(index) * 2 + 1) / 4
-                result.append((rating, start + groupWidth * fraction))
-                rating += 1
-            }
+        dotXs.enumerated().map { index, x in
+            (rating: index + 1, x: x * width / referenceWidth)
         }
-        return result
     }
 
 }

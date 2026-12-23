@@ -793,8 +793,8 @@ struct RideDetailView: View {
                             .foregroundStyle(accent)
                         Spacer(minLength: 8)
                         RideEffortMeterView(fillFraction: Double(rpe) / 10, tint: accent)
-                            .frame(width: 54, height: 36)
-                            .padding(.bottom, 3)
+                            .frame(width: 54, height: 27.3)
+                            .padding(.bottom, 4)
                     }
                 } else {
                     HStack(alignment: .bottom, spacing: 10) {
@@ -803,8 +803,8 @@ struct RideDetailView: View {
                             .foregroundStyle(Color.white.opacity(0.58))
                         Spacer(minLength: 8)
                         RideEffortMeterView(fillFraction: 0, tint: accent)
-                            .frame(width: 54, height: 36)
-                            .padding(.bottom, 3)
+                            .frame(width: 54, height: 27.3)
+                            .padding(.bottom, 4)
                     }
                 }
             }
@@ -2874,42 +2874,28 @@ struct RideEffortMeterView: View {
     var tint: Color = Color(red: 0.482, green: 0.890, blue: 0.894)
 
     var body: some View {
-        Canvas { context, size in
+        GeometryReader { proxy in
+            let size = proxy.size
+            let fraction = CGFloat(min(max(fillFraction, 0), 1))
             let unlit = Color(red: 0.157, green: 0.157, blue: 0.165)
-            let specs: [(x: CGFloat, width: CGFloat)] = [
-                (0.0000, 0.2893),
-                (0.3075, 0.2847),
-                (0.6082, 0.1913),
-                (0.8178, 0.1822),
-            ]
-            let paths: [Path] = specs.map { spec in
-                // Same single top envelope as the large RPE scale: 10% → 100% across the width.
-                let leftHeight = 0.175 + 0.825 * spec.x
-                let rightHeight = 0.175 + 0.825 * (spec.x + spec.width)
-                let rect = CGRect(
-                    x: spec.x * size.width,
-                    y: size.height * (1 - rightHeight),
-                    width: spec.width * size.width,
-                    height: rightHeight * size.height
-                )
-                let topLeftFraction = (rightHeight - leftHeight) / max(rightHeight, 0.001)
-                return RideEffortBarShape(
-                    topLeftFraction: topLeftFraction,
-                    cornerRadius: size.width * 0.036
-                ).path(in: rect)
-            }
-            for path in paths {
-                context.fill(path, with: .color(unlit))
-            }
-            let fraction = min(max(fillFraction, 0), 1)
-            guard fraction > 0 else { return }
-            context.drawLayer { layer in
-                layer.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * fraction, height: size.height)))
-                for path in paths {
-                    layer.fill(path, with: .color(tint))
-                }
+            ZStack(alignment: .leading) {
+                Image("RideEffortShapeMask")
+                    .resizable()
+                    .renderingMode(.template)
+                    .foregroundStyle(unlit)
+                    .frame(width: size.width, height: size.height)
+                Image("RideEffortShapeMask")
+                    .resizable()
+                    .renderingMode(.template)
+                    .foregroundStyle(tint)
+                    .frame(width: size.width, height: size.height)
+                    .mask(alignment: .leading) {
+                        Rectangle()
+                            .frame(width: size.width * fraction, height: size.height)
+                    }
             }
         }
+        .aspectRatio(457.0 / 231.0, contentMode: .fit)
         .accessibilityHidden(true)
     }
 }
