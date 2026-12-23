@@ -2,8 +2,19 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`f8bedd7` · `Inra-m4-rpe-mask-official-signed.ipa`  
-> 真机已完成：「耗能」卡与其它详情卡同底同圆角，RPE 选择页按 Apple 紫色参考屏重做（X/√、为耗能评级、十点四段刻度、白色胶囊、困难标签、训练负荷入口），点按/拖动刻度已验证可改分。
+> 当前已安装构建：`66aa5da` · `Inra-m4-motion-capsule-official-signed.ipa`  
+> 真机已完成：运动模块视觉合并上线（详情内联地图/透明挖空渐隐/固定定位点、折叠指标可选、预览指标按运动类型、浅色同色指标、电量去消耗柱），摘要身体电量与 HRV 等 curve 图统一为 Apple 短胶囊风格。
+
+## 2026-12-23 运动模块合并 + 全站胶囊趋势
+
+- 浅色字色按 Web 定稿：黄 `#B58A12`、黄绿 `#769B12`，紫/红/蓝保持原值，无描边。
+- 全天电量详情去掉曲线下方的逐小时消耗柱；电量曲线与电量情况明细保留。
+- 骑行详情：顶部内联 MapKit 地图可拖动/缩放，随内容上滚；底部对地图本身做透明挖空渐隐，露出完整 `InraAmbientBackground`（主色 + 顶部辉光 + 自定义图）；地图延伸到状态栏/导航栏下；定位点取骑行位置并单独持久化，不随地图视口中心移动；首屏只露 4 个核心指标，其余可展开；折叠的 1–4 项可在详情设置里选择。
+- 运动预览：默认时长/平均心率/活动热量；距离、平均功率仅在骑行动感单车的可用指标中提供；按具体运动类型独立保存；Apple Health 的近期训练补读平均心率。
+- 跨日：保留上一段睡眠，无步数显示 0，恢复电量跨日不回退；M2 snapshot 断言同步。
+- Apple 短胶囊风格统一：摘要 `SummaryBodyBatteryDayChart`、`SummarySparkline`（HRV 等）、`TrendLineChart`、`TrendSleepChart`、`CapsuleTrendChart`、`TrainingLoadChart`、`RideZoneCapsuleChart`、`RideMultiSeriesCurveChart` 改为悬在数值高度的短胶囊，不画连接线；区间图柱身用纵向多区间渐变，低处蓝青、高处橙粉。
+- 非曲线图（睡眠阶段时间轴、分类阶段/步数条、HR 功率散点）保持原样。
+- 验证：测试 CI `51333315424` 通过，真机截图 `.downloads/ui-shots/capsule-style-summary.png`、`capsule-style-ride-zone2.png`；合并 main 后正式 CI `51334243673` 通过，官方签名包 `Inra-m4-motion-capsule-official-signed.ipa` 已安装。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
