@@ -742,11 +742,6 @@ struct RideDetailView: View {
         return model.appearanceMode.colorScheme ?? .light
     }
 
-    private var detailMainColor: Color {
-        let fallback = UIColor(hex: detailAppearanceScheme == .dark ? 0x151517 : 0xF2F2F7)
-        return Color(uiColor: UIColor(inraHex: mainColorHex) ?? fallback)
-    }
-
     private var usesInlineMap: Bool {
         preferences.usesMapBackground && currentMapRegion != nil
     }
@@ -759,19 +754,22 @@ struct RideDetailView: View {
             }
             .frame(height: 455)
             .clipped()
-
-            LinearGradient(
+            // Fade the map itself to transparent instead of covering it with
+            // an opaque main-color gradient. The full InraAmbientBackground
+            // (main color, top glow and optional image) then shows through
+            // continuously as the map scrolls away.
+            .mask(
+                LinearGradient(
                 stops: [
-                    .init(color: detailMainColor.opacity(0), location: 0),
-                    .init(color: detailMainColor.opacity(0.22), location: 0.42),
-                    .init(color: detailMainColor, location: 1),
+                    .init(color: .black, location: 0),
+                    .init(color: .black, location: 0.45),
+                    .init(color: .black.opacity(0.70), location: 0.70),
+                    .init(color: .black.opacity(0), location: 1),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
+                )
             )
-            .frame(height: 290)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .allowsHitTesting(false)
 
             heroCard
                 .padding(.horizontal, 18)
