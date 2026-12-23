@@ -2878,11 +2878,13 @@ struct RideEffortMeterView: View {
 }
 
 struct RideEffortBarShape: Shape {
+    var topLeftFraction: CGFloat = 0.38
+
     func path(in rect: CGRect) -> Path {
         let radius = max(1, min(rect.width * 0.24, rect.height * 0.48))
         let points = [
             CGPoint(x: rect.minX, y: rect.maxY),
-            CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.38),
+            CGPoint(x: rect.minX, y: rect.minY + rect.height * topLeftFraction),
             CGPoint(x: rect.maxX, y: rect.minY),
             CGPoint(x: rect.maxX, y: rect.maxY),
         ]

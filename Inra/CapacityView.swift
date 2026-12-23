@@ -1288,12 +1288,19 @@ private struct RideEffortRatingBackground: View {
 struct RideEffortRatingScale: View {
     @Binding var selection: Int?
 
-    private let groupSpecs: [(x: CGFloat, width: CGFloat, height: CGFloat, dots: Int)] = [
-        (0.000, 0.285, 0.30, 3),
-        (0.303, 0.280, 0.59, 3),
-        (0.606, 0.185, 0.83, 2),
-        (0.810, 0.190, 1.00, 2),
+    private let groupSpecs: [(x: CGFloat, width: CGFloat, dots: Int)] = [
+        (0.000, 0.285, 3),
+        (0.303, 0.280, 3),
+        (0.606, 0.185, 2),
+        (0.810, 0.190, 2),
     ]
+
+    /// One shared top line for the whole four-stage scale. The shapes are only
+    /// slices of this ramp; the thin gaps between them do not restart the rise.
+    private func envelopeHeight(at normalizedX: CGFloat) -> CGFloat {
+        let x = min(max(normalizedX, 0), 1)
+        return 0.10 + 0.90 * x
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -1302,14 +1309,17 @@ struct RideEffortRatingScale: View {
             ZStack {
                 Canvas { context, size in
                     for spec in groupSpecs {
+                        let topLeft = envelopeHeight(at: spec.x)
+                        let topRight = envelopeHeight(at: spec.x + spec.width)
                         let rect = CGRect(
                             x: spec.x * size.width,
-                            y: size.height * (1 - spec.height),
+                            y: size.height * (1 - topRight),
                             width: spec.width * size.width,
-                            height: spec.height * size.height
+                            height: topRight * size.height
                         )
+                        let topLeftFraction = (topRight - topLeft) / max(topRight, 0.001)
                         context.fill(
-                            RideEffortBarShape().path(in: rect),
+                            RideEffortBarShape(topLeftFraction: topLeftFraction).path(in: rect),
                             with: .color(Color.white.opacity(0.13))
                         )
                     }
@@ -1326,7 +1336,7 @@ struct RideEffortRatingScale: View {
                     }
                     if let selection,
                        let dot = dots.first(where: { $0.rating == selection }) {
-                        let barHeight = self.groupHeight(for: selection) * size.height
+                        let barHeight = envelopeHeight(at: dot.x / max(size.width, 1)) * size.height
                         let barWidth = size.width * 0.085
                         let rect = CGRect(
                             x: dot.x - barWidth / 2,
@@ -1389,12 +1399,4 @@ struct RideEffortRatingScale: View {
         return result
     }
 
-    private func groupHeight(for rating: Int) -> CGFloat {
-        var running = 1
-        for spec in groupSpecs {
-            if rating < running + spec.dots { return spec.height }
-            running += spec.dots
-        }
-        return 1
-    }
 }
