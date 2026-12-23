@@ -16,10 +16,10 @@ permissions:
 
 jobs:
   build:
-    # Use the regular, generally available macOS image. The optional iOS 27
-    # HealthKit workout-zone writeback is compiler-gated in HealthKitWriter
-    # with #if swift(>=6.4); Xcode 26.6 skips only that optional block.
-    runs-on: macos-26
+    # Use the iOS 27 / Xcode 27 runner so the optional HealthKit workout-zone
+    # writeback (compiler-gated in HealthKitWriter with #if swift(>=6.4)) is
+    # included in the build.
+    runs-on: xcode-27
     timeout-minutes: 20
 
     steps:
