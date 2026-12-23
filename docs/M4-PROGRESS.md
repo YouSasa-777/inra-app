@@ -2,7 +2,7 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`bad9dab` · `Inra-m4-rpe-rounded-signed.ipa`  
+> 当前已安装构建：`1eea31b` · `Inra-m4-rpe-smooth-signed.ipa`  
 > 真机已完成：「耗能」卡与其它详情卡同底同圆角，RPE 选择页按 Apple 紫色参考屏重做（X/√、为耗能评级、十点四段刻度、白色胶囊、困难标签、训练负荷入口），点按/拖动刻度已验证可改分。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
@@ -447,3 +447,5 @@
 - 同一形状也用于耗能卡右侧小指示条，圆角同步更圆；
 - CI run `51252362354` 通过，已安装 `Inra-m4-rpe-rounded-signed.ipa`；真机点第 9 点仍正常，白色胶囊移动到第 9 点，标签为「9 非常困难」；
 - 截图：`.downloads/ui-shots/m4-rpe-picker-rounded-final.png`、`m4-rpe-picker-rounded-selected-9.png`。
+
+用户继续指出「不连贯」后，对照同一坐标下的并排截图，进一步把四根形块圆角从 `14% 宽 / 25% 高` 提高到 **`24% 宽 / 48% 高`**，让相邻形块呈平滑连续的上升节奏（提交 `1eea31b`，CI `51253272418` 通过，已安装 `Inra-m4-rpe-smooth-signed.ipa`，截图 `m4-rpe-picker-smooth-final.png`）。耗能卡小指示条同步使用该圆角。
