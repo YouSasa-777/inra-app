@@ -2705,12 +2705,20 @@ struct RideMultiSeriesCurveChart: View {
                                     y: plot.maxY - plot.height * CGFloat(min(max((bucket.value - low) / span, 0), 1))
                                 )
                             }
-                            let line = smoothPath(points)
-                            context.stroke(
-                                line,
-                                with: .color(metric.color),
-                                style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
-                            )
+                            let capsuleWidth = min(5, max(2.4, plot.width / CGFloat(max(buckets.count, 1)) * 0.36))
+                            let capsuleLength = min(13, max(6, plot.height * 0.16))
+                            for point in points {
+                                let top = min(point.y, plot.maxY - capsuleLength)
+                                let rect = CGRect(x: point.x - capsuleWidth / 2, y: top, width: capsuleWidth, height: capsuleLength)
+                                context.fill(
+                                    Path(roundedRect: rect, cornerRadius: capsuleWidth / 2),
+                                    with: .linearGradient(
+                                        Gradient(colors: [metric.color, metric.color.opacity(0.58)]),
+                                        startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                        endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                                    )
+                                )
+                            }
                             if let selectedID, let selected = bucket(metric, id: selectedID) {
                                 let point = CGPoint(
                                     x: xFor(selected.date),
@@ -3751,6 +3759,17 @@ struct RideZoneCapsuleChart: View {
             let slotWidth = plotWidth / CGFloat(max(data.points.count, 1))
             let barWidth = min(3.6, max(1.5, slotWidth * 0.58))
             let span = max(data.maximumX, 1)
+            let capsuleLength = min(18, max(8, plotHeight * 0.14))
+            var zoneStops: [Gradient.Stop] = [
+                .init(color: colors.first ?? Color.gray, location: 0),
+            ]
+            for (index, boundary) in boundaries.enumerated() {
+                let color = colors.indices.contains(index + 1) ? colors[index + 1] : (colors.last ?? Color.gray)
+                zoneStops.append(.init(color: color, location: CGFloat(min(max(boundary / maximum, 0), 1))))
+            }
+            if let last = zoneStops.last {
+                zoneStops.append(.init(color: last.color, location: 1))
+            }
 
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
@@ -3769,12 +3788,19 @@ struct RideZoneCapsuleChart: View {
 
                     for (index, point) in data.points.enumerated() {
                         let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
-                        let barHeight = max(2, plotHeight * CGFloat(min(max(point.value / maximum, 0), 1)))
-                        let rect = CGRect(x: xx - barWidth / 2, y: baselineY - barHeight, width: barWidth, height: barHeight)
-                        let zone = RideZoneResolver.zoneIndex(value: point.value, boundaries: boundaries)
-                        let color = colors.indices.contains(zone) ? colors[zone] : Color.inraText.opacity(0.35)
+                        let valueY = baselineY - plotHeight * CGFloat(min(max(point.value / maximum, 0), 1))
+                        let top = min(valueY, baselineY - capsuleLength)
+                        let rect = CGRect(x: xx - barWidth / 2, y: top, width: barWidth, height: capsuleLength)
                         let dim = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.3
-                        context.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(color.opacity(dim)))
+                        let stops = zoneStops.map { Gradient.Stop(color: $0.color.opacity(dim), location: $0.location) }
+                        context.fill(
+                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                            with: .linearGradient(
+                                Gradient(stops: stops),
+                                startPoint: CGPoint(x: 0, y: baselineY),
+                                endPoint: CGPoint(x: 0, y: topPad)
+                            )
+                        )
                     }
 
                     let labelY = size.height - 6

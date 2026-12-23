@@ -896,32 +896,20 @@ struct TrendLineChart: View {
                     let groups = Dictionary(grouping: points, by: \.segment)
                         .values
                         .map { $0.sorted { $0.date < $1.date } }
+                    let capsuleWidth = min(9, max(3.5, plot.width / CGFloat(max(range.rawValue, 1)) * 0.30))
+                    let capsuleLength = min(13, max(6, plot.height * 0.16))
                     for group in groups {
-                        if group.count >= 2 {
-                            var line = Path()
-                            for (index, point) in group.enumerated() {
-                                let position = CGPoint(x: x(point.date), y: y(point.value))
-                                if index == 0 {
-                                    line.move(to: position)
-                                } else {
-                                    line.addLine(to: position)
-                                }
-                            }
-                            context.stroke(
-                                line,
-                                with: .color(color),
-                                style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
-                            )
-                        }
                         for point in group {
-                            let position = CGPoint(x: x(point.date), y: y(point.value))
-                            let dot = Path(ellipseIn: CGRect(
-                                x: position.x - 2.6,
-                                y: position.y - 2.6,
-                                width: 5.2,
-                                height: 5.2
-                            ))
-                            context.fill(dot, with: .color(color))
+                            let top = min(y(point.value), plot.maxY - capsuleLength)
+                            let rect = CGRect(x: x(point.date) - capsuleWidth / 2, y: top, width: capsuleWidth, height: capsuleLength)
+                            context.fill(
+                                Path(roundedRect: rect, cornerRadius: capsuleWidth / 2),
+                                with: .linearGradient(
+                                    Gradient(colors: [color, color.opacity(0.58)]),
+                                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                                )
+                            )
                         }
                     }
 
@@ -1058,6 +1046,7 @@ struct TrendSleepChart: View {
                     let maxValue = max((points.map(\.value).max() ?? 0) * 1.16, 8)
                     let domain = domainEnd.timeIntervalSince(domainStart)
                     let barWidth = max(2.2, min(13, plot.width / CGFloat(max(range.rawValue, 1)) * 0.62))
+                    let capsuleLength = min(13, max(6, plot.height * 0.15))
                     let color = Color.accentColor.opacity(0.55)
                     let selectedColor = Color.accentColor
 
@@ -1087,11 +1076,11 @@ struct TrendSleepChart: View {
                         let height = plot.height * CGFloat(min(point.value, maxValue) / maxValue)
                         let rect = CGRect(
                             x: centerX - barWidth / 2,
-                            y: plot.maxY - height,
+                            y: min(plot.maxY - height, plot.maxY - capsuleLength),
                             width: barWidth,
-                            height: max(height, 1)
+                            height: capsuleLength
                         )
-                        let bar = Path(roundedRect: rect, cornerRadius: min(2.5, barWidth / 2))
+                        let bar = Path(roundedRect: rect, cornerRadius: barWidth / 2)
                         let isActive = activePoint?.date == point.date
                         context.fill(bar, with: .color(isActive ? selectedColor : color.opacity(0.78)))
                     }
@@ -1108,7 +1097,7 @@ struct TrendSleepChart: View {
                             style: StrokeStyle(lineWidth: 0.8, dash: [3, 3])
                         )
                         let height = plot.height * CGFloat(min(activePoint.value, maxValue) / maxValue)
-                        let topY = plot.maxY - height
+                        let topY = min(plot.maxY - height, plot.maxY - capsuleLength)
                         let ring = Path(ellipseIn: CGRect(x: centerX - 4.5, y: topY - 4.5, width: 9, height: 9))
                         context.stroke(ring, with: .color(selectedColor), style: StrokeStyle(lineWidth: 1.6))
                     }
@@ -1278,17 +1267,15 @@ struct CapsuleTrendChart: View {
 
                     let slotWidth = plot.width / CGFloat(max(rangeDays, 1))
                     let barWidth = min(18, max(2, slotWidth * 0.58))
-                    let base = baseValue ?? stats.low
-                    let baseY = y(base)
+                    let capsuleLength = min(14, max(6, plot.height * 0.15))
                     for point in points {
                         let valueY = y(point.value)
-                        let top = min(valueY, baseY)
-                        let bottom = max(valueY, baseY)
+                        let top = min(valueY, plot.maxY - capsuleLength)
                         let rect = CGRect(
                             x: x(point.date) - barWidth / 2,
                             y: top,
                             width: barWidth,
-                            height: max(3, bottom - top)
+                            height: capsuleLength
                         )
                         context.fill(
                             Path(roundedRect: rect, cornerRadius: barWidth / 2),

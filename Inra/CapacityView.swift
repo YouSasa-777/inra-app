@@ -907,13 +907,12 @@ struct TrainingLoadChart: View {
                         let barWidth = seriesCount > 1
                             ? max(1.5, (groupWidth - CGFloat(seriesCount - 1)) / CGFloat(seriesCount))
                             : groupWidth
-                        let baselineValue = yDomain.contains(0) ? 0 : yDomain.lowerBound
-                        let baselineY = plotY(baselineValue, height: chartHeight)
+                        let capsuleLength = min(15, max(5, chartHeight * 0.18))
                         ForEach(0..<max(0, pointCount), id: \.self) { index in
                             let value = row.values[index]
                             let valueY = plotY(value, height: chartHeight)
-                            let top = min(valueY, baselineY)
-                            let bottom = max(valueY, baselineY)
+                            let top = min(max(1, valueY), max(1, chartHeight - capsuleLength))
+                            let bottom = top + capsuleLength
                             let offset = CGFloat(seriesIndex) - CGFloat(seriesCount - 1) / 2
                             let barColor = zones.isEmpty ? row.color : (zoneColor(for: value) ?? row.color)
                             Capsule()
@@ -924,7 +923,7 @@ struct TrainingLoadChart: View {
                                         endPoint: .bottom
                                     )
                                 )
-                                .frame(width: barWidth, height: max(2, bottom - top))
+                                .frame(width: barWidth, height: capsuleLength)
                                 .position(
                                     x: xPosition(index, count: count, plotWidth: plotWidth) + offset * (barWidth + 1),
                                     y: (top + bottom) / 2

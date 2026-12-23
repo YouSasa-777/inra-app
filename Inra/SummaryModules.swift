@@ -1009,11 +1009,12 @@ struct SummaryBodyBatteryDayChart: View {
                         func draw(_ point: TrendPoint, isForecast: Bool) {
                             let xx = x(point.date)
                             let valueTop = y(point.value)
+                            let capsuleLength = min(18, max(8, size.height * 0.12))
                             let rect = CGRect(
                                 x: xx - barWidth / 2,
                                 y: valueTop,
                                 width: barWidth,
-                                height: max(3, size.height - bottomPad - valueTop)
+                                height: max(3, min(capsuleLength, size.height - bottomPad - valueTop))
                             )
                             let palette = capsuleColors(for: point.value, isForecast: isForecast)
                             context.fill(
@@ -1257,11 +1258,12 @@ struct SummarySparkline: View {
                     for point in sortedPoints {
                         let xx = xFor(point.date)
                         let top = yFor(point.value)
+                        let capsuleLength = min(14, max(6, size.height * 0.22))
                         let rect = CGRect(
                             x: xx - barWidth / 2,
                             y: top,
                             width: barWidth,
-                            height: max(2.5, size.height - top)
+                            height: max(2.5, min(capsuleLength, size.height - top))
                         )
                         let opacity = activePoint?.date == point.date ? 1.0 : 0.88
                         context.fill(
