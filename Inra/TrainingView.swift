@@ -313,6 +313,7 @@ private struct RecentHealthWorkoutCard: View {
     @EnvironmentObject private var model: InraAppModel
 
     var body: some View {
+        let sportID = ActivitySportCatalog.sport(matchingTitle: workout.title)?.id ?? "other"
         let tint = (moduleTint ?? ActivityPreviewPalette.tint(forTitle: workout.title)).inraAdaptiveInk(for: colorScheme)
         return InraCard {
             VStack(alignment: .leading, spacing: 12) {
@@ -345,7 +346,7 @@ private struct RecentHealthWorkoutCard: View {
                     alignment: .leading,
                     spacing: 10
                 ) {
-                    ForEach(model.activityPreviewMetrics) { metric in
+                    ForEach(model.previewMetrics(for: sportID)) { metric in
                         let item = previewMetric(metric)
                         RideStatBlock(value: item.value, label: item.label, valueColor: item.color)
                     }
@@ -379,6 +380,7 @@ struct RideSummaryCard: View {
     @EnvironmentObject private var model: InraAppModel
 
     var body: some View {
+        let sportID = ride.isIndoor ? "indoorCycling" : "cycling"
         let distanceTint = (moduleTint ?? ActivityPreviewPalette.distance).inraAdaptiveInk(for: colorScheme)
         return InraCard {
             VStack(alignment: .leading, spacing: 12) {
@@ -412,7 +414,7 @@ struct RideSummaryCard: View {
                     alignment: .leading,
                     spacing: 10
                 ) {
-                    ForEach(model.activityPreviewMetrics) { metric in
+                    ForEach(model.previewMetrics(for: sportID)) { metric in
                         let item = previewMetric(metric)
                         RideStatBlock(value: item.value, label: item.label, valueColor: item.color)
                     }
@@ -963,7 +965,8 @@ struct RideDetailView: View {
         for key in enabled where primary.count < 4 && !primary.contains(key) {
             primary.append(key)
         }
-        let visible = showAllMetrics ? enabled : primary
+        let selectedCollapsed = preferences.resolvedCollapsedMetrics.filter { enabled.contains($0) }
+        let visible = showAllMetrics ? enabled : (selectedCollapsed.isEmpty ? primary : selectedCollapsed)
         return VStack(alignment: .leading, spacing: 10) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { showAllMetrics.toggle() }
@@ -1559,6 +1562,7 @@ struct RideDetailPreferences: Codable, Equatable {
     var zoneChartOrder: [String]? = nil
     var hiddenZoneCharts: Set<String>? = nil
     var zoneChartAxes: [String: String]? = nil
+    var collapsedMetrics: [String]? = nil
 
     private static let key = "inra.ride_detail.preferences.v1"
 
@@ -1570,6 +1574,12 @@ struct RideDetailPreferences: Codable, Equatable {
     }
     func showsChartMetric(_ metric: RideChartMetric) -> Bool {
         chartMetrics.contains(metric.rawValue)
+    }
+    var resolvedCollapsedMetrics: [RideMetricKey] {
+        let defaults: [RideMetricKey] = [.duration, .distance, .calories, .avgHR]
+        let saved = (collapsedMetrics ?? []).compactMap(RideMetricKey.init(rawValue:))
+        let selected = saved.isEmpty ? defaults : saved
+        return Array(selected.prefix(4))
     }
     var usesMapBackground: Bool {
         mapBackgroundEnabled ?? true
@@ -1613,6 +1623,17 @@ struct RideDetailPreferences: Codable, Equatable {
     }
     mutating func setChartMetric(_ metric: RideChartMetric, enabled: Bool) {
         if enabled { chartMetrics.insert(metric.rawValue) } else { chartMetrics.remove(metric.rawValue) }
+    }
+    mutating func setCollapsedMetric(_ metric: RideMetricKey, enabled: Bool) {
+        var updated = resolvedCollapsedMetrics
+        if enabled {
+            guard updated.count < 4, !updated.contains(metric) else { return }
+            updated.append(metric)
+        } else {
+            updated.removeAll { $0 == metric }
+        }
+        guard !updated.isEmpty else { return }
+        collapsedMetrics = updated.map(\.rawValue)
     }
     static func load() -> RideDetailPreferences {
         guard let data = UserDefaults.standard.data(forKey: key),
@@ -2093,6 +2114,23 @@ struct RideDetailSettingsSheet: View {
                             }
                         }
                     }
+                    settingsGroup(title: "折叠时显示哪些数值（最多 4 项）") {
+                        Text("收起「体能训练详细信息」时优先显示这些数值；展开后仍显示全部已开启数据。")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 4) {
+                            ForEach(RideMetricKey.allCases.filter { preferences.showsMetric($0) }) { metric in
+                                Toggle(metric.title, isOn: collapsedMetricBinding(metric))
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(Color.inraText)
+                                    .tint(Color.accentColor)
+                                    .padding(.vertical, 3)
+                            }
+                        }
+                        Text("已选 \(preferences.resolvedCollapsedMetrics.filter { preferences.showsMetric($0) }.count) / 4")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
                     settingsGroup(title: "多图表里显示哪些指标") {
                         ForEach(RideChartMetric.allCases) { metric in
                             Toggle(isOn: chartMetricBinding(metric)) {
@@ -2161,6 +2199,16 @@ struct RideDetailSettingsSheet: View {
             set: { newValue in
                 var updated = preferences
                 updated.setChartMetric(metric, enabled: newValue)
+                preferences = updated
+            }
+        )
+    }
+    private func collapsedMetricBinding(_ metric: RideMetricKey) -> Binding<Bool> {
+        Binding(
+            get: { preferences.resolvedCollapsedMetrics.contains(metric) },
+            set: { newValue in
+                var updated = preferences
+                updated.setCollapsedMetric(metric, enabled: newValue)
                 preferences = updated
             }
         )

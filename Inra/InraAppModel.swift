@@ -51,6 +51,7 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var activitySportPreviewCount = 3
     @Published private(set) var activityShowTypes = true
     @Published private(set) var activityPreviewMetrics: [ActivityPreviewMetric] = [.duration, .heartRate, .calories]
+    @Published private(set) var activityPreviewMetricsBySport: [String: [ActivityPreviewMetric]] = [:]
     @Published private(set) var activityEnabledSportIDs: [String] = ActivitySportCatalog.defaultEnabledIDs
     @Published private(set) var rides: [RideSummary] = []
     @Published private(set) var health = HealthSnapshot.empty
@@ -103,6 +104,7 @@ final class InraAppModel: ObservableObject {
     private static let activitySportPreviewCountKey = "inra.activity.sport_preview_count.v1"
     private static let activityShowTypesKey = "inra.activity.show_types.v1"
     private static let activityPreviewMetricsKey = "inra.activity.preview_metrics.v1"
+    private static let activityPreviewMetricsBySportKey = "inra.activity.preview_metrics_by_sport.v1"
     private static let activitySportsKey = "inra.activity.enabled_sports.v1"
 
     private static let newRidesPerSync = 10
@@ -147,6 +149,13 @@ final class InraAppModel: ObservableObject {
             var seen = Set<ActivityPreviewMetric>()
             let parsed = saved.compactMap(ActivityPreviewMetric.init(rawValue:)).filter { seen.insert($0).inserted }
             if !parsed.isEmpty { self.activityPreviewMetrics = parsed }
+        }
+        if let data = defaults.data(forKey: Self.activityPreviewMetricsBySportKey),
+           let saved = try? JSONDecoder().decode([String: [String]].self, from: data) {
+            self.activityPreviewMetricsBySport = saved.reduce(into: [String: [ActivityPreviewMetric]]()) { result, pair in
+                let parsed = pair.value.compactMap(ActivityPreviewMetric.init(rawValue:))
+                if !parsed.isEmpty { result[pair.key] = parsed }
+            }
         }
         if let savedSports = defaults.stringArray(forKey: Self.activitySportsKey) {
             var seen = Set<String>()
@@ -666,6 +675,37 @@ final class InraAppModel: ObservableObject {
         guard !updated.isEmpty, updated != activityPreviewMetrics else { return }
         activityPreviewMetrics = updated
         UserDefaults.standard.set(updated.map(\.rawValue), forKey: Self.activityPreviewMetricsKey)
+    }
+
+    func supportedActivityPreviewMetrics(for sportID: String) -> [ActivityPreviewMetric] {
+        if sportID == "cycling" || sportID == "indoorCycling" {
+            return ActivityPreviewMetric.allCases
+        }
+        return [.duration, .heartRate, .calories]
+    }
+
+    func previewMetrics(for sportID: String) -> [ActivityPreviewMetric] {
+        let supported = supportedActivityPreviewMetrics(for: sportID)
+        let candidate = activityPreviewMetricsBySport[sportID] ?? activityPreviewMetrics
+        let filtered = candidate.filter { supported.contains($0) }
+        if !filtered.isEmpty { return filtered }
+        let fallback = [ActivityPreviewMetric.duration, .heartRate, .calories].filter { supported.contains($0) }
+        return fallback.isEmpty ? Array(supported.prefix(1)) : fallback
+    }
+
+    func setActivityPreviewMetric(_ metric: ActivityPreviewMetric, enabled: Bool, for sportID: String) {
+        guard supportedActivityPreviewMetrics(for: sportID).contains(metric) else { return }
+        var updated = previewMetrics(for: sportID)
+        if enabled {
+            if !updated.contains(metric) { updated.append(metric) }
+        } else {
+            updated.removeAll { $0 == metric }
+        }
+        guard !updated.isEmpty else { return }
+        activityPreviewMetricsBySport[sportID] = updated
+        if let data = try? JSONEncoder().encode(activityPreviewMetricsBySport.mapValues { $0.map(\.rawValue) }) {
+            UserDefaults.standard.set(data, forKey: Self.activityPreviewMetricsBySportKey)
+        }
     }
 
     func setActivitySportEnabled(_ id: String, enabled: Bool) {

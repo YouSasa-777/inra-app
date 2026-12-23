@@ -25,8 +25,8 @@ struct ActivityPageEditorView: View {
                     editorRow(
                         icon: "chart.bar.xaxis",
                         title: "预览数据项",
-                        status: model.activityPreviewMetrics.map(\.title).joined(separator: " · "),
-                        isOn: !model.activityPreviewMetrics.isEmpty
+                        status: "按运动类型分别设置",
+                        isOn: true
                     )
                 }
                 .listRowBackground(Color.inraCard)
@@ -96,14 +96,29 @@ struct ActivityPageEditorView: View {
 /// Secondary page for choosing the metrics shown on ride / Apple workout preview cards.
 struct ActivityPreviewMetricsSettingsView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var selectedSportID = "cycling"
 
     var body: some View {
         List {
             Section {
-                ForEach(ActivityPreviewMetric.allCases) { metric in
+                Picker("运动类型", selection: $selectedSportID) {
+                    ForEach(ActivitySportCatalog.all) { sport in
+                        Text(sport.title).tag(sport.id)
+                    }
+                }
+                .pickerStyle(.menu)
+                .listRowBackground(Color.inraCard)
+            } header: {
+                Text("选择要设置的运动类型")
+            } footer: {
+                Text("每个运动类型单独保存。骑行可使用距离、平均功率；其他类型只提供时长、平均心率和活动热量。")
+            }
+
+            Section {
+                ForEach(model.supportedActivityPreviewMetrics(for: selectedSportID)) { metric in
                     Toggle(isOn: Binding(
-                        get: { model.activityPreviewMetrics.contains(metric) },
-                        set: { model.setActivityPreviewMetric(metric, enabled: $0) }
+                        get: { model.previewMetrics(for: selectedSportID).contains(metric) },
+                        set: { model.setActivityPreviewMetric(metric, enabled: $0, for: selectedSportID) }
                     )) {
                         Label(metric.title, systemImage: icon(for: metric))
                             .font(.system(size: 16, weight: .medium))
@@ -112,9 +127,9 @@ struct ActivityPreviewMetricsSettingsView: View {
                     .listRowBackground(Color.inraCard)
                 }
             } header: {
-                Text("运动预览数据")
+                Text("\(ActivitySportCatalog.sport(id: selectedSportID)?.title ?? "") · 预览数据")
             } footer: {
-                Text("默认显示时长、平均心率、活动热量。可以再打开距离、平均功率；至少保留一项。没有该指标的运动显示「—」。")
+                Text("默认显示时长、平均心率、活动热量。至少保留一项；只列出该运动类型实际可用的指标，不会出现无意义的「—」。")
             }
         }
         .listStyle(.insetGrouped)
