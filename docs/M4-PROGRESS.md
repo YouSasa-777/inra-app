@@ -2,7 +2,7 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`ab7da15` · `Inra-m4-rpe-interaction-signed.ipa`  
+> 当前已安装构建：`bad9dab` · `Inra-m4-rpe-rounded-signed.ipa`  
 > 真机已完成：「耗能」卡与其它详情卡同底同圆角，RPE 选择页按 Apple 紫色参考屏重做（X/√、为耗能评级、十点四段刻度、白色胶囊、困难标签、训练负荷入口），点按/拖动刻度已验证可改分。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
@@ -437,3 +437,13 @@
 - **文案对齐参考**：7 = 「困难」，8 = 「很困难」（之前是 7 很吃力、8 困难）。
 - **构建**：一度尝试用普通 `macos-26` + `#if swift(>=6.4)` 编译门控，但普通 runner 也持续排队，后来应用户要求切回 `xcode-27`，iOS 27 HealthKit 区间写回仍在。工作流最终 `runs-on: xcode-27`。
 - 真机截图：`.downloads/ui-shots/m4-effort-card-aligned-final.png`（耗能卡与其他卡片同底）、`m4-rpe-picker-final.png`（7 困难）、`m4-rpe-picker-selected-9-final.png`（点 9 后胶囊与标签更新）。
+
+### 二十三批后续：RPE 形块圆角 / 相对高度按用户对比图修正
+
+用户并排指出：Apple 的四根形块是圆角很明显的圆润梯形，底部/四角均有圆角；此前实现是尖角梯形，且第一根偏高、第三根偏矮。提交 `bad9dab` 修正：
+
+- `RideEffortBarShape` 改为四角二次曲线圆角；半径取 `min(宽 × 14%, 高 × 25%)`，四角（含底部）都圆；
+- RPE 大刻度四组高度按用户图实测改为 `30% / 59% / 83% / 100%`；
+- 同一形状也用于耗能卡右侧小指示条，圆角同步更圆；
+- CI run `51252362354` 通过，已安装 `Inra-m4-rpe-rounded-signed.ipa`；真机点第 9 点仍正常，白色胶囊移动到第 9 点，标签为「9 非常困难」；
+- 截图：`.downloads/ui-shots/m4-rpe-picker-rounded-final.png`、`m4-rpe-picker-rounded-selected-9.png`。
