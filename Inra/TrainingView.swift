@@ -3760,16 +3760,7 @@ struct RideZoneCapsuleChart: View {
             let barWidth = min(3.6, max(1.5, slotWidth * 0.58))
             let span = max(data.maximumX, 1)
             let capsuleLength = min(18, max(8, plotHeight * 0.14))
-            var zoneStops: [Gradient.Stop] = [
-                .init(color: colors.first ?? Color.gray, location: 0),
-            ]
-            for (index, boundary) in boundaries.enumerated() {
-                let color = colors.indices.contains(index + 1) ? colors[index + 1] : (colors.last ?? Color.gray)
-                zoneStops.append(.init(color: color, location: CGFloat(min(max(boundary / maximum, 0), 1))))
-            }
-            if let last = zoneStops.last {
-                zoneStops.append(.init(color: last.color, location: 1))
-            }
+            let zoneStops = Self.makeZoneStops(colors: colors, boundaries: boundaries, maximum: maximum)
 
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
@@ -3857,6 +3848,18 @@ struct RideZoneCapsuleChart: View {
             return formatter.string(from: startDate.addingTimeInterval(x))
         }
         return String(format: "%.1f km", x / 1000)
+    }
+
+    private static func makeZoneStops(colors: [Color], boundaries: [Double], maximum: Double) -> [Gradient.Stop] {
+        var stops: [Gradient.Stop] = [.init(color: colors.first ?? Color.gray, location: 0)]
+        for (index, boundary) in boundaries.enumerated() {
+            let color = colors.indices.contains(index + 1) ? colors[index + 1] : (colors.last ?? Color.gray)
+            stops.append(.init(color: color, location: CGFloat(min(max(boundary / maximum, 0), 1))))
+        }
+        if let last = stops.last {
+            stops.append(.init(color: last.color, location: 1))
+        }
+        return stops
     }
 }
 
