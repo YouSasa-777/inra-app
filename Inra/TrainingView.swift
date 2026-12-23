@@ -2879,22 +2879,35 @@ struct RideEffortMeterView: View {
 
 struct RideEffortBarShape: Shape {
     func path(in rect: CGRect) -> Path {
-        let radius = min(rect.width / 2, 3.2)
-        let topRight = rect.minY
-        let topLeft = rect.minY + rect.height * 0.23
+        let radius = max(1, min(rect.width * 0.14, rect.height * 0.25))
+        let points = [
+            CGPoint(x: rect.minX, y: rect.maxY),
+            CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.23),
+            CGPoint(x: rect.maxX, y: rect.minY),
+            CGPoint(x: rect.maxX, y: rect.maxY),
+        ]
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: topLeft + radius))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.minX + radius, y: topLeft + min(1.5, radius * 0.35)),
-            control: CGPoint(x: rect.minX, y: topLeft)
-        )
-        path.addLine(to: CGPoint(x: rect.maxX - radius, y: topRight))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX, y: topRight + radius),
-            control: CGPoint(x: rect.maxX, y: topRight)
-        )
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        for index in points.indices {
+            let previous = points[(index + points.count - 1) % points.count]
+            let current = points[index]
+            let next = points[(index + 1) % points.count]
+            let inVector = CGVector(dx: previous.x - current.x, dy: previous.y - current.y)
+            let outVector = CGVector(dx: next.x - current.x, dy: next.y - current.y)
+            let inLength = max(0.001, hypot(inVector.dx, inVector.dy))
+            let outLength = max(0.001, hypot(outVector.dx, outVector.dy))
+            let inCut = min(radius, inLength * 0.45)
+            let outCut = min(radius, outLength * 0.45)
+            let start = CGPoint(
+                x: current.x + inVector.dx / inLength * inCut,
+                y: current.y + inVector.dy / inLength * inCut
+            )
+            let end = CGPoint(
+                x: current.x + outVector.dx / outLength * outCut,
+                y: current.y + outVector.dy / outLength * outCut
+            )
+            if index == 0 { path.move(to: start) } else { path.addLine(to: start) }
+            path.addQuadCurve(to: end, control: current)
+        }
         path.closeSubpath()
         return path
     }

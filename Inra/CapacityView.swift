@@ -1289,9 +1289,9 @@ struct RideEffortRatingScale: View {
     @Binding var selection: Int?
 
     private let groupSpecs: [(x: CGFloat, width: CGFloat, height: CGFloat, dots: Int)] = [
-        (0.000, 0.285, 0.35, 3),
-        (0.303, 0.280, 0.62, 3),
-        (0.606, 0.185, 0.75, 2),
+        (0.000, 0.285, 0.30, 3),
+        (0.303, 0.280, 0.59, 3),
+        (0.606, 0.185, 0.83, 2),
         (0.810, 0.190, 1.00, 2),
     ]
 
