@@ -2877,15 +2877,15 @@ struct RideEffortMeterView: View {
         Canvas { context, size in
             let unlit = Color(red: 0.157, green: 0.157, blue: 0.165)
             let specs: [(x: CGFloat, width: CGFloat)] = [
-                (0.00, 0.26),
-                (0.30, 0.26),
-                (0.60, 0.18),
-                (0.82, 0.18),
+                (0.0000, 0.2893),
+                (0.3075, 0.2847),
+                (0.6082, 0.1913),
+                (0.8178, 0.1822),
             ]
             let paths: [Path] = specs.map { spec in
                 // Same single top envelope as the large RPE scale: 10% → 100% across the width.
-                let leftHeight = 0.10 + 0.90 * spec.x
-                let rightHeight = 0.10 + 0.90 * (spec.x + spec.width)
+                let leftHeight = 0.175 + 0.825 * spec.x
+                let rightHeight = 0.175 + 0.825 * (spec.x + spec.width)
                 let rect = CGRect(
                     x: spec.x * size.width,
                     y: size.height * (1 - rightHeight),
@@ -2893,7 +2893,10 @@ struct RideEffortMeterView: View {
                     height: rightHeight * size.height
                 )
                 let topLeftFraction = (rightHeight - leftHeight) / max(rightHeight, 0.001)
-                return RideEffortBarShape(topLeftFraction: topLeftFraction).path(in: rect)
+                return RideEffortBarShape(
+                    topLeftFraction: topLeftFraction,
+                    cornerRadius: size.width * 0.036
+                ).path(in: rect)
             }
             for path in paths {
                 context.fill(path, with: .color(unlit))
@@ -2913,9 +2916,12 @@ struct RideEffortMeterView: View {
 
 struct RideEffortBarShape: Shape {
     var topLeftFraction: CGFloat = 0.38
+    var cornerRadius: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
-        let radius = max(1, min(rect.width * 0.24, rect.height * 0.48))
+        let automaticRadius = max(1, min(rect.width * 0.24, rect.height * 0.48))
+        let requestedRadius = cornerRadius > 0 ? cornerRadius : automaticRadius
+        let radius = max(1, min(requestedRadius, rect.width * 0.45, rect.height * 0.45))
         let points = [
             CGPoint(x: rect.minX, y: rect.maxY),
             CGPoint(x: rect.minX, y: rect.minY + rect.height * topLeftFraction),

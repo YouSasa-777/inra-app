@@ -1271,17 +1271,17 @@ struct RideEffortRatingScale: View {
     @Binding var selection: Int?
 
     private let groupSpecs: [(x: CGFloat, width: CGFloat, dots: Int)] = [
-        (0.000, 0.285, 3),
-        (0.303, 0.280, 3),
-        (0.606, 0.185, 2),
-        (0.810, 0.190, 2),
+        (0.0000, 0.2893, 3),
+        (0.3075, 0.2847, 3),
+        (0.6082, 0.1913, 2),
+        (0.8178, 0.1822, 2),
     ]
 
     /// One shared top line for the whole four-stage scale. The shapes are only
     /// slices of this ramp; the thin gaps between them do not restart the rise.
     private func envelopeHeight(at normalizedX: CGFloat) -> CGFloat {
         let x = min(max(normalizedX, 0), 1)
-        return 0.10 + 0.90 * x
+        return 0.175 + 0.825 * x
     }
 
     var body: some View {
@@ -1301,7 +1301,10 @@ struct RideEffortRatingScale: View {
                         )
                         let topLeftFraction = (topRight - topLeft) / max(topRight, 0.001)
                         context.fill(
-                            RideEffortBarShape(topLeftFraction: topLeftFraction).path(in: rect),
+                            RideEffortBarShape(
+                                topLeftFraction: topLeftFraction,
+                                cornerRadius: size.width * 0.036
+                            ).path(in: rect),
                             with: .color(Color.white.opacity(0.13))
                         )
                     }
