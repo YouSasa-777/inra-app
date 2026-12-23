@@ -2783,7 +2783,7 @@ enum RideMapSnapshotter {
                 let dot = UIBezierPath(ovalIn: CGRect(x: point.x - 11, y: point.y - 11, width: 22, height: 22))
                 lime.setFill()
                 dot.fill()
-                UIColor.inraText.withAlphaComponent(0.9).setStroke()
+                UIColor.white.withAlphaComponent(0.9).setStroke()
                 dot.lineWidth = 4
                 dot.stroke()
             }
