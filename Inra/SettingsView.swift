@@ -1,188 +1,6 @@
 import SwiftUI
 
-/// The "我的" tab: account and the way into settings.
-struct SettingsView: View {
-    @EnvironmentObject private var model: InraAppModel
-
-    var body: some View {
-        NavigationStack {
-            InraPageScaffold(title: "我的") {
-                VStack(alignment: .leading, spacing: 18) {
-                    InraEyebrow(text: "个人")
-                        .padding(.horizontal, 2)
-
-                    accountCard
-                    settingsEntry
-                    aboutFooter
-
-                    if let error = model.storeError {
-                        Text(error)
-                            .font(.caption)
-                            .foregroundStyle(Color.red)
-                            .padding(.horizontal, 4)
-                    }
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 4)
-                .padding(.bottom, 40)
-            }
-        }
-    }
-
-    private var accountCard: some View {
-        InraCard {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .center, spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.inraAccent, Color.inraAccentSecondary],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: 44, height: 44)
-                        Image(systemName: "antenna.radiowaves.left.and.right")
-                            .font(.inraSystem(size: 18, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityHidden(true)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("iGPSPORT 国内站")
-                            .font(.inraSystem(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                        if model.hasIGPSPORTCredentials {
-                            Text(model.accountLabel)
-                                .font(.footnote)
-                                .foregroundStyle(Color.inraSecondaryText)
-                        } else {
-                            Text("尚未连接")
-                                .font(.footnote)
-                                .foregroundStyle(Color.inraSecondaryText)
-                        }
-                    }
-                    Spacer(minLength: 8)
-                    if model.hasIGPSPORTCredentials {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.inraSystem(size: 20))
-                            .foregroundStyle(Color.inraAccent)
-                            .accessibilityLabel("已连接")
-                    }
-                }
-
-                if model.hasIGPSPORTCredentials {
-                    Rectangle()
-                        .fill(Color.inraSeparator)
-                        .frame(height: 0.6)
-
-                    Text(model.syncMessage)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    HStack(spacing: 10) {
-                        Button {
-                            Task { await model.syncNow() }
-                        } label: {
-                            HStack(spacing: 7) {
-                                if model.isSyncing { ProgressView().tint(.white) }
-                                Text(model.isSyncing ? "正在同步…" : "立即同步")
-                            }
-                        }
-                        .buttonStyle(InraGradientButtonStyle())
-                        .disabled(model.isSyncing)
-                        .opacity(model.isSyncing ? 0.7 : 1)
-
-                        Button("退出") {
-                            model.signOutIGPSPORT()
-                        }
-                        .font(.inraSystem(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .frame(height: 46)
-                        .padding(.horizontal, 18)
-                        .background(Color.inraField, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                } else {
-                    Text("连接 iGPSPORT 后，新的骑行会自动同步到 Inra。")
-                        .font(.footnote)
-                        .foregroundStyle(Color.inraSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Button {
-                        if !model.visibleTabs.contains(.today) {
-                            model.setTabVisible(.today, visible: true)
-                        }
-                        model.selectedTab = .today
-                    } label: {
-                        Label("去摘要连接", systemImage: "arrow.up.right")
-                    }
-                    .buttonStyle(InraGradientButtonStyle())
-                }
-
-                if let error = model.signInError, !model.hasIGPSPORTCredentials {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(Color.red)
-                }
-            }
-        }
-    }
-
-    private var settingsEntry: some View {
-        NavigationLink {
-            AppSettingsView()
-        } label: {
-            InraCard {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill(Color.inraField)
-                            .frame(width: 42, height: 42)
-                        Image(systemName: "gearshape.fill")
-                            .font(.inraSystem(size: 18, weight: .medium))
-                            .foregroundStyle(Color.inraSecondaryText)
-                    }
-                    .accessibilityHidden(true)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("设置")
-                            .font(.inraSystem(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.inraText)
-                        Text("外观、Apple 健康与隐私")
-                            .font(.footnote)
-                            .foregroundStyle(Color.inraSecondaryText)
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
-                        .font(.inraSystem(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.inraTertiaryText)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var aboutFooter: some View {
-        VStack(spacing: 5) {
-            Text("Inra")
-                .font(.inraSystem(size: 26, weight: .semibold, design: .serif))
-                .foregroundStyle(Color.inraText)
-            Text("向内探索")
-                .font(.caption.weight(.medium))
-                .tracking(1.5)
-                .foregroundStyle(Color.inraSecondaryText)
-            Text("M3 · 可信与交互")
-                .font(.caption2)
-                .foregroundStyle(Color.inraTertiaryText)
-                .padding(.top, 4)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
-    }
-}
+// The "我的" tab now lives in ProfileHomeView.swift.
 
 /// The actual settings screen, reached from "我的 → 设置".
 struct AppSettingsView: View {
@@ -190,6 +8,63 @@ struct AppSettingsView: View {
 
     var body: some View {
         List {
+            Section {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.inraAccent.opacity(0.13))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: "antenna.radiowaves.left.and.right")
+                            .font(.inraSystem(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.inraAccent)
+                    }
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("iGPSPORT 国内站")
+                            .font(.inraSystem(size: 16, weight: .medium))
+                            .foregroundStyle(Color.inraText)
+                        Text(model.hasIGPSPORTCredentials ? "\(model.accountLabel) · \(model.syncMessage)" : "尚未连接")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .lineLimit(3)
+                    }
+                }
+                .listRowBackground(Color.inraCard)
+
+                if model.hasIGPSPORTCredentials {
+                    Button {
+                        Task { await model.syncNow() }
+                    } label: {
+                        Label(model.isSyncing ? "正在同步…" : "立即同步", systemImage: "arrow.clockwise")
+                            .font(.inraSystem(size: 15, weight: .medium))
+                            .foregroundStyle(Color.inraAccent)
+                    }
+                    .disabled(model.isSyncing)
+                    .listRowBackground(Color.inraCard)
+
+                    Button("退出 iGPSPORT", role: .destructive) {
+                        model.signOutIGPSPORT()
+                    }
+                    .font(.inraSystem(size: 15, weight: .medium))
+                    .listRowBackground(Color.inraCard)
+                } else {
+                    Button("去摘要连接 iGPSPORT") {
+                        if !model.visibleTabs.contains(.today) {
+                            model.setTabVisible(.today, visible: true)
+                        }
+                        model.selectedTab = .today
+                    }
+                    .font(.inraSystem(size: 15, weight: .medium))
+                    .foregroundStyle(Color.inraAccent)
+                    .listRowBackground(Color.inraCard)
+                }
+            } header: {
+                Text("账号与同步")
+            } footer: {
+                Text("同步、退出账号等账户操作留在完整设置里，不占用「我的」首页的视觉重心。")
+                    .font(.caption)
+            }
+
             Section("外观") {
                 NavigationLink {
                     AppearanceSettingsView()
@@ -288,7 +163,7 @@ struct AppSettingsView: View {
             }
 
             Section {
-                LabeledContent("当前阶段", value: "M3 · 可信与交互")
+                LabeledContent("当前阶段", value: "M5 · 教练、AI 与数据桥")
                     .font(.footnote)
                     .listRowBackground(Color.inraCard)
                 LabeledContent("Inra", value: "向内探索")
