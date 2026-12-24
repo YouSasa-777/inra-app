@@ -2,7 +2,7 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`8850739` · `Inra-m4-curve-style-official-signed.ipa`  
+> 当前已安装构建：`79bed32` · `Inra-m4-curve-style-toggle-official-signed.ipa`  
 > 真机已完成：运动模块视觉合并上线（详情内联地图/透明挖空渐隐/固定定位点、折叠指标可选、预览指标按运动类型、浅色同色指标、电量去消耗柱），摘要身体电量与 HRV 等 curve 图统一为 Apple 短胶囊风格。
 
 ## 2026-12-23 运动模块合并 + 全站胶囊趋势
@@ -22,6 +22,7 @@
   - 「外观 → 图表样式」新增 14 个独立选项（默认全部胶囊曲线）：身体电量、HRV、静息心率、睡眠、疲劳、体能、状态、日常训练负荷、训练负荷坡度、体能/疲劳叠加图、速度区间图、心率区间图、功率区间图、多指标曲线图。
   - 每个选项可选「胶囊曲线」或「普通曲线」，存 `UserDefaults` 键 `inra.chart_style.v1.<key>`，即刻更新所有出现该图的位置；普通区间曲线用该指标的平均色。
   - 验证：测试 CI `51489488291` 与 `51493013229` 通过；真机确认设置页、HRV 普通曲线及心率区间普通曲线切换，且其他图仍为胶囊；合并 main 后正式 CI `51494261495` 通过并安装 `Inra-m4-curve-style-official-signed.ipa`。截图 `.downloads/ui-shots/zone-band-heart-full.png`、`chart-style-options.png`、`chart-style-summary-hrv-line.png`、`chart-style-heartzone-line3.png`。
+  - **交互收口（`79bed32`）**：`ChartStyleSettingRow` 的菜单 Picker 改成直接 Toggle，开 = 胶囊曲线、关 = 普通曲线；顶部新增 `ChartStyleLegendView`，并排示例展示同一组采样点：左开为短胶囊、右关为连续折线，并附文字说明。测试 CI `51495321962` 通过；真机验证 HRV 趋势开关点击即生效并已恢复默认；官方 CI `51496716577` 通过并安装 `Inra-m4-curve-style-toggle-official-signed.ipa`。截图 `.downloads/ui-shots/chart-style-toggle-page.png`、`chart-style-toggle-off.png`。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
