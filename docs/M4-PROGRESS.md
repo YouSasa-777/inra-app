@@ -2,7 +2,7 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`95e92ee` · `Inra-m4-gradient-battery-sweetspot-official-signed.ipa`  
+> 当前已安装构建：`6681d99` · `Inra-m4-zone-duration-bars-official-signed.ipa`  
 > 真机已完成：运动模块视觉合并上线（详情内联地图/透明挖空渐隐/固定定位点、折叠指标可选、预览指标按运动类型、浅色同色指标、电量去消耗柱），摘要身体电量与 HRV 等 curve 图统一为 Apple 短胶囊风格。
 
 ## 2026-12-23 运动模块合并 + 全站胶囊趋势
@@ -30,6 +30,7 @@
     - 功率 `WorkoutZoneSettings` 新增可选 `ftp`，`IGPSPORTClient` 从 `member.ftp` 读取；`RidePowerZoneLayout` 在旧 6 边界的基础上把 Tempo 上界改为 87% FTP、插入 94% FTP 的 `区间S · 甜区`（共 8 区），其余 iGPSPORT 边界保持；自定义 6 边界自动拆分或直接输入 7 边界。`RideZonePalette` 新增 8 色顺序，`RideZoneChartCard` 使用“1/2/3/S/4/5/6/7”标签与 80pt 标题宽，Apple Health 写回同样使用含 S 的 8 区边界。
     - 自动化：`scripts/ci/test-m2-snapshot.swift` 新增 Sweet Spot 边界与 FTP 推导断言；`scripts/ci/test-m4-bodybattery.swift` 新增跨午夜连续样本无跳变和标签去重断言。测试 CI `51500202443` / `51501867498` 通过；官方 CI `51502370223` 通过并安装 `Inra-m4-gradient-battery-sweetspot-official-signed.ipa`。
     - 真机截图：`.downloads/ui-shots/gradient-battery-sweetspot-summary.png`（短胶囊）、`gradient-zone-chart-view.png`（心率普通曲线分区渐变色）、`sweet-spot-power-list.png`（区间S · 甜区 34:24 / 182–196W）、`gradient-summary-hrv-line-crop.png`（HRV 普通曲线纵向渐隐）。真机上测试用的 HRV 与心率开关已恢复默认胶囊。
+  - **区间时间条改为成比例（`6681d99`）**：`RideZoneChartCard.zoneRow` 原来每个区间的 `Capsule` 固定 29pt，只是颜色图例。现在改用 `RideZoneDurationBar`：行内共用 92pt 完整底轨，填充宽度由新增纯函数 `RideZoneDurationBarLayout.fractions(for:)` 计算（`t_i / Σt_i`），没有最小长度；`data.zoneDurations` 不变，因此时间数字、颜色、区间 S 与边界都不改。说明文字补充“横条长度按该区间时长占全部区间时间的比例绘制”，VoiceOver 读出百分比。应用在共享的 `RideZoneChartCard`，所以速度、心率、功率三张区间图一起生效。M2 测试新增 1h:2h = 1:2、单区占满、全零不除零断言；测试 CI `51505019883`、官方 CI `51505756988` 均通过，官方包 `Inra-m4-zone-duration-bars-official-signed.ipa` 已安装。真机截图 `.downloads/ui-shots/zone-duration-bars-heart.png`、`zone-duration-bars-power.png`、`zone-duration-bars-speed.png`。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
