@@ -169,6 +169,45 @@ struct M4BodyBatteryTests {
         check(withWorkout.mode(at: hour(12).addingTimeInterval(600)) == "预测", "after computedAt should be forecast")
         check(withWorkout.mode(at: hour(7)) == "睡眠回充", "before wake should be overnight charging")
 
+        // After midnight, before a new wake reading exists, the observed day
+        // must continue from the last pre-midnight value instead of using
+        // yesterday's morning value (the "81 81" cliff bug).
+        let afterMidnight = hour(1, minute: 17)
+        let continuation = BodyBatteryTimelineContinuation.samples(
+            dayStart: day,
+            now: afterMidnight,
+            startValue: 52,
+            endValue: 50,
+            calendar: calendar
+        )
+        check(continuation.first?.date == day, "midnight continuation must start at 00:00")
+        check(continuation.first?.value == 52, "midnight must anchor at the last pre-midnight value")
+        check(continuation.last?.date == afterMidnight, "observed continuation must end at now")
+        check(continuation.last?.value == 50, "observed continuation must end at the current value")
+        check(continuation.allSatisfy { $0.value <= 52 && $0.value >= 50 }, "continuation must not reuse yesterday's 81 morning value")
+        let maximumStep = zip(continuation, continuation.dropFirst())
+            .map { abs($1.value - $0.value) }
+            .max() ?? 0
+        check(maximumStep < 2, "continuation must not jump between adjacent samples")
+        check(
+            BodyBatteryDayChartLabels.duplicates(
+                date: day,
+                value: 81,
+                otherDate: day,
+                otherValue: 81
+            ),
+            "start and peak at the same point must collapse to one label"
+        )
+        check(
+            !BodyBatteryDayChartLabels.duplicates(
+                date: hour(24),
+                value: 7,
+                otherDate: day,
+                otherValue: 81
+            ),
+            "different labels at different times must both remain"
+        )
+
         print("M4 body battery presentation tests passed")
     }
 }

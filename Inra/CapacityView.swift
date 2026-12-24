@@ -954,9 +954,34 @@ struct TrainingLoadChart: View {
                                     let location = CGPoint(x: px, y: py)
                                     if index == 0 { line.move(to: location) } else { line.addLine(to: location) }
                                 }
+                                let lower = yDomain.lowerBound
+                                let upper = yDomain.upperBound
+                                let shading: GraphicsContext.Shading
+                                if zones.isEmpty {
+                                    shading = .linearGradient(
+                                        Gradient(colors: [row.color.opacity(0.48), row.color.opacity(0.96)]),
+                                        startPoint: CGPoint(x: 0, y: chartHeight - 5),
+                                        endPoint: CGPoint(x: 0, y: 5)
+                                    )
+                                } else {
+                                    let sampleCount = 24
+                                    let stops = (0...sampleCount).map { step -> Gradient.Stop in
+                                        let progress = Double(step) / Double(sampleCount)
+                                        let value = lower + (upper - lower) * progress
+                                        return Gradient.Stop(
+                                            color: zoneColor(for: value) ?? row.color,
+                                            location: CGFloat(progress)
+                                        )
+                                    }
+                                    shading = .linearGradient(
+                                        Gradient(stops: stops),
+                                        startPoint: CGPoint(x: 0, y: chartHeight - 5),
+                                        endPoint: CGPoint(x: 0, y: 5)
+                                    )
+                                }
                                 context.stroke(
                                     line,
-                                    with: .color(row.color),
+                                    with: shading,
                                     style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
                                 )
                             }

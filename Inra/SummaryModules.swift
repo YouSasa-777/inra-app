@@ -1035,7 +1035,10 @@ struct SummaryBodyBatteryDayChart: View {
                         func draw(_ point: TrendPoint, isForecast: Bool) {
                             let xx = x(point.date)
                             let valueTop = y(point.value)
-                            let capsuleLength = min(18, max(8, size.height * 0.12))
+                            // Keep the capsule shape, but use two thirds of the
+                            // previous length so the full-day chart reads as a
+                            // lighter trail rather than heavy columns.
+                            let capsuleLength = min(18, max(8, size.height * 0.12)) * (2.0 / 3.0)
                             let rect = CGRect(
                                 x: xx - barWidth / 2,
                                 y: valueTop,
@@ -1074,7 +1077,11 @@ struct SummaryBodyBatteryDayChart: View {
                                 }
                                 context.stroke(
                                     line,
-                                    with: .color(tint.opacity(isForecast ? 0.45 : 0.95)),
+                                    with: lineShading(
+                                        isForecast: isForecast,
+                                        top: topPad,
+                                        bottom: topPad + plotHeight
+                                    ),
                                     style: StrokeStyle(
                                         lineWidth: isForecast ? 1.6 : 2.0,
                                         lineCap: .round,
@@ -1111,7 +1118,18 @@ struct SummaryBodyBatteryDayChart: View {
                     }
 
                     // Keep only three meaningful labels: start, peak, forecast end.
-                    if let first = sortedObserved.first {
+                    let firstPoint = sortedObserved.first
+                    let peakPoint = sortedObserved.max(by: { $0.value < $1.value })
+                    func repeatsLabel(_ point: TrendPoint, _ other: TrendPoint?) -> Bool {
+                        guard let other else { return false }
+                        return BodyBatteryDayChartLabels.duplicates(
+                            date: point.date,
+                            value: point.value,
+                            otherDate: other.date,
+                            otherValue: other.value
+                        )
+                    }
+                    if let first = firstPoint, !repeatsLabel(first, peakPoint) {
                         let point = position(first.date, value: first.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(first.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
@@ -1121,7 +1139,7 @@ struct SummaryBodyBatteryDayChart: View {
                             .position(x: max(15, point.x), y: max(12, point.y - 11))
                             .allowsHitTesting(false)
                     }
-                    if let peak = sortedObserved.max(by: { $0.value < $1.value }) {
+                    if let peak = peakPoint {
                         let point = position(peak.date, value: peak.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(peak.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
@@ -1131,7 +1149,9 @@ struct SummaryBodyBatteryDayChart: View {
                             .position(x: point.x, y: max(12, point.y - 12))
                             .allowsHitTesting(false)
                     }
-                    if let last = sortedForecast.last ?? sortedObserved.last {
+                    if let last = sortedForecast.last ?? sortedObserved.last,
+                       !repeatsLabel(last, peakPoint),
+                       !repeatsLabel(last, firstPoint) {
                         let point = position(last.date, value: last.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(last.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
@@ -1232,6 +1252,27 @@ struct SummaryBodyBatteryDayChart: View {
         return [top.opacity(isForecast ? 0.44 : 0.96), top.opacity(isForecast ? 0.16 : 0.52)]
     }
 
+    private func lineShading(isForecast: Bool, top: CGFloat, bottom: CGFloat) -> GraphicsContext.Shading {
+        let topAlpha = isForecast ? 0.44 : 0.96
+        let bottomAlpha = isForecast ? 0.16 : 0.52
+        func alpha(_ progress: Double) -> Double {
+            bottomAlpha + (topAlpha - bottomAlpha) * progress
+        }
+        let low = Color(red: 1.0, green: 0.47, blue: 0.38)
+        let medium = Color(red: 1.0, green: 0.76, blue: 0.35)
+        let stops: [Gradient.Stop] = [
+            .init(color: low.opacity(alpha(0)), location: 0),
+            .init(color: medium.opacity(alpha(0.35)), location: 0.35),
+            .init(color: tint.opacity(alpha(0.60)), location: 0.60),
+            .init(color: tint.opacity(topAlpha), location: 1),
+        ]
+        return .linearGradient(
+            Gradient(stops: stops),
+            startPoint: CGPoint(x: 0, y: bottom),
+            endPoint: CGPoint(x: 0, y: top)
+        )
+    }
+
     private func position(
         _ date: Date,
         value: Double,
@@ -1319,7 +1360,11 @@ struct SummarySparkline: View {
                         }
                         context.stroke(
                             line,
-                            with: .color(tint),
+                            with: .linearGradient(
+                                Gradient(colors: [tint.opacity(0.42), tint.opacity(0.90)]),
+                                startPoint: CGPoint(x: 0, y: size.height),
+                                endPoint: CGPoint(x: 0, y: 0)
+                            ),
                             style: StrokeStyle(lineWidth: max(1.4, lineWidth), lineCap: .round, lineJoin: .round)
                         )
                         if let activePoint {

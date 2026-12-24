@@ -8,6 +8,58 @@ struct BodyBatteryLedgerEntry: Identifiable {
     let delta: Int
 }
 
+/// Pure sample generator for the stretch after midnight but before today's
+/// wake/morning reading exists. The first sample is always today's 00:00
+/// anchor and the last sample is the current value; intermediate samples are
+/// evenly spaced and linearly interpolated, so there can be no midnight cliff
+/// from yesterday's morning value. Kept pure so the CI test can pin the
+/// cross-day behaviour.
+enum BodyBatteryDayChartLabels {
+    /// The chart only has space for three value labels. Ignore a start/end
+    /// label when it repeats the peak label on the same point (for example
+    /// yesterday's 81 at 00:00 used to draw "8181").
+    static func duplicates(
+        date: Date,
+        value: Double,
+        otherDate: Date,
+        otherValue: Double
+    ) -> Bool {
+        Int(value.rounded()) == Int(otherValue.rounded())
+            && abs(date.timeIntervalSince(otherDate)) < 25 * 60
+    }
+}
+
+enum BodyBatteryTimelineContinuation {
+    struct Sample: Equatable {
+        let date: Date
+        let value: Double
+    }
+
+    static func samples(
+        dayStart: Date,
+        now: Date,
+        startValue: Int,
+        endValue: Int,
+        calendar: Calendar = .current
+    ) -> [Sample] {
+        guard now > dayStart else { return [] }
+        let span = now.timeIntervalSince(dayStart)
+        let start = Double(startValue)
+        let end = Double(endValue)
+        var result: [Sample] = []
+        var date = dayStart
+        while date < now {
+            let progress = min(max(date.timeIntervalSince(dayStart) / span, 0), 1)
+            result.append(Sample(date: date, value: start + (end - start) * progress))
+            date = calendar.date(byAdding: .minute, value: 30, to: date) ?? date.addingTimeInterval(1_800)
+        }
+        if result.last?.date != now {
+            result.append(Sample(date: now, value: end))
+        }
+        return result
+    }
+}
+
 enum BodyBatteryDrainBand {
     case low
     case medium

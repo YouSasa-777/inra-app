@@ -142,6 +142,10 @@ struct RecoveryAssessment: Equatable {
 
     var bodyBatteryMorning: Int?
     var bodyBatteryCurrent: Int?
+    /// Last trusted value before 00:00, used to keep the estimate continuous
+    /// after midnight until a new morning/wake reading exists.
+    var bodyBatteryMidnightAnchor: Int?
+    var bodyBatteryMidnightAnchorDay: Date?
     var batteryAwakeHours: Double?
     var batterySteps: Double?
     var batteryTodayTSS: Double = 0
@@ -173,15 +177,31 @@ extension RecoveryAssessment {
     /// the morning value, then the awake decline that ends at the current value.
     /// These points are derived estimates, not measured battery samples.
     var bodyBatteryTimeline: [TrendPoint] {
-        guard let morning = bodyBatteryMorning,
-              let current = bodyBatteryCurrent,
-              let wakeTime else { return [] }
+        guard let current = bodyBatteryCurrent else { return [] }
 
         let calendar = Calendar.current
         let dayStart = calendar.startOfDay(for: computedAt)
         let end = computedAt
         guard end > dayStart else { return [] }
 
+        // Just after midnight the last sleep record still belongs to
+        // yesterday. Never clamp yesterday's wake time to today's 00:00 and
+        // reuse yesterday's morning value: that creates a fake high plateau
+        // followed by a cliff to the real current value. Keep the line
+        // continuous from the last value before midnight instead.
+        if let wakeTime, wakeTime < dayStart {
+            let anchor = bodyBatteryMidnightAnchor ?? current
+            return BodyBatteryTimelineContinuation.samples(
+                dayStart: dayStart,
+                now: end,
+                startValue: anchor,
+                endValue: current,
+                calendar: calendar
+            ).map { TrendPoint(date: $0.date, value: $0.value, segment: 0) }
+        }
+
+        guard let morning = bodyBatteryMorning,
+              let wakeTime else { return [] }
         let wake = min(max(wakeTime, dayStart), end)
         let nightLow = max(5, min(morning, Int((Double(morning) * 0.57).rounded())))
         var points: [TrendPoint] = []

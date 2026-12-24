@@ -657,6 +657,7 @@ struct RideDetailView: View {
                 restingHeartRate: model.health.restingHeartRate?.value,
                 syncedHeartRateBoundaries: model.zoneSettings?.heartRateBoundaries ?? [],
                 syncedPowerBoundaries: model.zoneSettings?.powerBoundaries ?? [],
+                syncedPowerFTP: model.zoneSettings?.ftp,
                 focus: zoneSettingsFocus
             )
             .environment(\.colorScheme, .dark)
@@ -2709,7 +2710,11 @@ struct RideMultiSeriesCurveChart: View {
                             if InraChartStyle(rawValue: chartStyleRaw) == .line {
                                 context.stroke(
                                     smoothPath(points),
-                                    with: .color(metric.color),
+                                    with: .linearGradient(
+                                        Gradient(colors: [metric.color.opacity(0.58), metric.color]),
+                                        startPoint: CGPoint(x: plot.minX, y: plot.maxY),
+                                        endPoint: CGPoint(x: plot.minX, y: plot.minY)
+                                    ),
                                     style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
                                 )
                             } else {
@@ -3403,17 +3408,19 @@ enum RideZonePalette {
     static let orange = Color(red: 0.910, green: 0.533, blue: 0.188)
     static let pink = Color(red: 0.910, green: 0.188, blue: 0.408)
     static let magenta = Color(red: 0.847, green: 0.220, blue: 0.816)
+    static let sweetSpotGreen = Color(red: 0.36, green: 0.92, blue: 0.64)
 
     static func colors(for kind: RideDetailZoneChartKind, zoneCount: Int) -> [Color] {
         let heartRatePalette = [blue, cyan, lime, orange, pink]
-        let powerPalette = [blue, cyan, lime, yellow, orange, pink, magenta]
+        let powerPalette = [blue, cyan, lime, sweetSpotGreen, yellow, orange, pink, magenta]
+        let legacyPowerPalette = [blue, cyan, lime, yellow, orange, pink, magenta]
         let base: [Color]
         if kind == .power {
-            base = powerPalette
+            base = zoneCount == 8 ? powerPalette : legacyPowerPalette
         } else if zoneCount <= heartRatePalette.count {
             base = Array(heartRatePalette.prefix(max(zoneCount, 1)))
         } else {
-            base = powerPalette
+            base = legacyPowerPalette
         }
         guard zoneCount > 0 else { return [] }
         if zoneCount <= base.count { return Array(base.prefix(zoneCount)) }
@@ -3441,7 +3448,8 @@ enum RideZoneResolver {
             return powerBoundaries(
                 preferences: preferences,
                 ride: ride,
-                synced: zoneSettings?.powerBoundaries ?? []
+                synced: zoneSettings?.powerBoundaries ?? [],
+                syncedFTP: zoneSettings?.ftp
             )
         case .speed:
             return speedBoundaries(preferences: preferences, ride: ride)
@@ -3498,16 +3506,41 @@ enum RideZoneResolver {
     private static func powerBoundaries(
         preferences: RideZonePreferences,
         ride: RideSummary,
-        synced: [Double]
+        synced: [Double],
+        syncedFTP: Double?
     ) -> [Double] {
-        let ftp = ride.normalizedPower ?? ride.avgPower ?? 200
-        let fallback = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50].map { ftp * $0 }
+        let rideFTP = ride.normalizedPower ?? ride.avgPower ?? 200
+        func resolvedFTP(supplied: Double?, derivedFrom boundaries: [Double]) -> Double {
+            if let supplied, supplied.isFinite, supplied > 0 { return supplied }
+            if let derived = RidePowerZoneLayout.derivedFTP(from: boundaries) { return derived }
+            return rideFTP
+        }
         switch preferences.powerZoneMethod {
         case .synced:
-            return synced.isEmpty ? fallback : synced
+            guard !synced.isEmpty else {
+                return RidePowerZoneLayout.standard(ftp: rideFTP)
+            }
+            let ftp = resolvedFTP(supplied: syncedFTP, derivedFrom: synced)
+            if let expanded = RidePowerZoneLayout.addingSweetSpot(to: synced, ftp: ftp) {
+                return expanded
+            }
+            return RidePowerZoneLayout.standard(ftp: ftp)
         case .custom:
             let custom = parse(preferences.customPower)
-            return custom.isEmpty ? (synced.isEmpty ? fallback : synced) : custom
+            if custom.count == 7 { return custom }
+            if custom.count == 6 {
+                let ftp = resolvedFTP(supplied: nil, derivedFrom: custom)
+                if let expanded = RidePowerZoneLayout.addingSweetSpot(to: custom, ftp: ftp) {
+                    return expanded
+                }
+            }
+            guard custom.isEmpty else { return custom }
+            guard !synced.isEmpty else {
+                return RidePowerZoneLayout.standard(ftp: rideFTP)
+            }
+            let ftp = resolvedFTP(supplied: syncedFTP, derivedFrom: synced)
+            return RidePowerZoneLayout.addingSweetSpot(to: synced, ftp: ftp)
+                ?? RidePowerZoneLayout.standard(ftp: ftp)
         }
     }
 
@@ -3645,6 +3678,7 @@ struct RideZoneChartCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var zoneCount: Int { max(boundaries.count + 1, 1) }
+    private var hasSweetSpot: Bool { kind == .power && zoneCount == 8 }
 
     var body: some View {
         RideAppleCard {
@@ -3731,10 +3765,12 @@ struct RideZoneChartCard: View {
         let ink = color.inraAdaptiveInk(for: colorScheme)
         let duration = data.zoneDurations.indices.contains(zone) ? data.zoneDurations[zone] : 0
         return HStack(spacing: 6) {
-            Text("区间\(zone + 1)")
+            Text(zoneTitle(zone))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(ink)
-                .frame(width: 55, alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .frame(width: hasSweetSpot ? 80 : 55, alignment: .leading)
             Capsule()
                 .fill(color)
                 .frame(width: 29, height: 7)
@@ -3750,7 +3786,17 @@ struct RideZoneChartCard: View {
                 .minimumScaleFactor(0.72)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(kind.title)区间\(zone + 1)，\(rideZoneClock(duration))，\(rangeLabel(zone))")
+        .accessibilityLabel("\(kind.title)\(zoneTitle(zone))，\(rideZoneClock(duration))，\(rangeLabel(zone))")
+    }
+
+    private func zoneTitle(_ zone: Int) -> String {
+        if hasSweetSpot && zone == RidePowerZoneLayout.sweetSpotIndex {
+            return "区间S · 甜区"
+        }
+        if hasSweetSpot {
+            return "区间\(zone < RidePowerZoneLayout.sweetSpotIndex ? zone + 1 : zone)"
+        }
+        return "区间\(zone + 1)"
     }
 
     private func rangeLabel(_ zone: Int) -> String {
@@ -3815,9 +3861,19 @@ struct RideZoneCapsuleChart: View {
                                 let location = CGPoint(x: xx, y: yy)
                                 if index == 0 { line.move(to: location) } else { line.addLine(to: location) }
                             }
+                            let lineShading = GraphicsContext.Shading.linearGradient(
+                                Gradient(stops: zoneStops.map {
+                                    Gradient.Stop(
+                                        color: $0.color.opacity(selectedIndex == nil ? 1 : 0.64),
+                                        location: $0.location
+                                    )
+                                }),
+                                startPoint: CGPoint(x: 0, y: baselineY),
+                                endPoint: CGPoint(x: 0, y: topPad)
+                            )
                             context.stroke(
                                 line,
-                                with: .color(lineColor.opacity(selectedIndex == nil ? 1 : 0.64)),
+                                with: lineShading,
                                 style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
                             )
                         }
@@ -3828,7 +3884,9 @@ struct RideZoneCapsuleChart: View {
                             let ring = Path(ellipseIn: CGRect(x: xx - 6.5, y: yy - 6.5, width: 13, height: 13))
                             context.stroke(ring, with: .color(Color(red: 0.32, green: 0.64, blue: 1.0)), style: StrokeStyle(lineWidth: 1.4))
                             let dot = Path(ellipseIn: CGRect(x: xx - 3.3, y: yy - 3.3, width: 6.6, height: 6.6))
-                            context.fill(dot, with: .color(lineColor))
+                            let zone = RideZoneResolver.zoneIndex(value: point.value, boundaries: boundaries)
+                            let pointColor = colors.indices.contains(zone) ? colors[zone] : lineColor
+                            context.fill(dot, with: .color(pointColor))
                             context.stroke(dot, with: .color(Color.white.opacity(0.92)), style: StrokeStyle(lineWidth: 1.2))
                         }
                     } else {
@@ -3951,6 +4009,7 @@ struct RideZoneSettingsSheet: View {
     let restingHeartRate: Double?
     let syncedHeartRateBoundaries: [Double]
     let syncedPowerBoundaries: [Double]
+    let syncedPowerFTP: Double?
     let focus: RideDetailZoneChartKind?
     @Environment(\.dismiss) private var dismiss
 
@@ -4033,13 +4092,13 @@ struct RideZoneSettingsSheet: View {
             }
             if preferences.powerZoneMethod == .synced {
                 Text(syncedPowerBoundaries.isEmpty
-                     ? "暂未同步到 iGPSPORT 功率区间，将按 FTP 估算的 7 个区间。"
-                     : "使用 iGPSPORT 同步的 \(syncedPowerBoundaries.count + 1) 个功率区间。")
+                     ? "暂未同步到 iGPSPORT 功率区间，将按 FTP 估算含区间 S · 甜区的 8 个区间。"
+                     : "使用 iGPSPORT 同步区间，自动重切节奏/阈值边界并新增区间 S · 甜区，共 8 个功率区间。")
                     .font(.footnote)
                     .foregroundStyle(Color.inraText.opacity(0.55))
             }
             if preferences.powerZoneMethod == .custom {
-                TextField("例如 110,150,185,220,260,320", text: textBinding(\.customPower))
+                TextField("例如 115,157,182,196,219,251,313", text: textBinding(\.customPower))
                     .keyboardType(.numbersAndPunctuation)
             }
             Text("当前分界：\(boundariesText(.power))")
@@ -4048,6 +4107,8 @@ struct RideZoneSettingsSheet: View {
                 .foregroundStyle(Color.inraText.opacity(0.46))
         } header: {
             Text("功率区间")
+        } footer: {
+            Text("第 4 段是区间 S · 甜区（约 FTP 的 88–94%）。同步表会保留其余边界并拆出 S；自定义可继续输入旧的 6 个分界自动拆出 S，或直接输入 7 个分界。")
         }
     }
 
@@ -4096,7 +4157,8 @@ struct RideZoneSettingsSheet: View {
             restingHeartRate: restingHeartRate,
             zoneSettings: WorkoutZoneSettings(
                 heartRateBoundaries: syncedHeartRateBoundaries,
-                powerBoundaries: syncedPowerBoundaries
+                powerBoundaries: syncedPowerBoundaries,
+                ftp: syncedPowerFTP
             )
         )
     }

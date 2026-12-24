@@ -210,10 +210,11 @@ actor IGPSPORTClient {
             ?? Self.zoneBoundaries(from: payload["heartRate"])
             ?? []
         let power = Self.zoneBoundaries(from: payload["power"]) ?? []
+        let ftp = Self.doubleValue(member["ftp"]) ?? Self.doubleValue(payload["ftp"])
         guard !heartRate.isEmpty || !power.isEmpty else {
             throw IGPSPORTError.server("没有找到心率／功率区间配置")
         }
-        return WorkoutZoneSettings(heartRateBoundaries: heartRate, powerBoundaries: power)
+        return WorkoutZoneSettings(heartRateBoundaries: heartRate, powerBoundaries: power, ftp: ftp)
     }
 
     // MARK: Helpers

@@ -372,15 +372,9 @@ final class InraAppModel: ObservableObject {
                 now: now
             )
             // The battery is a continuous state, not a calendar-day value.
-            // Carrying it across 00:00 must not make it disappear or jump
-            // upward when today's step counter is back at zero.
-            if let wake = nextRecovery.wakeTime,
-               wake < today,
-               let previous = previousRecovery.bodyBatteryCurrent,
-               let candidate = nextRecovery.bodyBatteryCurrent,
-               candidate > previous {
-                nextRecovery.bodyBatteryCurrent = previous
-            }
+            // After 00:00 the latest sleep record still carries yesterday's
+            // wake time. Keep today's chart anchored to the last trustworthy
+            // value before midnight until a new morning reading exists.
             if nextRecovery.bodyBatteryCurrent == nil,
                let previous = previousRecovery.bodyBatteryCurrent {
                 nextRecovery.bodyBatteryMorning = previousRecovery.bodyBatteryMorning
@@ -390,6 +384,45 @@ final class InraAppModel: ObservableObject {
                 nextRecovery.batteryTodayTSS = previousRecovery.batteryTodayTSS
                 nextRecovery.wakeTime = previousRecovery.wakeTime
                 nextRecovery.lastNightSleepSeconds = previousRecovery.lastNightSleepSeconds
+                nextRecovery.bodyBatteryMidnightAnchor = previousRecovery.bodyBatteryMidnightAnchor
+                nextRecovery.bodyBatteryMidnightAnchorDay = previousRecovery.bodyBatteryMidnightAnchorDay
+            }
+            let hasWokenToday = nextRecovery.wakeTime.map { $0 >= today } ?? false
+            if hasWokenToday {
+                nextRecovery.bodyBatteryMidnightAnchor = nil
+                nextRecovery.bodyBatteryMidnightAnchorDay = nil
+                BodyBatteryContinuityStore.clearAnchor()
+            } else {
+                var anchor: Int?
+                if let anchorDay = previousRecovery.bodyBatteryMidnightAnchorDay,
+                   calendar.isDate(anchorDay, inSameDayAs: today) {
+                    anchor = previousRecovery.bodyBatteryMidnightAnchor
+                }
+                if anchor == nil, previousRecovery.computedAt < today {
+                    anchor = previousRecovery.bodyBatteryCurrent
+                }
+                if anchor == nil {
+                    anchor = BodyBatteryContinuityStore.midnightAnchor(for: today, calendar: calendar)
+                }
+                if anchor == nil {
+                    anchor = BodyBatteryContinuityStore.lastValue(before: today, calendar: calendar)
+                }
+                if anchor == nil {
+                    anchor = nextRecovery.bodyBatteryCurrent
+                }
+                if let anchor {
+                    nextRecovery.bodyBatteryMidnightAnchor = anchor
+                    nextRecovery.bodyBatteryMidnightAnchorDay = today
+                    let elapsed = max(0, now.timeIntervalSince(today) / 3600)
+                    nextRecovery.bodyBatteryCurrent = max(
+                        5,
+                        Int((Double(anchor) - min(55, elapsed * 2.0)).rounded())
+                    )
+                    BodyBatteryContinuityStore.saveAnchor(anchor, day: today)
+                }
+            }
+            if let current = nextRecovery.bodyBatteryCurrent {
+                BodyBatteryContinuityStore.recordLast(value: current, at: now)
             }
             recovery = nextRecovery
             trendData = RecoveryEngine.trends(
@@ -929,13 +962,29 @@ final class InraAppModel: ObservableObject {
 
             let pauseInfo = loadPauseInfo(from: detail)
             let zones = await ensureZoneSettings()
+            let zonePreferences = RideZonePreferences.load()
+            let writebackZones = zones.map { base -> WorkoutZoneSettings in
+                guard base.hasPowerZones else { return base }
+                let power = RideZoneResolver.boundaries(
+                    for: .power,
+                    preferences: zonePreferences,
+                    ride: detail.summary,
+                    restingHeartRate: health.restingHeartRate?.value,
+                    zoneSettings: base
+                )
+                return WorkoutZoneSettings(
+                    heartRateBoundaries: base.heartRateBoundaries,
+                    powerBoundaries: power,
+                    ftp: base.ftp
+                )
+            }
 
             writebackMessage = "正在把这次骑行写回 Apple 健康…"
             let outcome = try await healthWriter.write(
                 detail,
                 pauses: pauseInfo.pauses,
                 timerStartAt: pauseInfo.timerStartAt,
-                zoneSettings: zones
+                zoneSettings: writebackZones
             )
             let warningText = outcome.warnings.isEmpty ? nil : outcome.warnings.joined(separator: "；")
             if let db {
@@ -1050,5 +1099,48 @@ final class InraAppModel: ObservableObject {
         formatter.timeZone = .current
         formatter.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "M月d日 HH:mm"
         return formatter.string(from: date)
+    }
+}
+
+/// Small persisted bridge for the minutes after midnight, before recovery
+/// records a new wake/morning value. The recovery assessment itself is rebuilt
+/// from health data, so these two values need their own tiny store.
+private enum BodyBatteryContinuityStore {
+    private static let anchorValueKey = "inra.body_battery.continuity.v1.anchor.value"
+    private static let anchorDayKey = "inra.body_battery.continuity.v1.anchor.day"
+    private static let lastValueKey = "inra.body_battery.continuity.v1.last.value"
+    private static let lastAtKey = "inra.body_battery.continuity.v1.last.at"
+
+    static func midnightAnchor(for day: Date, calendar: Calendar = .current) -> Int? {
+        let defaults = UserDefaults.standard
+        guard let storedDay = defaults.object(forKey: anchorDayKey) as? Date,
+              calendar.isDate(storedDay, inSameDayAs: day),
+              let value = defaults.object(forKey: anchorValueKey) as? Int else { return nil }
+        return value
+    }
+
+    static func lastValue(before day: Date, calendar: Calendar = .current) -> Int? {
+        let defaults = UserDefaults.standard
+        guard let lastAt = defaults.object(forKey: lastAtKey) as? Date,
+              let value = defaults.object(forKey: lastValueKey) as? Int,
+              lastAt < day,
+              let previousDay = calendar.date(byAdding: .day, value: -1, to: day),
+              calendar.isDate(lastAt, inSameDayAs: previousDay) else { return nil }
+        return value
+    }
+
+    static func saveAnchor(_ value: Int, day: Date) {
+        UserDefaults.standard.set(value, forKey: anchorValueKey)
+        UserDefaults.standard.set(day, forKey: anchorDayKey)
+    }
+
+    static func clearAnchor() {
+        UserDefaults.standard.removeObject(forKey: anchorValueKey)
+        UserDefaults.standard.removeObject(forKey: anchorDayKey)
+    }
+
+    static func recordLast(value: Int, at date: Date) {
+        UserDefaults.standard.set(value, forKey: lastValueKey)
+        UserDefaults.standard.set(date, forKey: lastAtKey)
     }
 }

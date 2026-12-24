@@ -904,6 +904,11 @@ struct TrendLineChart: View {
                         .values
                         .map { $0.sorted { $0.date < $1.date } }
                     if style == .line {
+                        let lineShading = GraphicsContext.Shading.linearGradient(
+                            Gradient(colors: [color.opacity(0.58), color]),
+                            startPoint: CGPoint(x: plot.minX, y: plot.maxY),
+                            endPoint: CGPoint(x: plot.minX, y: plot.minY)
+                        )
                         for group in groups {
                             if group.count >= 2 {
                                 var line = Path()
@@ -913,7 +918,7 @@ struct TrendLineChart: View {
                                 }
                                 context.stroke(
                                     line,
-                                    with: .color(color),
+                                    with: lineShading,
                                     style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
                                 )
                             }
@@ -1115,7 +1120,11 @@ struct TrendSleepChart: View {
                             }
                             context.stroke(
                                 line,
-                                with: .color(selectedColor),
+                                with: .linearGradient(
+                                    Gradient(colors: [selectedColor.opacity(0.55), selectedColor]),
+                                    startPoint: CGPoint(x: plot.minX, y: plot.maxY),
+                                    endPoint: CGPoint(x: plot.minX, y: plot.minY)
+                                ),
                                 style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
                             )
                         }
@@ -1321,6 +1330,15 @@ struct CapsuleTrendChart: View {
                         let sorted = points.sorted { $0.date < $1.date }
                         let mid = stats.low + (stats.high - stats.low) / 2
                         let lineColor = colors(for: mid, in: stats).first ?? Color.accentColor
+                        let lineShading = GraphicsContext.Shading.linearGradient(
+                            Gradient(stops: [
+                                .init(color: colors(for: stats.low, in: stats).first ?? lineColor, location: 0),
+                                .init(color: lineColor, location: 0.5),
+                                .init(color: colors(for: stats.high, in: stats).first ?? lineColor, location: 1),
+                            ]),
+                            startPoint: CGPoint(x: plot.minX, y: plot.maxY),
+                            endPoint: CGPoint(x: plot.minX, y: plot.minY)
+                        )
                         if sorted.count >= 2 {
                             var line = Path()
                             for (index, point) in sorted.enumerated() {
@@ -1329,14 +1347,17 @@ struct CapsuleTrendChart: View {
                             }
                             context.stroke(
                                 line,
-                                with: .color(lineColor),
+                                with: lineShading,
                                 style: StrokeStyle(lineWidth: 2.1, lineCap: .round, lineJoin: .round)
                             )
                         }
                         if let activePoint {
                             let position = CGPoint(x: x(activePoint.date), y: y(activePoint.value))
                             let dot = Path(ellipseIn: CGRect(x: position.x - 3.2, y: position.y - 3.2, width: 6.4, height: 6.4))
-                            context.fill(dot, with: .color(lineColor))
+                            context.fill(
+                                dot,
+                                with: .color(colors(for: activePoint.value, in: stats).first ?? lineColor)
+                            )
                             context.stroke(dot, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.2))
                         }
                     } else {

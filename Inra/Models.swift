@@ -276,6 +276,9 @@ enum HealthSnapshotCacheStore {
 struct WorkoutZoneSettings: Codable, Equatable {
     let heartRateBoundaries: [Double]
     let powerBoundaries: [Double]
+    /// iGPSPORT's member FTP. Optional so existing cached settings and older
+    /// responses still decode; new responses populate it for Sweet Spot.
+    var ftp: Double? = nil
 
     var hasHeartRateZones: Bool {
         (2...8).contains(heartRateBoundaries.count)
@@ -283,6 +286,44 @@ struct WorkoutZoneSettings: Codable, Equatable {
 
     var hasPowerZones: Bool {
         (2...8).contains(powerBoundaries.count)
+    }
+}
+
+/// The power model adds a Sweet Spot band (commonly 88–94% FTP) between
+/// Tempo and Threshold. The old iGPSPORT/Coggan seven-zone table only needs
+/// the Tempo upper boundary adjusted and the Sweet Spot upper boundary
+/// inserted; the other boundaries stay untouched.
+enum RidePowerZoneLayout {
+    static let sweetSpotIndex = 3
+    static let tempoUpperRatio = 0.87
+    static let sweetSpotUpperRatio = 0.94
+    static let standardRatios: [Double] = [0.55, 0.75, 0.87, 0.94, 1.05, 1.20, 1.50]
+
+    static func derivedFTP(from boundaries: [Double]) -> Double? {
+        guard boundaries.count >= 4 else { return nil }
+        let estimates = [
+            boundaries[2] / 0.90,
+            boundaries[3] / 1.05,
+        ].filter { $0.isFinite && $0 > 0 }
+        guard !estimates.isEmpty else { return nil }
+        return estimates.reduce(0, +) / Double(estimates.count)
+    }
+
+    static func addingSweetSpot(to boundaries: [Double], ftp: Double) -> [Double]? {
+        guard boundaries.count == 6, ftp > 0 else { return nil }
+        let lower = ftp * tempoUpperRatio
+        let upper = ftp * sweetSpotUpperRatio
+        guard lower > boundaries[1], lower < boundaries[3], upper > lower, upper < boundaries[3] else {
+            return nil
+        }
+        var result = boundaries
+        result[2] = lower
+        result.insert(upper, at: sweetSpotIndex)
+        return result
+    }
+
+    static func standard(ftp: Double) -> [Double] {
+        standardRatios.map { $0 * ftp }
     }
 }
 

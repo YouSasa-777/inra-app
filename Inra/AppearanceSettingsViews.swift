@@ -797,7 +797,11 @@ private struct ChartStyleSample: View {
                 }
                 context.stroke(
                     path,
-                    with: .color(tint),
+                    with: .linearGradient(
+                        Gradient(colors: [tint.opacity(0.45), tint]),
+                        startPoint: CGPoint(x: left, y: bottom),
+                        endPoint: CGPoint(x: left, y: top)
+                    ),
                     style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
                 )
             } else {

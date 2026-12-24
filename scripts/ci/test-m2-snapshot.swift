@@ -89,6 +89,34 @@ struct M2SnapshotTests {
         HealthSnapshotCacheStore.save(onlyDayScoped, updatedAt: yesterday)
         check(HealthSnapshotCacheStore.load(now: now) == nil, "a stale day-only cache is rejected entirely")
 
+        // Power zones: insert Sweet Spot (88–94% FTP) between Tempo and
+        // Threshold without changing the other iGPSPORT boundaries.
+        let syncedPowerBoundaries = [113.5, 155.5, 187.5, 218.5, 249.5, 364.5]
+        if let derivedFTP = RidePowerZoneLayout.derivedFTP(from: syncedPowerBoundaries) {
+            check(abs(derivedFTP - 208.8) < 0.5, "FTP should be derived from the classic tempo/threshold boundaries")
+        } else {
+            print("FAILED: classic six-boundary power table should yield FTP")
+            exit(1)
+        }
+        guard let sweetSpotBoundaries = RidePowerZoneLayout.addingSweetSpot(
+            to: syncedPowerBoundaries,
+            ftp: 209
+        ) else {
+            print("FAILED: six-boundary power table should accept a Sweet Spot split")
+            exit(1)
+        }
+        check(sweetSpotBoundaries.count == 7, "Sweet Spot must create seven boundaries for eight power zones")
+        check(abs(sweetSpotBoundaries[2] - 181.83) < 0.1, "Tempo upper boundary should become 87% FTP")
+        check(abs(sweetSpotBoundaries[3] - 196.46) < 0.1, "Sweet Spot upper boundary should be 94% FTP")
+        check(sweetSpotBoundaries[4] == syncedPowerBoundaries[3], "Threshold boundary above Sweet Spot must be preserved")
+        check(sweetSpotBoundaries[5] == syncedPowerBoundaries[4], "the later synced boundaries must be preserved")
+        check(sweetSpotBoundaries[6] == syncedPowerBoundaries[5], "the top synced boundary must be preserved")
+        check(sweetSpotBoundaries == sweetSpotBoundaries.sorted(), "expanded power boundaries must remain sorted")
+
+        let standardPower = RidePowerZoneLayout.standard(ftp: 200)
+        check(standardPower.count == 7, "fallback power model must also have eight zones")
+        check(abs(standardPower[3] - 188) < 0.01, "fallback Sweet Spot upper boundary must be 94% FTP")
+
         print("M2 snapshot tests passed: day-boundary cache safety and merge rules")
     }
 }
