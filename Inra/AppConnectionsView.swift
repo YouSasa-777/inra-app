@@ -110,31 +110,37 @@ struct AppConnectionsView: View {
                 .listRowBackground(Color.inraCard)
             }
 
-            Section("运动记录来源") {
+            Section {
                 ForEach([BridgePlatform.garmin, .coros, .magene], id: \.self) { platform in
                     connectionRow(platform: platform, status: platform.feasibility, isConnected: false)
                         .listRowBackground(Color.inraCard)
                 }
+            } header: {
+                Text("运动记录来源")
             } footer: {
                 Text("这些平台以导入 Inra 为主。自动同步要在 OAuth / 合作伙伴授权或文件导入之间逐个落地，不能把未接通写成已连接。")
                     .font(.caption)
             }
 
-            Section("社区去向") {
+            Section {
                 ForEach([BridgePlatform.strava, .outbase], id: \.self) { platform in
                     connectionRow(platform: platform, status: platform.feasibility, isConnected: false)
                         .listRowBackground(Color.inraCard)
                 }
+            } header: {
+                Text("社区去向")
             } footer: {
                 Text("Strava 与 Outbase 主要接收活动。Strava 官方 API 支持 OAuth 活动上传；Outbase 暂未确认公开 API，先保留 FIT 导出 / 系统分享路径。")
                     .font(.caption)
             }
 
-            Section("训练平台 / 中转") {
+            Section {
                 ForEach([BridgePlatform.intervalsICU, .trainingPeaks], id: \.self) { platform in
                     connectionRow(platform: platform, status: platform.feasibility, isConnected: false)
                         .listRowBackground(Color.inraCard)
                 }
+            } header: {
+                Text("训练平台 / 中转")
             } footer: {
                 Text("Intervals.icu 是第一阶段重点：活动与计划课表都可双向。TrainingPeaks 官方 API 需要获批，先走导入导出。")
                     .font(.caption)
