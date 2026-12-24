@@ -73,7 +73,7 @@ struct M5NetworkClientTests {
             return URLSession(configuration: configuration)
         }
 
-        func jsonReply(_ status: Int = 200, _ text: String) -> MockURLProtocol.Reply {
+        func jsonReply(_ text: String, status: Int = 200) -> MockURLProtocol.Reply {
             .init(status: status, data: Data(text.utf8))
         }
 
@@ -135,7 +135,7 @@ struct M5NetworkClientTests {
             check(messages?.last?["role"] == "user", "AI user role")
             check(messages?.last?["content"] == "ping", "AI user content")
 
-            MockURLProtocol.handler = { _ in jsonReply(401, #"{"error":{"message":"bad key"}}"#) }
+            MockURLProtocol.handler = { _ in jsonReply(#"{"error":{"message":"bad key"}}"#, status: 401) }
             do {
                 _ = try await service.complete(messages: [AIChatMessage(role: .user, content: "ping")])
                 check(false, "AI HTTP error should throw")
