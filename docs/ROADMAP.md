@@ -542,6 +542,7 @@ M2 的**非阻塞遗留**明确记录在 M2-RESULT：Dynamic Type 全量适配�
 
 ## 9. 版本记录
 
+- **2026-12-24 · 教练 / AI / 数据桥第一阶段**：在 `feature/coach-ai-bridge` 落地设置→接入 AI（OpenAI 兼容、Keychain、测试连接）、可迁移/可开关的骑行教练页（档案、本地周期计划、日历课表、对话入口）以及关联应用连接中心；Intervals.icu 已写 API 客户端、活动/课表上传与课表导入，UI/错误分支真机验证通过，真实账号 API Key 验证与 Strava/Outbase/其它来源仍未完成。详见 [M5-PROGRESS.md](M5-PROGRESS.md)。**尚未合并 main / 未打正式包**。
 - **2026-12-22 · M3 收口**：Trust 条接入主要指标详情；HRV / 静息心率 / 睡眠 / 摘要微图 / 身体电量 / 训练负荷交互图表真机通过；方向锁定 UIKit 手势修复详情页滚动冲突；本地规则洞察 v1 与每日 / 每周预算 + CI 测试；健康数据访问页与 M3 视觉审计 / 措辞规范；详见 [M3-RESULT.md](M3-RESULT.md)。下一步 M4。
 - **2026-12-22 · M3 启动 + 第一批**：新增 14 天范围、公共 `InraTrustStrip`、可拖动读数的 `TrendLineChart` / `TrendSleepChart`（日期、数值、基线差、触觉、无障碍 value）；真实设备验证 30 天与 14 天 HRV 图拖动读数；详见 [M3-PROGRESS.md](M3-PROGRESS.md)。其余图表、Trust 条全量迁移、规则洞察、隐私地图和视觉审计继续。
 - **2026-12-22 · v0.9 + M2 收口**：完成 M2 验收并新增 [M2-RESULT.md](M2-RESULT.md)、[VERSIONS.md](VERSIONS.md)；补充快照跨天安全和自定义背景下的浅/深色对比度；同阶段引入 frontend-design / ui-ux-pro-max 审阅、二级页面规范 v0.2、HRV 详情样板、移除身体页、运动页编辑与 35 款运动类型、自定义背景性能修复。下一阶段进入 M3。
