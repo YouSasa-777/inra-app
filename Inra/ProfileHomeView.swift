@@ -580,7 +580,7 @@ private struct UserProfileEditor: View {
             }
             .listRowBackground(Color.inraCard)
 
-            Section("运动与目标") {
+            Section {
                 Picker("主要运动", selection: $draft.primarySport) {
                     ForEach(ProfileSport.allCases) { sport in
                         Text(sport.title).tag(sport)
@@ -593,6 +593,8 @@ private struct UserProfileEditor: View {
                 }
                 TextField("当前目标（可选）", text: $draft.personalGoal)
                 TextField("每周活动目标（可选）", text: $draft.weeklyActivityGoal)
+            } header: {
+                Text("运动与目标")
             } footer: {
                 Text("不填写目标和周计划时，会优先沿用现有教练档案；没有教练计划则显示中性默认，不影响健康与活动概览。")
             }
