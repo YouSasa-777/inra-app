@@ -680,6 +680,15 @@ struct ChartStyleSettingsView: View {
     var body: some View {
         List {
             Section {
+                ChartStyleLegendView()
+                    .listRowBackground(Color.inraCard)
+            } header: {
+                Text("开关代表什么")
+            } footer: {
+                Text("打开 = 胶囊曲线（现在的高亮样式）；关闭 = 普通曲线（采样点直接连成折线）。每个图独立保存，不用展开菜单，改完立即生效。")
+            }
+
+            Section {
                 ForEach(InraChartStyleKey.summaryKeys) { key in
                     ChartStyleSettingRow(key: key)
                 }
@@ -717,7 +726,10 @@ private struct ChartStyleSettingRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        Toggle(isOn: Binding(
+            get: { style == .capsule },
+            set: { style = $0 ? .capsule : .line }
+        )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(key.title)
                     .font(.system(size: 16, weight: .medium))
@@ -726,17 +738,91 @@ private struct ChartStyleSettingRow: View {
                     .font(.caption)
                     .foregroundStyle(Color.inraSecondaryText)
             }
-            Spacer(minLength: 8)
-            Picker("曲线样式", selection: $style) {
-                ForEach(InraChartStyle.allCases) { item in
-                    Text(item.title).tag(item)
+        }
+        .tint(Color.inraAccent)
+        .listRowBackground(Color.inraCard)
+    }
+}
+
+private struct ChartStyleLegendView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                legendColumn(title: "开 · 胶囊曲线", style: .capsule)
+                legendColumn(title: "关 · 普通曲线", style: .line)
+            }
+            Text("同一组采样点，开关打开时悬空成短胶囊，关闭时直接连成连续折线。")
+                .font(.caption)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("示例图：开关打开表示胶囊曲线，关闭表示普通曲线。")
+    }
+
+    private func legendColumn(title: String, style: InraChartStyle) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ChartStyleSample(style: style)
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.inraSecondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ChartStyleSample: View {
+    let style: InraChartStyle
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Canvas { context, size in
+            let values: [CGFloat] = [0.62, 0.42, 0.52, 0.3, 0.48, 0.44, 0.36, 0.24, 0.4, 0.66]
+            let left: CGFloat = 5
+            let right = max(left + 1, size.width - 5)
+            let top: CGFloat = 6
+            let bottom = max(top + 1, size.height - 6)
+            let points = values.enumerated().map { index, value in
+                CGPoint(
+                    x: left + (right - left) * CGFloat(index) / CGFloat(max(values.count - 1, 1)),
+                    y: bottom - (bottom - top) * value
+                )
+            }
+            let tint = Color.inraAccent.inraAdaptiveInk(for: colorScheme)
+            if style == .line {
+                var path = Path()
+                for (index, point) in points.enumerated() {
+                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                context.stroke(
+                    path,
+                    with: .color(tint),
+                    style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+                )
+            } else {
+                let width: CGFloat = 3.2
+                let length: CGFloat = 11
+                for point in points {
+                    let rect = CGRect(
+                        x: point.x - width / 2,
+                        y: min(point.y, bottom - length),
+                        width: width,
+                        height: length
+                    )
+                    context.fill(
+                        Path(roundedRect: rect, cornerRadius: width / 2),
+                        with: .linearGradient(
+                            Gradient(colors: [tint, tint.opacity(0.45)]),
+                            startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                            endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                        )
+                    )
                 }
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .tint(Color.inraSecondaryText)
         }
-        .listRowBackground(Color.inraCard)
+        .frame(height: 48)
+        .background(Color.inraField, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
