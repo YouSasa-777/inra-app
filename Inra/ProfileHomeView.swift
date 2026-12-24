@@ -11,21 +11,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             InraPageScaffold(
-                title: "我的",
-                actions: {
-                    NavigationLink {
-                        AppSettingsView()
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.inraSystem(size: 17, weight: .medium))
-                            .foregroundStyle(Color.inraText)
-                            .frame(width: 34, height: 34)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("全部设置")
-                },
-                content: {
+                title: "我的"
+            ) {
                     VStack(alignment: .leading, spacing: 0) {
                         identity
 
@@ -48,11 +35,29 @@ struct SettingsView: View {
                                 .padding(.top, 10)
                         }
                     }
+                    .overlay(alignment: .topTrailing) {
+                        NavigationLink {
+                            AppSettingsView()
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.inraSystem(size: 17, weight: .medium))
+                                .foregroundStyle(Color.inraText)
+                                .frame(width: 34, height: 34)
+                                .contentShape(Rectangle())
+                                .background(
+                                    Circle()
+                                        .fill(Color.inraCard.opacity(0.82))
+                                        .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 0.6))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("全部设置")
+                        .offset(y: -57)
+                    }
                     .padding(.horizontal, 18)
                     .padding(.top, 2)
                     .padding(.bottom, 40)
-                }
-            )
+            }
         }
     }
 
