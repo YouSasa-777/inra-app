@@ -1422,7 +1422,7 @@ struct InraColorPickerSheet: View {
                                 .font(.caption)
                                 .foregroundStyle(Color.inraSecondaryText)
                             Text(hexText)
-                                .font(.inraSystem(.body, design: .monospaced))
+                                .font(.system(.body, design: .monospaced))
                                 .foregroundStyle(Color.inraText)
                         }
                     }
@@ -1452,7 +1452,7 @@ struct InraColorPickerSheet: View {
                                 .foregroundStyle(Color.inraText)
                             HStack(spacing: 9) {
                                 TextField("#RRGGBB", text: $hexText)
-                                    .font(.inraSystem(.body, design: .monospaced))
+                                .font(.system(.body, design: .monospaced))
                                     .textInputAutocapitalization(.characters)
                                     .autocorrectionDisabled()
                                     .submitLabel(.done)
