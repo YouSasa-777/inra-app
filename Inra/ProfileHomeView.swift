@@ -585,8 +585,20 @@ private struct UserProfileEditor: View {
             .listRowBackground(Color.inraCard)
 
             Section("个人资料") {
-                TextField("昵称", text: $draft.displayName)
-                TextField("签名", text: $draft.bio)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("昵称")
+                        .font(.inraSystem(size: 12, weight: .medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                    TextField("输入昵称", text: $draft.displayName)
+                }
+                .padding(.vertical, 3)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("签名")
+                        .font(.inraSystem(size: 12, weight: .medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                    TextField("写一句给自己的话", text: $draft.bio)
+                }
+                .padding(.vertical, 3)
             }
             .listRowBackground(Color.inraCard)
 
