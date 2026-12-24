@@ -7,6 +7,7 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
     case today
     case activity
     case capacity
+    case coach
     case profile
 
     var id: String { rawValue }
@@ -16,6 +17,7 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
         case .today: return "摘要"
         case .activity: return "运动"
         case .capacity: return "体能"
+        case .coach: return "教练"
         case .profile: return "我的"
         }
     }
@@ -25,6 +27,7 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
         case .today: return "sun.max.fill"
         case .activity: return "figure.outdoor.cycle"
         case .capacity: return "chart.line.uptrend.xyaxis"
+        case .coach: return "graduationcap.fill"
         case .profile: return "person.crop.circle"
         }
     }
@@ -34,6 +37,7 @@ enum InraTab: String, CaseIterable, Identifiable, Hashable {
         case .today: return "可自定义、可调整大小的模块化身体摘要"
         case .activity: return "近期运动与运动类型"
         case .capacity: return "从骑行数据里长出来的体能轮廓"
+        case .coach: return "训练目标、长期计划与课表日历"
         case .profile: return "账号、设置与关于"
         }
     }
@@ -96,6 +100,7 @@ final class InraAppModel: ObservableObject {
     private var isPerformingFullRefresh = false
     private var lastAutomaticRefreshAt: Date?
     private static let visibleTabsKey = "inra.visible_tabs.v1"
+    private static let coachTabSeededKey = "inra.coach_tab_seeded.v1"
     private static let zoneSettingsKey = "inra.igpsport.zone_settings.v1"
     static let moduleColorsKey = "inra.summary_module_colors.v1"
     static let moduleBackgroundColorsKey = "inra.summary_module_background_colors.v1"
@@ -124,15 +129,24 @@ final class InraAppModel: ObservableObject {
             self.accountLabel = saved.username
         }
 
-        let savedTabs = UserDefaults.standard.stringArray(forKey: Self.visibleTabsKey) ?? []
-        let restored = Self.normalizedTabs(savedTabs.compactMap(InraTab.init(rawValue:)))
+        let defaults = UserDefaults.standard
+        let savedTabs = defaults.stringArray(forKey: Self.visibleTabsKey) ?? []
+        var candidateTabs = savedTabs.compactMap(InraTab.init(rawValue:))
+        if !defaults.bool(forKey: Self.coachTabSeededKey) {
+            if candidateTabs.isEmpty {
+                candidateTabs = InraTab.allCases
+            } else if !candidateTabs.contains(.coach) {
+                candidateTabs.append(.coach)
+            }
+            defaults.set(true, forKey: Self.coachTabSeededKey)
+        }
+        let restored = Self.normalizedTabs(candidateTabs)
         self.visibleTabs = restored
         self.selectedTab = restored.first ?? .today
         if restored.map(\.rawValue) != savedTabs {
-            UserDefaults.standard.set(restored.map(\.rawValue), forKey: Self.visibleTabsKey)
+            defaults.set(restored.map(\.rawValue), forKey: Self.visibleTabsKey)
         }
 
-        let defaults = UserDefaults.standard
         if let value = defaults.object(forKey: Self.activityShowRecentKey) as? Bool {
             self.activityShowRecent = value
         }
@@ -923,6 +937,42 @@ final class InraAppModel: ObservableObject {
     func rawFileURL(for ride: RideSummary) -> URL? {
         guard let db, let filename = ride.rawRelativePath else { return nil }
         return try? db.rawFileURL(forFilename: filename)
+    }
+
+    /// Imports a FIT export from another service (Garmin, COROS, Magene, …)
+    /// without touching the iGPSPORT sync path. The content hash makes a
+    /// re-import of the same file a no-op, and the original bytes are stored
+    /// unchanged so every outbound bridge can forward the same full activity.
+    func importExternalFit(from url: URL, sourceLabel: String) throws -> (ride: RideSummary, isNew: Bool) {
+        guard url.pathExtension.lowercased() == "fit" else {
+            throw ExternalFitImportError.unsupportedFile
+        }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: url)
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let source = "file-\(sourceLabel.lowercased())"
+        let sourceRideID = "fit-\(hash.prefix(32))"
+        if let existing = rides.first(where: { $0.source == source && $0.sourceRideId == sourceRideID }) {
+            return (existing, false)
+        }
+        guard let db else {
+            throw ExternalFitImportError.storeUnavailable(storeError ?? "数据仓库不可用")
+        }
+        let parsed = try FITParser.parse(data)
+        let rawFilename = try db.storeRawFit(data, rideId: sourceRideID, source: source)
+        let title = url.deletingPathExtension().lastPathComponent
+        let saved = try db.insertParsedRide(
+            source: source,
+            sourceRideId: sourceRideID,
+            title: title.isEmpty ? "\(sourceLabel) 导入的骑行" : title,
+            parsed: parsed,
+            rawFilename: rawFilename,
+            rawSHA256: hash
+        )
+        rides = (try? db.fetchRideSummaries()) ?? rides
+        rebuildRecoveryState()
+        return (saved, true)
     }
 
     // MARK: Apple Health writeback

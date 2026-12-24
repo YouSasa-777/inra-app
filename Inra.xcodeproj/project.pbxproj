@@ -48,6 +48,16 @@
 		A20000000000000000000039 /* HealthDataCoverageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* HealthDataCoverageView.swift */; };
 		A2000000000000000000003A /* BodyBatteryPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003C /* BodyBatteryPresentation.swift */; };
 		A2000000000000000000003B /* SleepDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003D /* SleepDetailScreen.swift */; };
+		A2000000000000000000003C /* AIConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003E /* AIConnection.swift */; };
+		A2000000000000000000003D /* AISettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003F /* AISettingsView.swift */; };
+		A2000000000000000000003E /* CoachModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* CoachModels.swift */; };
+		A2000000000000000000003F /* CoachViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000041 /* CoachViews.swift */; };
+		A20000000000000000000040 /* CoachEditorViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000042 /* CoachEditorViews.swift */; };
+		A20000000000000000000041 /* CoachChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000043 /* CoachChatView.swift */; };
+		A20000000000000000000042 /* AppConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000044 /* AppConnectionsView.swift */; };
+		A20000000000000000000043 /* IntervalsICU.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000045 /* IntervalsICU.swift */; };
+		A20000000000000000000044 /* BridgeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000046 /* BridgeModels.swift */; };
+		A20000000000000000000045 /* BridgeRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* BridgeRunner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -94,6 +104,16 @@
 		A1000000000000000000003B /* HealthDataCoverageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDataCoverageView.swift; sourceTree = "<group>"; };
 		A1000000000000000000003C /* BodyBatteryPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyBatteryPresentation.swift; sourceTree = "<group>"; };
 		A1000000000000000000003D /* SleepDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepDetailScreen.swift; sourceTree = "<group>"; };
+		A1000000000000000000003E /* AIConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIConnection.swift; sourceTree = "<group>"; };
+		A1000000000000000000003F /* AISettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISettingsView.swift; sourceTree = "<group>"; };
+		A10000000000000000000040 /* CoachModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachModels.swift; sourceTree = "<group>"; };
+		A10000000000000000000041 /* CoachViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachViews.swift; sourceTree = "<group>"; };
+		A10000000000000000000042 /* CoachEditorViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachEditorViews.swift; sourceTree = "<group>"; };
+		A10000000000000000000043 /* CoachChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatView.swift; sourceTree = "<group>"; };
+		A10000000000000000000044 /* AppConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConnectionsView.swift; sourceTree = "<group>"; };
+		A10000000000000000000045 /* IntervalsICU.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntervalsICU.swift; sourceTree = "<group>"; };
+		A10000000000000000000046 /* BridgeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeModels.swift; sourceTree = "<group>"; };
+		A10000000000000000000047 /* BridgeRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeRunner.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -158,6 +178,16 @@
 				A1000000000000000000003B /* HealthDataCoverageView.swift */,
 				A1000000000000000000003C /* BodyBatteryPresentation.swift */,
 				A1000000000000000000003D /* SleepDetailScreen.swift */,
+				A1000000000000000000003E /* AIConnection.swift */,
+				A1000000000000000000003F /* AISettingsView.swift */,
+				A10000000000000000000040 /* CoachModels.swift */,
+				A10000000000000000000041 /* CoachViews.swift */,
+				A10000000000000000000042 /* CoachEditorViews.swift */,
+				A10000000000000000000043 /* CoachChatView.swift */,
+				A10000000000000000000044 /* AppConnectionsView.swift */,
+				A10000000000000000000045 /* IntervalsICU.swift */,
+				A10000000000000000000046 /* BridgeModels.swift */,
+				A10000000000000000000047 /* BridgeRunner.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -281,6 +311,16 @@
 				A20000000000000000000039 /* HealthDataCoverageView.swift in Sources */,
 				A2000000000000000000003A /* BodyBatteryPresentation.swift in Sources */,
 				A2000000000000000000003B /* SleepDetailScreen.swift in Sources */,
+				A2000000000000000000003C /* AIConnection.swift in Sources */,
+				A2000000000000000000003D /* AISettingsView.swift in Sources */,
+				A2000000000000000000003E /* CoachModels.swift in Sources */,
+				A2000000000000000000003F /* CoachViews.swift in Sources */,
+				A20000000000000000000040 /* CoachEditorViews.swift in Sources */,
+				A20000000000000000000041 /* CoachChatView.swift in Sources */,
+				A20000000000000000000042 /* AppConnectionsView.swift in Sources */,
+				A20000000000000000000043 /* IntervalsICU.swift in Sources */,
+				A20000000000000000000044 /* BridgeModels.swift in Sources */,
+				A20000000000000000000045 /* BridgeRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
