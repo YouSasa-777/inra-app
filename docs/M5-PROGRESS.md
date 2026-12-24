@@ -35,6 +35,11 @@
   - **已实现** Inra → Intervals.icu 课表：将 CoachWorkout 转为 ICU 的 workout builder description（热身 + 主段 + 整理），`external_id` 固定为 `inra-workout-<uuid>`；
   - **已实现** Intervals.icu → Inra 课表：拉取过去 7 天到未来 56 天的 WORKOUT 事件，按 `source == Intervals.icu · eventID` 去重更新，导入 CoachStore.calendar；
   - **未实现** 其它来源/去向：运行时明确提示“还没有接入”，不会假装成功。
+- **文件路径 fallback（v0.2）**：
+  - `InraAppModel.importExternalFit(from:sourceLabel:)`：接收系统文件选择器的 FIT，按 SHA-256 去重，保存原始字节和完整解析结果，source 记为 `file-<来源>`；不覆盖 iGPSPORT 现有数据。
+  - 关联应用 →「导入 Garmin / COROS / 迈金 FIT 文件」：来源 Picker、系统 FIT 文件选择器、导入结果。真机已验证系统文件选择器能打开并列出 FIT 文件；为避免往用户骑行库写入测试数据，没有实际选择文件。
+  - 关联应用 →「分享 FIT 文件到 Strava / Outbase」：列出最近 50 条骑行，每条都是原始 FIT 的 `ShareLink`。真机已验证系统分享面板收到文件 `igpsport-60713066`（FIT File · 150 KB），面板中可见 Outbase；没有点选发送到第三方，也没有伪造“已上传”。
+  - 这些是官方导出/分享路径，不是 OAuth 直传；连接目录里 Strava / Outbase 直连仍标待接入。
 - 真机验证：连接中心、空数据流、新建活动数据流并保存、无 API Key 时点击运行提示“请先在关联应用里连接 Intervals.icu”；打开 Intervals.icu 连接页并验证空 Key 错误提示。
 - **未完成**：没有真实 Intervals.icu API Key，所以还没有用真实账号验证 `/profile`、FIT 上传、events 创建或读取；以上逻辑只通过编译、UI 与错误分支验证。Strava、Outbase、Garmin、COROS、迈金、TrainingPeaks 均未接入真实传输。
 
@@ -45,17 +50,22 @@
 - xcode-27 CI `51545700098`：bridge 实现构建 + M2/M3/M4 测试通过（commit `93b52fa`）。
 - macos-26 smoke `51545680033`：同一 bridge commit 构建通过。
 - 已安装测试包：`.downloads/impactor/Inra-bridge-v1-signed.ipa`（来自 run `51545700098`）。
+- xcode-27 CI `51548039345`：文件 bridge fallback 构建 + M2/M3/M4 测试通过（commit `17d2246`）。
+- 已安装测试包：`.downloads/impactor/Inra-bridge-v2-signed.ipa`（来自 run `51548039345`）。
 - 临时 macos-26 workflow 已从分支删除；最终分支提交 `da99260` 仅比被验证的 `93b52fa` 多删该 workflow 文件。
 - 真机截图（`.downloads/ui-shots/`）：
   - `bridge-v1-hub.png`：连接 / 数据流 hub
   - `bridge-v1-flow-editor.png`、`bridge-v1-flow-saved.png`：新建并保存 Inra → Intervals.icu 活动数据流
   - `bridge-v1-run-no-connection.png`：未连接时运行被正确拒绝并显示原因
   - `bridge-v1-intervals-connection.png`、`bridge-v1-intervals-empty-key.png`：Intervals.icu 连接页和空 Key 校验
+  - `bridge-v2-hub.png`：加入文件路径入口后的 hub
+  - `bridge-v2-fit-import.png`、`bridge-v2-fit-picker.png`：FIT 文件导入页和系统文件选择器
+  - `bridge-v2-fit-export.png`、`bridge-v2-fit-share-sheet.png`：原始 FIT 分享列表和系统分享面板（显示 Outbase）
 
 ## 下一阶段（仍需完成目标）
 
 1. 用真实 API Key 验证 Intervals.icu 连接、活动上传、课表上传与导入；根据真实响应修正字段/错误。
 2. 完善 Intervals.icu 课表的双向冲突处理、重复事件 upsert 与手动同步入口；评估是否提供完整 workout steps 而非单主段近似。
-3. 接入 Strava 上传与 Outbase 文件导出/分享路径；Garmin / COROS / 迈金 / TrainingPeaks 按官方可行路径补上真实导入或导出。
+3. 现有文件路径：Garmin / COROS / 迈金 FIT 导入、Strava / Outbase 系统分享导出；仍要做真实选择文件导入测试和 Strava OAuth / Outbase 官方直连评估，TrainingPeaks 文件路径待补。
 4. 补齐真实 AI Key 的成功调用验证与失败/超时/401 提示；按需增加 coach/bridge 单元测试。
 5. 回归测试后合并 main，跑 xcode-27 正式 CI、签名安装正式包、更新 VERSIONS/ROADMAP 并做最终验收。

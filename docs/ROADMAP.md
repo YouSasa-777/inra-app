@@ -542,6 +542,7 @@ M2 的**非阻塞遗留**明确记录在 M2-RESULT：Dynamic Type 全量适配�
 
 ## 9. 版本记录
 
+- **2026-12-24 · 数据桥文件路径（测试版 v0.2）**：Garmin / COROS / 迈金等来源支持从系统文件选择器导入 FIT（SHA-256 去重、保留原始字节与 `file-<来源>` 来源）；最近 50 条骑行可用 `ShareLink` 将原始 FIT 交给 Strava / Outbase / 系统分享。真机验证文件选择器打开、导出面板出现 FIT 与 Outbase；未实际选择导入或发送。xcode-27 CI `51548039345` 通过；仍为测试构建，详见 [M5-PROGRESS.md](M5-PROGRESS.md)。
 - **2026-12-24 · 教练 / AI / 数据桥第一阶段**：在 `feature/coach-ai-bridge` 落地设置→接入 AI（OpenAI 兼容、Keychain、测试连接）、可迁移/可开关的骑行教练页（档案、本地周期计划、日历课表、对话入口）以及关联应用连接中心；Intervals.icu 已写 API 客户端、活动/课表上传与课表导入，UI/错误分支真机验证通过，真实账号 API Key 验证与 Strava/Outbase/其它来源仍未完成。详见 [M5-PROGRESS.md](M5-PROGRESS.md)。**尚未合并 main / 未打正式包**。
 - **2026-12-22 · M3 收口**：Trust 条接入主要指标详情；HRV / 静息心率 / 睡眠 / 摘要微图 / 身体电量 / 训练负荷交互图表真机通过；方向锁定 UIKit 手势修复详情页滚动冲突；本地规则洞察 v1 与每日 / 每周预算 + CI 测试；健康数据访问页与 M3 视觉审计 / 措辞规范；详见 [M3-RESULT.md](M3-RESULT.md)。下一步 M4。
 - **2026-12-22 · M3 启动 + 第一批**：新增 14 天范围、公共 `InraTrustStrip`、可拖动读数的 `TrendLineChart` / `TrendSleepChart`（日期、数值、基线差、触觉、无障碍 value）；真实设备验证 30 天与 14 天 HRV 图拖动读数；详见 [M3-PROGRESS.md](M3-PROGRESS.md)。其余图表、Trust 条全量迁移、规则洞察、隐私地图和视觉审计继续。
