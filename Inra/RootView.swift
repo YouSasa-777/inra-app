@@ -48,6 +48,8 @@ struct RootView: View {
             TrainingView()
         case .capacity:
             CapacityView()
+        case .coach:
+            CoachView()
         case .profile:
             SettingsView()
         }

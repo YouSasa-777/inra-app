@@ -203,6 +203,31 @@ struct AppSettingsView: View {
                 }
                 .listRowBackground(Color.inraCard)
             }
+            Section("数据与 AI") {
+                NavigationLink {
+                    AppConnectionsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "link.circle.fill",
+                        tint: Color.inraAccent,
+                        title: "关联应用",
+                        subtitle: "数据导入、数据导出与日程桥接"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                NavigationLink {
+                    AISettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "sparkles",
+                        tint: Color.inraAccent,
+                        title: "接入 AI",
+                        subtitle: "配置服务地址、模型与 API Key"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+            }
             Section("Apple 健康") {
                 NavigationLink {
                     HealthDataCoverageView()
