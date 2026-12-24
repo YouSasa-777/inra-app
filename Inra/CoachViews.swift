@@ -44,6 +44,28 @@ struct CoachView: View {
     }
 
     var body: some View {
+        Group {
+            switch ProcessInfo.processInfo.environment["INRA_COACH_DEBUG"] {
+            case "minimal":
+                Text("COACH MINIMAL")
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.red)
+            case "header":
+                ScrollView { coachHeader.padding(18) }
+            case "today":
+                ScrollView { todaySection.padding(18) }
+            case "calendar":
+                ScrollView { calendarSection.padding(18) }
+            case "ai":
+                ScrollView { aiSection.padding(18) }
+            default:
+                fullContent
+            }
+        }
+    }
+
+    private var fullContent: some View {
         NavigationStack {
             InraPageScaffold(title: "教练") {
                 VStack(alignment: .leading, spacing: 16) {
@@ -618,4 +640,3 @@ private struct CoachMonthCalendar: View {
         return parts.joined(separator: "，")
     }
 }
-
