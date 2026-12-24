@@ -145,7 +145,7 @@ struct AppConnectionsView: View {
                 .listRowBackground(Color.inraCard)
             }
 
-            Section("训练平台 / 中转") {
+            Section {
                 NavigationLink {
                     IntervalsICUConnectionView()
                 } label: {
@@ -165,6 +165,8 @@ struct AppConnectionsView: View {
                     isConnected: false
                 )
                 .listRowBackground(Color.inraCard)
+            } header: {
+                Text("训练平台 / 中转")
             } footer: {
                 Text("Intervals.icu 是当前第一个可运行的桥：活动从本机 FIT 上传，教练课表上传为 ICU 事件，也能把 ICU 日历里的骑行课表导入教练日历。")
                     .font(.caption)
