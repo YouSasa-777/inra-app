@@ -55,8 +55,8 @@
   - 课表上传：`WORKOUT`/`Ride`、无时区本地日期、`upsert=true`、external_id、热身/主段/整理描述；
   - 课表导入：过滤 NOTE / 非骑行事件、按描述估计时长/强度、来源 event ID；
   - 教练计划：4 周有氧计划周数/训练日约束、300 分钟分配、最后训练日耐力、恢复周只排恢复骑且总时长下降；赛事计划 7 周、峰值与减量阶段。
-- macos-26 临时 smoke `51552510564`（commit `8601afe`）通过；临时 workflow 随后删除。永久 CI 步骤仍需由完整 main run 再验证一次。
-- 测试与恢复周修正已合并 main（merge commit `291376b`）；官方完整 main run 在 xcode-27 队列等待中（最新 dispatch `51553102004`），通过后需再下载其 artifact 验证并记录。
+- macos-26 临时 smoke `51552510564`（commit `8601afe`）通过；临时 workflow 随后删除。
+- 测试与恢复周修正已合并 main（merge commit `291376b`）；**官方完整 main run `51553816923` 通过**：xcode-27 构建 + M2 + M3 + M4 + **M5 network clients and coach plan tests** 全过（commit `a5d81af`，代码相对 `291376b` 只多文档更新）。
 
 - xcode-27 CI `51541313460`：Coach 完整页修复后构建 + M2/M3/M4 测试通过（commit `4135021`；当前实现已继续前进）。
 - macos-26 smoke `51541639977`：第一次 Coach 导航推入编译验证通过。
@@ -67,6 +67,7 @@
 - 已安装测试包：`.downloads/impactor/Inra-bridge-v2-signed.ipa`（来自 run `51548039345`）。
 - **阶段合并 main**：merge commit `420ed37`（`--no-ff`，父提交 `986028d` 与 `e4f7afd`）。
 - **官方主分支 CI `51549758429`**：构建 + M2/M3/M4 全过；已把该 run 的 unsigned artifact 签名、安装并启动确认，包名 `.downloads/impactor/Inra-m5-phase1-official-signed.ipa`。这是阶段里程碑构建，不代表 M5 全部完成。
+- **官方主分支 CI `51553816923`**：构建 + M2/M3/M4/M5 全过；已把该 run 的 unsigned artifact 签名、安装并启动确认，包名 `.downloads/impactor/Inra-m5-phase2-official-signed.ipa`（`m5-phase2-official-launch.png`）。该包包含恢复周时长修正与永久 M5 自动化测试。
 - 临时 macos-26 workflow 已从分支删除；最终分支提交 `da99260` 仅比被验证的 `93b52fa` 多删该 workflow 文件。
 - 真机截图（`.downloads/ui-shots/`）：
   - `bridge-v1-hub.png`：连接 / 数据流 hub
@@ -76,11 +77,13 @@
   - `bridge-v2-hub.png`：加入文件路径入口后的 hub
   - `bridge-v2-fit-import.png`、`bridge-v2-fit-picker.png`：FIT 文件导入页和系统文件选择器
   - `bridge-v2-fit-export.png`、`bridge-v2-fit-share-sheet.png`：原始 FIT 分享列表和系统分享面板（显示 Outbase）
+  - `m5-ai-settings-device.png`：设置→接入 AI 真机页面（DeepSeek 默认服务地址/模型、Keychain 说明、健康摘要开关）
+  - `m5-ai-settings-no-key.png`：未填 API Key 点击测试连接后的红色校验提示
 
 ## 下一阶段（仍需完成目标）
 
 1. 用真实 API Key 验证 Intervals.icu 连接、活动上传、课表上传与导入；根据真实响应修正字段/错误。
 2. 完善 Intervals.icu 课表的双向冲突处理、重复事件 upsert 与手动同步入口；评估是否提供完整 workout steps 而非单主段近似。
 3. 现有文件路径：Garmin / COROS / 迈金 FIT 导入、Strava / Outbase 系统分享导出；仍要做真实选择文件导入测试和 Strava OAuth / Outbase 官方直连评估，TrainingPeaks 文件路径待补。
-4. 补齐真实 AI Key 的成功调用验证与失败/超时/401 提示；按需增加 coach/bridge 单元测试。
-5. 回归测试后合并 main，跑 xcode-27 正式 CI、签名安装正式包、更新 VERSIONS/ROADMAP 并做最终验收。
+4. AI 客户端请求体/鉴权/401/空回复已由 mock 自动化测试覆盖；仍需用户的真实 API Key 做一次真实成功/失败/超时验证。
+5. 本阶段已跑官方 CI `51553816923`、签名安装 `Inra-m5-phase2-official-signed.ipa`、更新 VERSIONS/ROADMAP。剩余平台/真实凭据路径完成后再做整个 M5 的最终验收。

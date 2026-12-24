@@ -542,6 +542,7 @@ M2 的**非阻塞遗留**明确记录在 M2-RESULT：Dynamic Type 全量适配�
 
 ## 9. 版本记录
 
+- **2026-12-24 · M5 自动化测试与恢复周修正（官方 phase2）**：新增 M5 网络客户端与教练计划自动化测试，CI 新增第 5 组测试；测试发现并修复恢复周时长未下降的问题。官方 main CI `51553816923` 通过（含 M5 新测试），已安装 `Inra-m5-phase2-official-signed.ipa`；真机补验 AI 设置页与空 Key 提示。详见 [M5-PROGRESS.md](M5-PROGRESS.md)。
 - **2026-12-24 · M5 第一阶段并入 main**：`420ed37` 合并 AI 设置、可开关骑行教练页、关联应用/数据流、Intervals.icu 客户端与文件桥 fallback；官方 main CI `51549758429` 通过。unsigned artifact 已签名、安装、启动，包 `Inra-m5-phase1-official-signed.ipa`。这是阶段里程碑，不代表 M5 全部完成；剩余真实凭据成功路径、直接上传/导入平台与验收记在 [M5-PROGRESS.md](M5-PROGRESS.md)。
 - **2026-12-24 · 数据桥文件路径（测试版 v0.2）**：Garmin / COROS / 迈金等来源支持从系统文件选择器导入 FIT（SHA-256 去重、保留原始字节与 `file-<来源>` 来源）；最近 50 条骑行可用 `ShareLink` 将原始 FIT 交给 Strava / Outbase / 系统分享。真机验证文件选择器打开、导出面板出现 FIT 与 Outbase；未实际选择导入或发送。xcode-27 CI `51548039345` 通过；仍为测试构建，详见 [M5-PROGRESS.md](M5-PROGRESS.md)。
 - **2026-12-24 · 教练 / AI / 数据桥第一阶段**：在 `feature/coach-ai-bridge` 落地设置→接入 AI（OpenAI 兼容、Keychain、测试连接）、可迁移/可开关的骑行教练页（档案、本地周期计划、日历课表、对话入口）以及关联应用连接中心；Intervals.icu 已写 API 客户端、活动/课表上传与课表导入，UI/错误分支真机验证通过，真实账号 API Key 验证与 Strava/Outbase/其它来源仍未完成。详见 [M5-PROGRESS.md](M5-PROGRESS.md)。**尚未合并 main / 未打正式包**。
