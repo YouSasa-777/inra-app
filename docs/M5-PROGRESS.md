@@ -22,6 +22,7 @@
 - `CoachViews.swift`：教练首页从真实数据读 FTP、CTL、ATL、TSB、恢复分；今日训练、月历、选中日课表、完成骑行、周计划卡、AI 对话入口、教练档案/课表编辑、计划替换确认。
 - 真机已验证：完整 Coach 页渲染；生成 4 周有氧计划；日历未来课表圆点；教练档案推入编辑页。空白的根因是多个 SwiftUI presentation 修饰组合；最终改为 `NavigationLink` 推入、页内二次确认。
 - **未完成**：没有自动根据执行反馈重排课表；档案改动后需要手动更新计划；没有逐瓦特课表步骤。
+- **自动化测试发现的修正**：`test-m5-network-clients.swift` 检查恢复周训练时长确实下降时发现原引擎只把强度改为恢复骑、仍保留基础周总分钟数；现已对 recovery 周应用 0.75 的时长系数，避免“恢复周看起来仍一样长”。
 
 ### 3. 设置 → 关联应用（连接 / 数据流分离）
 
@@ -44,6 +45,17 @@
 - **未完成**：没有真实 Intervals.icu API Key，所以还没有用真实账号验证 `/profile`、FIT 上传、events 创建或读取；以上逻辑只通过编译、UI 与错误分支验证。Strava、Outbase、Garmin、COROS、迈金、TrainingPeaks 均未接入真实传输。
 
 ## 验证记录
+
+### 自动化测试
+
+- 永久 CI 步骤：`M5 network clients and coach plan tests`（`.github/workflows/m0-unsigned-ipa.yml`）。
+- `scripts/ci/test-m5-network-clients.swift` 使用 `URLProtocol` mock 验证：
+  - AI：DeepSeek / OpenAI 兼容 endpoint 归一化；Bearer 头；`stream=false`；system+user 消息顺序；响应 trim；401 error envelope；空回复错误；
+  - Intervals.icu：Athlete ID 0 探测 `/profile`；`API_KEY` Basic 认证；multipart FIT 上传路径、query external_id/name、文件字节保留；
+  - 课表上传：`WORKOUT`/`Ride`、无时区本地日期、`upsert=true`、external_id、热身/主段/整理描述；
+  - 课表导入：过滤 NOTE / 非骑行事件、按描述估计时长/强度、来源 event ID；
+  - 教练计划：4 周有氧计划周数/训练日约束、300 分钟分配、最后训练日耐力、恢复周只排恢复骑且总时长下降；赛事计划 7 周、峰值与减量阶段。
+- macos-26 临时 smoke `51552510564`（commit `8601afe`）通过；临时 workflow 随后删除。永久 CI 步骤仍需由完整 main run 再验证一次。
 
 - xcode-27 CI `51541313460`：Coach 完整页修复后构建 + M2/M3/M4 测试通过（commit `4135021`；当前实现已继续前进）。
 - macos-26 smoke `51541639977`：第一次 Coach 导航推入编译验证通过。
