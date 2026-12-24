@@ -16,7 +16,6 @@ struct CoachProfileEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
             Form {
                 Section {
                     Picker("训练目标", selection: $profile.goal) {
@@ -105,7 +104,6 @@ struct CoachProfileEditor: View {
                     Button("保存") { save() }
                 }
             }
-        }
     }
 
     private var defaultEventDate: Date {
@@ -186,7 +184,6 @@ struct CoachWorkoutEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
             Form {
                 Section("安排") {
                     DatePicker("日期", selection: $workout.date, displayedComponents: .date)
@@ -254,6 +251,5 @@ struct CoachWorkoutEditor: View {
                     }
                 }
             }
-        }
     }
 }
