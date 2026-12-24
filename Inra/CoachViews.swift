@@ -59,6 +59,8 @@ struct CoachView: View {
                 ScrollView { calendarSection.padding(18) }
             case "ai":
                 ScrollView { aiSection.padding(18) }
+            case "scaffold":
+                scaffoldContent
             default:
                 fullContent
             }
@@ -66,6 +68,44 @@ struct CoachView: View {
     }
 
     private var fullContent: some View {
+        scaffoldContent
+            .sheet(isPresented: $showProfileEditor) {
+                CoachProfileEditor(
+                    profile: state.profile,
+                    detectedFTP: model.zoneSettings?.ftp
+                ) { profile in
+                    state.profile = profile
+                    CoachStore.save(state)
+                }
+            }
+            .sheet(item: $workoutDraft) { workout in
+                CoachWorkoutEditor(workout: workout) { saved in
+                    if let index = state.workouts.firstIndex(where: { $0.id == saved.id }) {
+                        state.workouts[index] = saved
+                    } else {
+                        state.workouts.append(saved)
+                    }
+                    CoachStore.save(state)
+                } onDelete: { id in
+                    state.workouts.removeAll { $0.id == id }
+                    CoachStore.save(state)
+                }
+            }
+            .confirmationDialog(
+                "用新计划替换当前已安排的课表？",
+                isPresented: $showPlanConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("生成 / 更新计划", role: .destructive) {
+                    generatePlan()
+                }
+                Button("取消", role: .cancel) { }
+            } message: {
+                Text("会保留教练档案，替换课表和周期路线。你手动添加但未在周期路线中的课表也会被替换。")
+            }
+    }
+
+    private var scaffoldContent: some View {
         NavigationStack {
             InraPageScaffold(title: "教练") {
                 VStack(alignment: .leading, spacing: 16) {
@@ -80,40 +120,6 @@ struct CoachView: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 28)
             }
-        }
-        .sheet(isPresented: $showProfileEditor) {
-            CoachProfileEditor(
-                profile: state.profile,
-                detectedFTP: model.zoneSettings?.ftp
-            ) { profile in
-                state.profile = profile
-                CoachStore.save(state)
-            }
-        }
-        .sheet(item: $workoutDraft) { workout in
-            CoachWorkoutEditor(workout: workout) { saved in
-                if let index = state.workouts.firstIndex(where: { $0.id == saved.id }) {
-                    state.workouts[index] = saved
-                } else {
-                    state.workouts.append(saved)
-                }
-                CoachStore.save(state)
-            } onDelete: { id in
-                state.workouts.removeAll { $0.id == id }
-                CoachStore.save(state)
-            }
-        }
-        .confirmationDialog(
-            "用新计划替换当前已安排的课表？",
-            isPresented: $showPlanConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("生成 / 更新计划", role: .destructive) {
-                generatePlan()
-            }
-            Button("取消", role: .cancel) { }
-        } message: {
-            Text("会保留教练档案，替换课表和周期路线。你手动添加但未在周期路线中的课表也会被替换。")
         }
     }
 
