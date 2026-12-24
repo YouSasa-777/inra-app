@@ -249,6 +249,9 @@ struct CapacityView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var windowDays = 42
     @State private var rpeTarget: GeneralWorkoutLoad?
+    @AppStorage("inra.chart_style.v1.ramp") private var rampStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.loadOverview") private var loadOverviewStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.form") private var formStyleRaw = InraChartStyle.capsule.rawValue
 
     private let windows = [14, 42, 90]
 
@@ -535,7 +538,8 @@ struct CapacityView: View {
                         labelDigits: 1,
                         showsZeroLine: true,
                         height: 102,
-                        tickValues: rampTicks
+                        tickValues: rampTicks,
+                        style: InraChartStyle(rawValue: rampStyleRaw) ?? .capsule
                     )
                 }
             }
@@ -572,7 +576,8 @@ struct CapacityView: View {
                         ),
                         labelDigits: 0,
                         showsZeroLine: false,
-                        height: 132
+                        height: 132,
+                        style: InraChartStyle(rawValue: loadOverviewStyleRaw) ?? .capsule
                     )
                 }
             }
@@ -597,7 +602,8 @@ struct CapacityView: View {
                         height: 118,
                         tickSuffix: analytics.isPercent ? "%" : "",
                         zones: TrainingLoadAnalytics.formZoneBands,
-                        tickValues: Array(Set(formTicks)).sorted()
+                        tickValues: Array(Set(formTicks)).sorted(),
+                        style: InraChartStyle(rawValue: formStyleRaw) ?? .capsule
                     )
                 }
             }
@@ -631,14 +637,17 @@ struct CapacityView: View {
                                 generalLoadStat(title: "力量训练", value: "\(summary.strengthLoad7d)", unit: "sRPE")
                             }
                             if summary.dailyLoads.count >= 2 {
-                                CapsuleTrendChart(
-                                    points: summary.dailyLoads.map {
-                                        CapsuleTrendPoint(date: $0.date, value: Double($0.load))
-                                    },
-                                    rangeDays: 28,
-                                    valueFormat: "%.0f",
-                                    baseValue: 0
-                                )
+                                InraChartStyleReader(key: .dailyLoad) { style in
+                                    CapsuleTrendChart(
+                                        points: summary.dailyLoads.map {
+                                            CapsuleTrendPoint(date: $0.date, value: Double($0.load))
+                                        },
+                                        rangeDays: 28,
+                                        valueFormat: "%.0f",
+                                        baseValue: 0,
+                                        style: style
+                                    )
+                                }
                                 .frame(height: 132)
                                 .accessibilityLabel("近 28 天日常训练负荷趋势")
                             }
@@ -837,6 +846,7 @@ struct TrainingLoadChart: View {
     var tickSuffix: String = ""
     var zones: [TrainingLoadZoneBand] = []
     var tickValues: [Double]? = nil
+    var style: InraChartStyle = .capsule
     @State private var selectedIndex: Int?
 
     private var ticks: [Double] {
@@ -915,20 +925,43 @@ struct TrainingLoadChart: View {
                             let bottom = top + capsuleLength
                             let offset = CGFloat(seriesIndex) - CGFloat(seriesCount - 1) / 2
                             let barColor = zones.isEmpty ? row.color : (zoneColor(for: value) ?? row.color)
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [barColor.opacity(0.96), barColor.opacity(0.48)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
+                            if style == .capsule {
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [barColor.opacity(0.96), barColor.opacity(0.48)],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
                                     )
-                                )
-                                .frame(width: barWidth, height: capsuleLength)
-                                .position(
-                                    x: xPosition(index, count: count, plotWidth: plotWidth) + offset * (barWidth + 1),
-                                    y: (top + bottom) / 2
-                                )
+                                    .frame(width: barWidth, height: capsuleLength)
+                                    .position(
+                                        x: xPosition(index, count: count, plotWidth: plotWidth) + offset * (barWidth + 1),
+                                        y: (top + bottom) / 2
+                                    )
+                            }
                         }
+                    }
+                    if style == .line {
+                        Canvas { context, size in
+                            for row in series {
+                                let pointCount = min(row.values.count, count)
+                                guard pointCount >= 2 else { continue }
+                                var line = Path()
+                                for index in 0..<pointCount {
+                                    let px = xPosition(index, count: count, plotWidth: plotWidth)
+                                    let py = plotY(row.values[index], height: chartHeight)
+                                    let location = CGPoint(x: px, y: py)
+                                    if index == 0 { line.move(to: location) } else { line.addLine(to: location) }
+                                }
+                                context.stroke(
+                                    line,
+                                    with: .color(row.color),
+                                    style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
+                                )
+                            }
+                        }
+                        .allowsHitTesting(false)
                     }
                     if let activeIndex, points.indices.contains(activeIndex), count > 0 {
                         let px = xPosition(activeIndex, count: count, plotWidth: plotWidth)

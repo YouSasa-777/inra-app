@@ -658,6 +658,8 @@ struct RecoveryFactorRow: View {
 struct RecoveryTrendsView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var range: TrendRange = .month
+    @AppStorage("inra.chart_style.v1.hrv") private var hrvStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.restingHR") private var restingHRStyleRaw = InraChartStyle.capsule.rawValue
 
     var body: some View {
         ScrollView {
@@ -677,7 +679,8 @@ struct RecoveryTrendsView: View {
                     baseline: model.recovery.hrvBaselineMedian,
                     baselineLabel: "60 天基线",
                     baselineRange: model.recovery.hrvBaselineRange,
-                    unit: "ms"
+                    unit: "ms",
+                    style: InraChartStyle(rawValue: hrvStyleRaw) ?? .capsule
                 )
 
                 lineCard(
@@ -688,7 +691,8 @@ struct RecoveryTrendsView: View {
                     baseline: model.recovery.restingHRBaseline,
                     baselineLabel: "60 天基线",
                     valueFormat: "%.0f",
-                    unit: "次/分"
+                    unit: "次/分",
+                    style: InraChartStyle(rawValue: restingHRStyleRaw) ?? .capsule
                 )
 
                 sleepCard(points: filtered(model.trendData.sleepHours))
@@ -725,7 +729,8 @@ struct RecoveryTrendsView: View {
         baselineLabel: String,
         baselineRange: ClosedRange<Double>? = nil,
         valueFormat: String = "%.1f",
-        unit: String = ""
+        unit: String = "",
+        style: InraChartStyle = .capsule
     ) -> some View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -758,7 +763,8 @@ struct RecoveryTrendsView: View {
                         baselineRange: baselineRange,
                         valueFormat: valueFormat,
                         unit: unit,
-                        baselineLabel: baselineLabel
+                        baselineLabel: baselineLabel,
+                        style: style
                     )
                     .frame(height: 180)
                     .accessibilityLabel("\(title)趋势，\(points.count) 天有数据")
@@ -812,6 +818,7 @@ struct TrendLineChart: View {
     var valueFormat: String = "%.1f"
     var unit: String = ""
     var baselineLabel: String = "基线"
+    var style: InraChartStyle = .capsule
     @State private var selectedDate: Date?
 
     private var selectedPoint: TrendPoint? {
@@ -896,20 +903,44 @@ struct TrendLineChart: View {
                     let groups = Dictionary(grouping: points, by: \.segment)
                         .values
                         .map { $0.sorted { $0.date < $1.date } }
-                    let capsuleWidth = min(4.8, max(2.2, plot.width / CGFloat(max(range.rawValue, 1)) * 0.26))
-                    let capsuleLength = min(13, max(6, plot.height * 0.16))
-                    for group in groups {
-                        for point in group {
-                            let top = min(y(point.value), plot.maxY - capsuleLength)
-                            let rect = CGRect(x: x(point.date) - capsuleWidth / 2, y: top, width: capsuleWidth, height: capsuleLength)
-                            context.fill(
-                                Path(roundedRect: rect, cornerRadius: capsuleWidth / 2),
-                                with: .linearGradient(
-                                    Gradient(colors: [color, color.opacity(0.58)]),
-                                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
-                                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                    if style == .line {
+                        for group in groups {
+                            if group.count >= 2 {
+                                var line = Path()
+                                for (index, point) in group.enumerated() {
+                                    let position = CGPoint(x: x(point.date), y: y(point.value))
+                                    if index == 0 { line.move(to: position) } else { line.addLine(to: position) }
+                                }
+                                context.stroke(
+                                    line,
+                                    with: .color(color),
+                                    style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
                                 )
-                            )
+                            }
+                            for point in group {
+                                let position = CGPoint(x: x(point.date), y: y(point.value))
+                                let dot = Path(ellipseIn: CGRect(
+                                    x: position.x - 2.6, y: position.y - 2.6, width: 5.2, height: 5.2
+                                ))
+                                context.fill(dot, with: .color(color))
+                            }
+                        }
+                    } else {
+                        let capsuleWidth = min(4.8, max(2.2, plot.width / CGFloat(max(range.rawValue, 1)) * 0.26))
+                        let capsuleLength = min(13, max(6, plot.height * 0.16))
+                        for group in groups {
+                            for point in group {
+                                let top = min(y(point.value), plot.maxY - capsuleLength)
+                                let rect = CGRect(x: x(point.date) - capsuleWidth / 2, y: top, width: capsuleWidth, height: capsuleLength)
+                                context.fill(
+                                    Path(roundedRect: rect, cornerRadius: capsuleWidth / 2),
+                                    with: .linearGradient(
+                                        Gradient(colors: [color, color.opacity(0.58)]),
+                                        startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                        endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                                    )
+                                )
+                            }
                         }
                     }
 
@@ -1025,6 +1056,7 @@ struct TrendSleepChart: View {
     var valueFormat: String = "%.1f"
     var unit: String = "小时"
     @State private var selectedDate: Date?
+    @AppStorage("inra.chart_style.v1.sleep") private var chartStyleRaw = InraChartStyle.capsule.rawValue
 
     private var selectedPoint: TrendPoint? {
         guard let selectedDate else { return nil }
@@ -1070,19 +1102,38 @@ struct TrendSleepChart: View {
                         )
                     }
 
-                    for point in points {
-                        let fraction = point.date.timeIntervalSince(domainStart) / max(domain, 1)
-                        let centerX = plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
-                        let height = plot.height * CGFloat(min(point.value, maxValue) / maxValue)
-                        let rect = CGRect(
-                            x: centerX - barWidth / 2,
-                            y: min(plot.maxY - height, plot.maxY - capsuleLength),
-                            width: barWidth,
-                            height: capsuleLength
-                        )
-                        let bar = Path(roundedRect: rect, cornerRadius: barWidth / 2)
-                        let isActive = activePoint?.date == point.date
-                        context.fill(bar, with: .color(isActive ? selectedColor : color.opacity(0.78)))
+                    if InraChartStyle(rawValue: chartStyleRaw) == .line {
+                        let sorted = points.sorted { $0.date < $1.date }
+                        if sorted.count >= 2 {
+                            var line = Path()
+                            for (index, point) in sorted.enumerated() {
+                                let fraction = point.date.timeIntervalSince(domainStart) / max(domain, 1)
+                                let centerX = plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
+                                let height = plot.height * CGFloat(min(point.value, maxValue) / maxValue)
+                                let position = CGPoint(x: centerX, y: plot.maxY - height)
+                                if index == 0 { line.move(to: position) } else { line.addLine(to: position) }
+                            }
+                            context.stroke(
+                                line,
+                                with: .color(selectedColor),
+                                style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+                            )
+                        }
+                    } else {
+                        for point in points {
+                            let fraction = point.date.timeIntervalSince(domainStart) / max(domain, 1)
+                            let centerX = plot.minX + plot.width * CGFloat(min(max(fraction, 0), 1))
+                            let height = plot.height * CGFloat(min(point.value, maxValue) / maxValue)
+                            let rect = CGRect(
+                                x: centerX - barWidth / 2,
+                                y: min(plot.maxY - height, plot.maxY - capsuleLength),
+                                width: barWidth,
+                                height: capsuleLength
+                            )
+                            let bar = Path(roundedRect: rect, cornerRadius: barWidth / 2)
+                            let isActive = activePoint?.date == point.date
+                            context.fill(bar, with: .color(isActive ? selectedColor : color.opacity(0.78)))
+                        }
                     }
 
                     if let activePoint {
@@ -1194,6 +1245,7 @@ struct CapsuleTrendChart: View {
     var baselineRange: ClosedRange<Double>? = nil
     var baselineLabel: String = "基线"
     var baseValue: Double? = nil
+    var style: InraChartStyle = .capsule
     @State private var selectedDate: Date?
 
     private var selectedPoint: CapsuleTrendPoint? {
@@ -1265,32 +1317,56 @@ struct CapsuleTrendChart: View {
                         )
                     }
 
-                    let slotWidth = plot.width / CGFloat(max(rangeDays, 1))
-                    let barWidth = min(4.8, max(1.8, slotWidth * 0.32))
-                    let capsuleLength = min(14, max(6, plot.height * 0.15))
-                    for point in points {
-                        let valueY = y(point.value)
-                        let top = min(valueY, plot.maxY - capsuleLength)
-                        let rect = CGRect(
-                            x: x(point.date) - barWidth / 2,
-                            y: top,
-                            width: barWidth,
-                            height: capsuleLength
-                        )
-                        context.fill(
-                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                            with: .linearGradient(
-                                Gradient(colors: colors(for: point.value, in: stats)),
-                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
-                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
-                            )
-                        )
-                        if let activePoint, activePoint.date == point.date {
+                    if style == .line {
+                        let sorted = points.sorted { $0.date < $1.date }
+                        let mid = stats.low + (stats.high - stats.low) / 2
+                        let lineColor = colors(for: mid, in: stats).first ?? Color.accentColor
+                        if sorted.count >= 2 {
+                            var line = Path()
+                            for (index, point) in sorted.enumerated() {
+                                let position = CGPoint(x: x(point.date), y: y(point.value))
+                                if index == 0 { line.move(to: position) } else { line.addLine(to: position) }
+                            }
                             context.stroke(
-                                Path(roundedRect: rect.insetBy(dx: -1.4, dy: -1.4), cornerRadius: barWidth / 2 + 1.4),
-                                with: .color(Color.white.opacity(0.78)),
-                                style: StrokeStyle(lineWidth: 1.1)
+                                line,
+                                with: .color(lineColor),
+                                style: StrokeStyle(lineWidth: 2.1, lineCap: .round, lineJoin: .round)
                             )
+                        }
+                        if let activePoint {
+                            let position = CGPoint(x: x(activePoint.date), y: y(activePoint.value))
+                            let dot = Path(ellipseIn: CGRect(x: position.x - 3.2, y: position.y - 3.2, width: 6.4, height: 6.4))
+                            context.fill(dot, with: .color(lineColor))
+                            context.stroke(dot, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.2))
+                        }
+                    } else {
+                        let slotWidth = plot.width / CGFloat(max(rangeDays, 1))
+                        let barWidth = min(4.8, max(1.8, slotWidth * 0.32))
+                        let capsuleLength = min(14, max(6, plot.height * 0.15))
+                        for point in points {
+                            let valueY = y(point.value)
+                            let top = min(valueY, plot.maxY - capsuleLength)
+                            let rect = CGRect(
+                                x: x(point.date) - barWidth / 2,
+                                y: top,
+                                width: barWidth,
+                                height: capsuleLength
+                            )
+                            context.fill(
+                                Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                                with: .linearGradient(
+                                    Gradient(colors: colors(for: point.value, in: stats)),
+                                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                                )
+                            )
+                            if let activePoint, activePoint.date == point.date {
+                                context.stroke(
+                                    Path(roundedRect: rect.insetBy(dx: -1.4, dy: -1.4), cornerRadius: barWidth / 2 + 1.4),
+                                    with: .color(Color.white.opacity(0.78)),
+                                    style: StrokeStyle(lineWidth: 1.1)
+                                )
+                            }
                         }
                     }
 

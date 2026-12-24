@@ -628,6 +628,20 @@ struct AppearanceSettingsView: View {
                 .listRowBackground(Color.inraCard)
             }
 
+            Section("图表") {
+                NavigationLink {
+                    ChartStyleSettingsView()
+                } label: {
+                    AppSettingsRow(
+                        icon: "chart.xyaxis.line",
+                        tint: Color.inraAccent,
+                        title: "图表样式",
+                        subtitle: "每张图选择胶囊曲线或普通曲线"
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+            }
+
             Section("界面") {
                 NavigationLink {
                     NavigationBarSettingsView()
@@ -659,6 +673,70 @@ struct AppearanceSettingsView: View {
         .background(InraAmbientBackground())
         .navigationTitle("外观")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct ChartStyleSettingsView: View {
+    var body: some View {
+        List {
+            Section {
+                ForEach(InraChartStyleKey.summaryKeys) { key in
+                    ChartStyleSettingRow(key: key)
+                }
+            } header: {
+                Text("摘要与趋势")
+            } footer: {
+                Text("默认保持现在的胶囊曲线。切换为「普通曲线」后，采样点会直接连成连续折线。每一项独立保存并立即生效。")
+            }
+
+            Section {
+                ForEach(InraChartStyleKey.rideKeys) { key in
+                    ChartStyleSettingRow(key: key)
+                }
+            } header: {
+                Text("运动详情")
+            } footer: {
+                Text("区间图的普通曲线使用该指标的平均色；胶囊模式继续使用区间纵向渐变。")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("图表样式")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ChartStyleSettingRow: View {
+    let key: InraChartStyleKey
+    @AppStorage private var style: InraChartStyle
+
+    init(key: InraChartStyleKey) {
+        self.key = key
+        _style = AppStorage(wrappedValue: InraChartStyle.capsule, key.storageKey)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(key.title)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Color.inraText)
+                Text(key.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(Color.inraSecondaryText)
+            }
+            Spacer(minLength: 8)
+            Picker("曲线样式", selection: $style) {
+                ForEach(InraChartStyle.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .tint(Color.inraSecondaryText)
+        }
+        .listRowBackground(Color.inraCard)
     }
 }
 

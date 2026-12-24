@@ -903,16 +903,19 @@ private struct HealthMetricDetailScreen: View {
             TrendSleepChart(points: points, range: range, valueFormat: "%.1f", unit: "小时")
                 .accessibilityLabel("睡眠时长趋势，\(points.count) 天有数据")
         } else {
-            CapsuleTrendChart(
-                points: points.map { CapsuleTrendPoint(date: $0.date, value: $0.value) },
-                rangeDays: range.rawValue,
-                valueFormat: kind == .restingHeartRate ? "%.0f" : "%.1f",
-                unit: kind == .hrv ? "ms" : (kind == .restingHeartRate ? "次/分" : "小时"),
-                baseline: baseline,
-                baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil,
-                baselineLabel: "60 天基线"
-            )
+            InraChartStyleReader(key: kind == .hrv ? .hrv : .restingHR) { style in
+                CapsuleTrendChart(
+                    points: points.map { CapsuleTrendPoint(date: $0.date, value: $0.value) },
+                    rangeDays: range.rawValue,
+                    valueFormat: kind == .restingHeartRate ? "%.0f" : "%.1f",
+                    unit: kind == .hrv ? "ms" : (kind == .restingHeartRate ? "次/分" : "小时"),
+                    baseline: baseline,
+                    baselineRange: kind == .hrv ? assessment.hrvBaselineRange : nil,
+                    baselineLabel: "60 天基线",
+                    style: style
+                )
                 .accessibilityLabel("\(kind.title)趋势，\(points.count) 天有数据")
+            }
         }
     }
 }
@@ -1586,13 +1589,16 @@ struct TrainingLoadModelDetailView: View {
                     InraCard {
                         VStack(alignment: .leading, spacing: 10) {
                             InraSectionTitle(title: "近 42 天趋势")
-                            CapsuleTrendChart(
-                                points: points.map { CapsuleTrendPoint(date: $0.date, value: capsuleValue($0)) },
-                                rangeDays: 42,
-                                valueFormat: focus == .trainingLoad ? "%.0f" : "%.1f",
-                                unit: focus == .form && analytics.isPercent ? "%" : "",
-                                baseValue: 0
-                            )
+                            InraChartStyleReader(key: focus == .fatigue ? .fatigue : (focus == .form ? .form : .fitness)) { style in
+                                CapsuleTrendChart(
+                                    points: points.map { CapsuleTrendPoint(date: $0.date, value: capsuleValue($0)) },
+                                    rangeDays: 42,
+                                    valueFormat: focus == .trainingLoad ? "%.0f" : "%.1f",
+                                    unit: focus == .form && analytics.isPercent ? "%" : "",
+                                    baseValue: 0,
+                                    style: style
+                                )
+                            }
                             .frame(height: 160)
                             .accessibilityLabel("\(title)近 42 天趋势，\(points.count) 天有数据")
                         }

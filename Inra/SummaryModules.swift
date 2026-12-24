@@ -38,13 +38,34 @@ struct SummaryModuleBody: View {
     let style: SummaryTileStyle
     let size: GridSize
     @Binding var trendWindowDays: Int?
+    @AppStorage("inra.chart_style.v1.hrv") private var hrvStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.restingHR") private var restingHRStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.sleep") private var sleepStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.fatigue") private var fatigueStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.fitness") private var fitnessStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.form") private var formStyleRaw = InraChartStyle.capsule.rawValue
 
     var body: some View {
         var snapshot = makeSnapshot()
         if let customTint = model.customModuleColor(for: kind) {
             snapshot.tint = customTint
         }
+        snapshot.chartStyle = sparklineStyle
         return SummarySizedModuleContent(snapshot: snapshot, size: size)
+    }
+
+    private var sparklineStyle: InraChartStyle {
+        let raw: String
+        switch kind {
+        case .hrv: raw = hrvStyleRaw
+        case .restingHR: raw = restingHRStyleRaw
+        case .sleep: raw = sleepStyleRaw
+        case .fatigue: raw = fatigueStyleRaw
+        case .trainingLoad: raw = fitnessStyleRaw
+        case .form: raw = formStyleRaw
+        default: return .capsule
+        }
+        return InraChartStyle(rawValue: raw) ?? .capsule
     }
 
     private func makeSnapshot() -> SummaryModuleSnapshot {
@@ -464,6 +485,7 @@ private struct SummaryModuleSnapshot {
     var chartMeta: String = ""
     var chartStart: String = ""
     var chartEnd: String = ""
+    var chartStyle: InraChartStyle = .capsule
 }
 
 private func summaryShortDate(_ date: Date?) -> String {
@@ -586,6 +608,7 @@ private struct SummarySizedModuleContent: View {
             }
     SummarySparkline(
         points: snapshot.points,
+        style: snapshot.chartStyle,
         baseline: snapshot.baseline,
         tint: snapshot.tint,
         lineWidth: lineWidth,
@@ -701,6 +724,7 @@ private struct SummarySizedModuleContent: View {
                 Spacer(minLength: 2)
     SummarySparkline(
         points: snapshot.points,
+        style: snapshot.chartStyle,
         baseline: snapshot.baseline,
         tint: snapshot.tint,
         baselineRange: snapshot.baselineRange, valueFormat: snapshot.unit == "ms" || snapshot.unit == "小时" ? "%.1f" : "%.0f", unit: snapshot.unit
@@ -798,6 +822,7 @@ private struct SummarySizedModuleContent: View {
             VStack(alignment: .leading, spacing: 2) {
     SummarySparkline(
         points: snapshot.points,
+        style: snapshot.chartStyle,
         baseline: snapshot.baseline,
         tint: snapshot.tint,
         lineWidth: 2.0,
@@ -970,6 +995,7 @@ struct SummaryBodyBatteryDayChart: View {
     var allowsScrubbing: Bool = true
     var modeForDate: ((Date) -> String?)? = nil
     @State private var selectedDate: Date?
+    @AppStorage("inra.chart_style.v1.bodyBattery") private var chartStyleRaw = InraChartStyle.capsule.rawValue
 
     var body: some View {
         let calendar = Calendar.current
@@ -1034,9 +1060,41 @@ struct SummaryBodyBatteryDayChart: View {
                             }
                         }
 
-                        for point in sortedObserved { draw(point, isForecast: false) }
-                        for point in sortedForecast where point.date > (sortedObserved.last?.date ?? .distantPast) {
-                            draw(point, isForecast: true)
+                        if InraChartStyle(rawValue: chartStyleRaw) == .line {
+                            let visibleForecast = sortedForecast.filter {
+                                $0.date > (sortedObserved.last?.date ?? .distantPast)
+                            }
+                            for (index, series) in [sortedObserved, visibleForecast].enumerated() {
+                                guard series.count >= 2 else { continue }
+                                let isForecast = index == 1
+                                var line = Path()
+                                for (pointIndex, point) in series.enumerated() {
+                                    let position = CGPoint(x: x(point.date), y: y(point.value))
+                                    if pointIndex == 0 { line.move(to: position) } else { line.addLine(to: position) }
+                                }
+                                context.stroke(
+                                    line,
+                                    with: .color(tint.opacity(isForecast ? 0.45 : 0.95)),
+                                    style: StrokeStyle(
+                                        lineWidth: isForecast ? 1.6 : 2.0,
+                                        lineCap: .round,
+                                        lineJoin: .round,
+                                        dash: isForecast ? [4, 4] : []
+                                    )
+                                )
+                            }
+                            if let activeReading {
+                                let px = x(activeReading.point.date)
+                                let py = y(activeReading.point.value)
+                                let dot = Path(ellipseIn: CGRect(x: px - 2.8, y: py - 2.8, width: 5.6, height: 5.6))
+                                context.fill(dot, with: .color(tint))
+                                context.stroke(dot, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1))
+                            }
+                        } else {
+                            for point in sortedObserved { draw(point, isForecast: false) }
+                            for point in sortedForecast where point.date > (sortedObserved.last?.date ?? .distantPast) {
+                                draw(point, isForecast: true)
+                            }
                         }
 
                         if let activeReading {
@@ -1196,6 +1254,7 @@ struct SummaryBodyBatteryDayChart: View {
 
 struct SummarySparkline: View {
     let points: [TrendPoint]
+    var style: InraChartStyle = .capsule
     let baseline: Double?
     let tint: Color
     var lineWidth: CGFloat = 1.7
@@ -1252,34 +1311,54 @@ struct SummarySparkline: View {
                         )
                     }
 
-                    let gaps = zip(sortedPoints, sortedPoints.dropFirst()).map { max($1.date.timeIntervalSince($0.date), 1) }.sorted()
-                    let medianGap = gaps.isEmpty ? dateSpan : gaps[gaps.count / 2]
-                    let barWidth = min(4.6, max(1.8, size.width * CGFloat(medianGap / dateSpan) * 0.34))
-                    for point in sortedPoints {
-                        let xx = xFor(point.date)
-                        let top = yFor(point.value)
-                        let capsuleLength = min(16, max(9, size.height * 0.28))
-                        let rect = CGRect(
-                            x: xx - barWidth / 2,
-                            y: top,
-                            width: barWidth,
-                            height: max(2.5, min(capsuleLength, size.height - top))
+                    if style == .line {
+                        var line = Path()
+                        for (index, point) in sortedPoints.enumerated() {
+                            let location = CGPoint(x: xFor(point.date), y: yFor(point.value))
+                            if index == 0 { line.move(to: location) } else { line.addLine(to: location) }
+                        }
+                        context.stroke(
+                            line,
+                            with: .color(tint),
+                            style: StrokeStyle(lineWidth: max(1.4, lineWidth), lineCap: .round, lineJoin: .round)
                         )
-                        let opacity = activePoint?.date == point.date ? 1.0 : 0.88
-                        context.fill(
-                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                            with: .linearGradient(
-                                Gradient(colors: [tint.opacity(opacity), tint.opacity(opacity * 0.42)]),
-                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
-                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                        if let activePoint {
+                            let px = xFor(activePoint.date)
+                            let py = yFor(activePoint.value)
+                            let dot = Path(ellipseIn: CGRect(x: px - 2.8, y: py - 2.8, width: 5.6, height: 5.6))
+                            context.fill(dot, with: .color(tint))
+                            context.stroke(dot, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1))
+                        }
+                    } else {
+                        let gaps = zip(sortedPoints, sortedPoints.dropFirst()).map { max($1.date.timeIntervalSince($0.date), 1) }.sorted()
+                        let medianGap = gaps.isEmpty ? dateSpan : gaps[gaps.count / 2]
+                        let barWidth = min(4.6, max(1.8, size.width * CGFloat(medianGap / dateSpan) * 0.34))
+                        for point in sortedPoints {
+                            let xx = xFor(point.date)
+                            let top = yFor(point.value)
+                            let capsuleLength = min(16, max(9, size.height * 0.28))
+                            let rect = CGRect(
+                                x: xx - barWidth / 2,
+                                y: top,
+                                width: barWidth,
+                                height: max(2.5, min(capsuleLength, size.height - top))
                             )
-                        )
-                        if activePoint?.date == point.date {
-                            context.stroke(
-                                Path(roundedRect: rect.insetBy(dx: -1.1, dy: -1.1), cornerRadius: barWidth / 2 + 1.1),
-                                with: .color(Color.white.opacity(0.78)),
-                                style: StrokeStyle(lineWidth: 1)
+                            let opacity = activePoint?.date == point.date ? 1.0 : 0.88
+                            context.fill(
+                                Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                                with: .linearGradient(
+                                    Gradient(colors: [tint.opacity(opacity), tint.opacity(opacity * 0.42)]),
+                                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                                )
                             )
+                            if activePoint?.date == point.date {
+                                context.stroke(
+                                    Path(roundedRect: rect.insetBy(dx: -1.1, dy: -1.1), cornerRadius: barWidth / 2 + 1.1),
+                                    with: .color(Color.white.opacity(0.78)),
+                                    style: StrokeStyle(lineWidth: 1)
+                                )
+                            }
                         }
                     }
 

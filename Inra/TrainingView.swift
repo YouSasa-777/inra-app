@@ -2603,6 +2603,7 @@ struct RideMultiSeriesCurveChart: View {
     let series: [RideChartMetric: [RideTimeBucket]]
     var allowsScrub: Bool = true
     @State private var selectedID: Int?
+    @AppStorage("inra.chart_style.v1.rideMultiSeries") private var chartStyleRaw = InraChartStyle.capsule.rawValue
 
     private var orderedIDs: [Int] {
         Array(Set(metrics.flatMap { series[$0]?.map(\.id) ?? [] })).sorted()
@@ -2705,19 +2706,27 @@ struct RideMultiSeriesCurveChart: View {
                                     y: plot.maxY - plot.height * CGFloat(min(max((bucket.value - low) / span, 0), 1))
                                 )
                             }
-                            let capsuleWidth = min(4.2, max(2.2, plot.width / CGFloat(max(buckets.count, 1)) * 0.30))
-                            let capsuleLength = min(13, max(6, plot.height * 0.16))
-                            for point in points {
-                                let top = min(point.y, plot.maxY - capsuleLength)
-                                let rect = CGRect(x: point.x - capsuleWidth / 2, y: top, width: capsuleWidth, height: capsuleLength)
-                                context.fill(
-                                    Path(roundedRect: rect, cornerRadius: capsuleWidth / 2),
-                                    with: .linearGradient(
-                                        Gradient(colors: [metric.color, metric.color.opacity(0.58)]),
-                                        startPoint: CGPoint(x: rect.midX, y: rect.minY),
-                                        endPoint: CGPoint(x: rect.midX, y: rect.maxY)
-                                    )
+                            if InraChartStyle(rawValue: chartStyleRaw) == .line {
+                                context.stroke(
+                                    smoothPath(points),
+                                    with: .color(metric.color),
+                                    style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
                                 )
+                            } else {
+                                let capsuleWidth = min(4.2, max(2.2, plot.width / CGFloat(max(buckets.count, 1)) * 0.30))
+                                let capsuleLength = min(13, max(6, plot.height * 0.16))
+                                for point in points {
+                                    let top = min(point.y, plot.maxY - capsuleLength)
+                                    let rect = CGRect(x: point.x - capsuleWidth / 2, y: top, width: capsuleWidth, height: capsuleLength)
+                                    context.fill(
+                                        Path(roundedRect: rect, cornerRadius: capsuleWidth / 2),
+                                        with: .linearGradient(
+                                            Gradient(colors: [metric.color, metric.color.opacity(0.58)]),
+                                            startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                            endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                                        )
+                                    )
+                                }
                             }
                             if let selectedID, let selected = bucket(metric, id: selectedID) {
                                 let point = CGPoint(
@@ -3692,7 +3701,9 @@ struct RideZoneChartCard: View {
                         .foregroundStyle(Color.inraText.opacity(0.48))
                         .frame(maxWidth: .infinity, minHeight: 96, alignment: .center)
                 } else {
-                    RideZoneCapsuleChart(kind: kind, data: data, boundaries: boundaries, colors: colors, axis: axis)
+                    InraChartStyleReader(key: kind == .speed ? .rideSpeedZone : (kind == .heartRate ? .rideHeartZone : .ridePowerZone)) { style in
+                        RideZoneCapsuleChart(kind: kind, data: data, boundaries: boundaries, colors: colors, axis: axis, style: style)
+                    }
                     Text("平均\(kind.formatValue(data.average)) \(kind.unit)")
                         .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
@@ -3756,7 +3767,9 @@ struct RideZoneCapsuleChart: View {
     let boundaries: [Double]
     let colors: [Color]
     let axis: RideChartXAxis
+    var style: InraChartStyle = .capsule
     @State private var selectedIndex: Int?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { proxy in
@@ -3791,35 +3804,64 @@ struct RideZoneCapsuleChart: View {
                     bottom.addLine(to: CGPoint(x: leftPad + plotWidth, y: baselineY))
                     context.stroke(bottom, with: .color(Color.inraText.opacity(0.18)), style: StrokeStyle(lineWidth: 0.7))
 
-                    for (index, point) in data.points.enumerated() {
-                        let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
-                        let lowFraction = CGFloat(min(max((point.minimum - axisMin) / axisSpan, 0), 1))
-                        let highFraction = CGFloat(min(max((point.maximum - axisMin) / axisSpan, 0), 1))
-                        let rawHeight = max(0, highFraction - lowFraction) * plotHeight
-                        let height = min(plotHeight, max(5, rawHeight))
-                        let top = min(max(topPad + (1 - highFraction) * plotHeight, topPad), baselineY - height)
-                        let rect = CGRect(x: xx - barWidth / 2, y: top, width: barWidth, height: height)
-                        let dim = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.64
-                        let stops = zoneStops.map { Gradient.Stop(color: $0.color.opacity(dim), location: $0.location) }
-                        context.fill(
-                            Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                            with: .linearGradient(
-                                Gradient(stops: stops),
-                                startPoint: CGPoint(x: 0, y: baselineY),
-                                endPoint: CGPoint(x: 0, y: topPad)
-                            )
-                        )
-                        if selectedIndex == index {
+                    if style == .line {
+                        let lineColor = kind.averageColor.inraAdaptiveInk(for: colorScheme)
+                        let sortedPoints = data.points.sorted { $0.x < $1.x }
+                        if sortedPoints.count >= 2 {
+                            var line = Path()
+                            for (index, point) in sortedPoints.enumerated() {
+                                let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
+                                let yy = baselineY - plotHeight * CGFloat(min(max((point.value - axisMin) / axisSpan, 0), 1))
+                                let location = CGPoint(x: xx, y: yy)
+                                if index == 0 { line.move(to: location) } else { line.addLine(to: location) }
+                            }
                             context.stroke(
-                                Path(roundedRect: rect.insetBy(dx: -1.2, dy: -1.2), cornerRadius: barWidth / 2 + 1.2),
-                                with: .color(Color.white.opacity(0.92)),
-                                style: StrokeStyle(lineWidth: 1.4)
+                                line,
+                                with: .color(lineColor.opacity(selectedIndex == nil ? 1 : 0.64)),
+                                style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
                             )
-                            context.stroke(
-                                Path(roundedRect: rect.insetBy(dx: -3.2, dy: -3.2), cornerRadius: barWidth / 2 + 3.2),
-                                with: .color(Color(red: 0.32, green: 0.64, blue: 1.0)),
-                                style: StrokeStyle(lineWidth: 1.4)
+                        }
+                        if let selectedIndex, data.points.indices.contains(selectedIndex) {
+                            let point = data.points[selectedIndex]
+                            let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
+                            let yy = baselineY - plotHeight * CGFloat(min(max((point.value - axisMin) / axisSpan, 0), 1))
+                            let ring = Path(ellipseIn: CGRect(x: xx - 6.5, y: yy - 6.5, width: 13, height: 13))
+                            context.stroke(ring, with: .color(Color(red: 0.32, green: 0.64, blue: 1.0)), style: StrokeStyle(lineWidth: 1.4))
+                            let dot = Path(ellipseIn: CGRect(x: xx - 3.3, y: yy - 3.3, width: 6.6, height: 6.6))
+                            context.fill(dot, with: .color(lineColor))
+                            context.stroke(dot, with: .color(Color.white.opacity(0.92)), style: StrokeStyle(lineWidth: 1.2))
+                        }
+                    } else {
+                        for (index, point) in data.points.enumerated() {
+                            let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
+                            let lowFraction = CGFloat(min(max((point.minimum - axisMin) / axisSpan, 0), 1))
+                            let highFraction = CGFloat(min(max((point.maximum - axisMin) / axisSpan, 0), 1))
+                            let rawHeight = max(0, highFraction - lowFraction) * plotHeight
+                            let height = min(plotHeight, max(5, rawHeight))
+                            let top = min(max(topPad + (1 - highFraction) * plotHeight, topPad), baselineY - height)
+                            let rect = CGRect(x: xx - barWidth / 2, y: top, width: barWidth, height: height)
+                            let dim = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.64
+                            let stops = zoneStops.map { Gradient.Stop(color: $0.color.opacity(dim), location: $0.location) }
+                            context.fill(
+                                Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                                with: .linearGradient(
+                                    Gradient(stops: stops),
+                                    startPoint: CGPoint(x: 0, y: baselineY),
+                                    endPoint: CGPoint(x: 0, y: topPad)
+                                )
                             )
+                            if selectedIndex == index {
+                                context.stroke(
+                                    Path(roundedRect: rect.insetBy(dx: -1.2, dy: -1.2), cornerRadius: barWidth / 2 + 1.2),
+                                    with: .color(Color.white.opacity(0.92)),
+                                    style: StrokeStyle(lineWidth: 1.4)
+                                )
+                                context.stroke(
+                                    Path(roundedRect: rect.insetBy(dx: -3.2, dy: -3.2), cornerRadius: barWidth / 2 + 3.2),
+                                    with: .color(Color(red: 0.32, green: 0.64, blue: 1.0)),
+                                    style: StrokeStyle(lineWidth: 1.4)
+                                )
+                            }
                         }
                     }
 

@@ -139,6 +139,100 @@ enum InraThemeColor: String, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Per-chart curve style
+
+enum InraChartStyle: String, CaseIterable, Identifiable {
+    case capsule
+    case line
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .capsule: return "胶囊曲线"
+        case .line: return "普通曲线"
+        }
+    }
+}
+
+enum InraChartStyleKey: String, CaseIterable, Identifiable {
+    case bodyBattery
+    case hrv
+    case restingHR
+    case sleep
+    case fatigue
+    case fitness
+    case form
+    case dailyLoad
+    case ramp
+    case loadOverview
+    case rideSpeedZone
+    case rideHeartZone
+    case ridePowerZone
+    case rideMultiSeries
+
+    var id: String { rawValue }
+    var storageKey: String { "inra.chart_style.v1.\(rawValue)" }
+
+    var title: String {
+        switch self {
+        case .bodyBattery: return "全天身体电量"
+        case .hrv: return "HRV 趋势"
+        case .restingHR: return "静息心率趋势"
+        case .sleep: return "睡眠趋势"
+        case .fatigue: return "疲劳趋势"
+        case .fitness: return "体能趋势"
+        case .form: return "状态趋势"
+        case .dailyLoad: return "日常训练负荷"
+        case .ramp: return "训练负荷坡度"
+        case .loadOverview: return "体能 / 疲劳叠加图"
+        case .rideSpeedZone: return "速度区间图"
+        case .rideHeartZone: return "心率区间图"
+        case .ridePowerZone: return "功率区间图"
+        case .rideMultiSeries: return "多指标曲线图"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .bodyBattery: return "摘要与身体电量详情"
+        case .hrv, .restingHR, .sleep, .fatigue, .fitness, .form:
+            return "摘要小图与对应详情"
+        case .dailyLoad: return "体能页近 28 天训练负荷"
+        case .ramp: return "体能页训练负荷坡度"
+        case .loadOverview: return "体能页体能与疲劳叠加"
+        case .rideSpeedZone: return "运动详情 · 速度"
+        case .rideHeartZone: return "运动详情 · 心率"
+        case .ridePowerZone: return "运动详情 · 功率"
+        case .rideMultiSeries: return "运动详情 · 多图表"
+        }
+    }
+
+    static let summaryKeys: [InraChartStyleKey] = [
+        .bodyBattery, .hrv, .restingHR, .sleep, .fatigue, .fitness, .form, .dailyLoad, .ramp, .loadOverview,
+    ]
+    static let rideKeys: [InraChartStyleKey] = [
+        .rideSpeedZone, .rideHeartZone, .ridePowerZone, .rideMultiSeries,
+    ]
+}
+
+/// Reads one chart's saved style. ViewBuilder call sites use this so switching
+/// a chart in Appearance immediately updates every occurrence of that chart.
+struct InraChartStyleReader<Content: View>: View {
+    let key: InraChartStyleKey
+    let content: (InraChartStyle) -> Content
+    @AppStorage private var raw: String
+
+    init(key: InraChartStyleKey, @ViewBuilder content: @escaping (InraChartStyle) -> Content) {
+        self.key = key
+        self.content = content
+        _raw = AppStorage(wrappedValue: InraChartStyle.capsule.rawValue, key.storageKey)
+    }
+
+    var body: some View {
+        content(InraChartStyle(rawValue: raw) ?? .capsule)
+    }
+}
+
 enum InraAppIcon: String, CaseIterable, Identifiable {
     case radiance
     case aurora
