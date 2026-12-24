@@ -2,7 +2,7 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`79bed32` · `Inra-m4-curve-style-toggle-official-signed.ipa`  
+> 当前已安装构建：`95e92ee` · `Inra-m4-gradient-battery-sweetspot-official-signed.ipa`  
 > 真机已完成：运动模块视觉合并上线（详情内联地图/透明挖空渐隐/固定定位点、折叠指标可选、预览指标按运动类型、浅色同色指标、电量去消耗柱），摘要身体电量与 HRV 等 curve 图统一为 Apple 短胶囊风格。
 
 ## 2026-12-23 运动模块合并 + 全站胶囊趋势
@@ -23,6 +23,13 @@
   - 每个选项可选「胶囊曲线」或「普通曲线」，存 `UserDefaults` 键 `inra.chart_style.v1.<key>`，即刻更新所有出现该图的位置；普通区间曲线用该指标的平均色。
   - 验证：测试 CI `51489488291` 与 `51493013229` 通过；真机确认设置页、HRV 普通曲线及心率区间普通曲线切换，且其他图仍为胶囊；合并 main 后正式 CI `51494261495` 通过并安装 `Inra-m4-curve-style-official-signed.ipa`。截图 `.downloads/ui-shots/zone-band-heart-full.png`、`chart-style-options.png`、`chart-style-summary-hrv-line.png`、`chart-style-heartzone-line3.png`。
   - **交互收口（`79bed32`）**：`ChartStyleSettingRow` 的菜单 Picker 改成直接 Toggle，开 = 胶囊曲线、关 = 普通曲线；顶部新增 `ChartStyleLegendView`，并排示例展示同一组采样点：左开为短胶囊、右关为连续折线，并附文字说明。测试 CI `51495321962` 通过；真机验证 HRV 趋势开关点击即生效并已恢复默认；官方 CI `51496716577` 通过并安装 `Inra-m4-curve-style-toggle-official-signed.ipa`。截图 `.downloads/ui-shots/chart-style-toggle-page.png`、`chart-style-toggle-off.png`。
+  - **曲线渐变、电量修复与甜区（`95e92ee`）**：
+    - 普通曲线不再使用单色：`SummarySparkline`、`SummaryBodyBatteryDayChart`、`TrendLineChart`、`TrendSleepChart`、`CapsuleTrendChart`、`TrainingLoadChart`、`RideZoneCapsuleChart`、`RideMultiSeriesCurveChart` 全部改成与胶囊一致的纵向渐变 stop；心率使用 5 区蓝→青→黄绿→橙→粉，功率使用 8 区渐变。
+    - 身体电量全天图胶囊长度乘 `2/3`（最大 18pt→12pt、最小 8pt→5.3pt），摘要/详情同组件一起生效。
+    - `RecoveryAssessment` 新增 `bodyBatteryMidnightAnchor` / `bodyBatteryMidnightAnchorDay`，`InraAppModel` 通过 `BodyBatteryContinuityStore` 将最后可信值跨刷新/重启带到新一天 00:00；`RecoveryEngine.bodyBatteryTimeline` 在 `wakeTime < dayStart` 时改用 `BodyBatteryTimelineContinuation` 从锚点到当前值线性连续生成，不再把昨天 wake 钳到 00:00 重画昨天 morning=81 再硬接到 current=52。标签通过 `BodyBatteryDayChartLabels.duplicates` 去除同点/近点同值重复（修掉“8181”）。
+    - 功率 `WorkoutZoneSettings` 新增可选 `ftp`，`IGPSPORTClient` 从 `member.ftp` 读取；`RidePowerZoneLayout` 在旧 6 边界的基础上把 Tempo 上界改为 87% FTP、插入 94% FTP 的 `区间S · 甜区`（共 8 区），其余 iGPSPORT 边界保持；自定义 6 边界自动拆分或直接输入 7 边界。`RideZonePalette` 新增 8 色顺序，`RideZoneChartCard` 使用“1/2/3/S/4/5/6/7”标签与 80pt 标题宽，Apple Health 写回同样使用含 S 的 8 区边界。
+    - 自动化：`scripts/ci/test-m2-snapshot.swift` 新增 Sweet Spot 边界与 FTP 推导断言；`scripts/ci/test-m4-bodybattery.swift` 新增跨午夜连续样本无跳变和标签去重断言。测试 CI `51500202443` / `51501867498` 通过；官方 CI `51502370223` 通过并安装 `Inra-m4-gradient-battery-sweetspot-official-signed.ipa`。
+    - 真机截图：`.downloads/ui-shots/gradient-battery-sweetspot-summary.png`（短胶囊）、`gradient-zone-chart-view.png`（心率普通曲线分区渐变色）、`sweet-spot-power-list.png`（区间S · 甜区 34:24 / 182–196W）、`gradient-summary-hrv-line-crop.png`（HRV 普通曲线纵向渐隐）。真机上测试用的 HRV 与心率开关已恢复默认胶囊。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
