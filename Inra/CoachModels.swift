@@ -320,7 +320,8 @@ enum CoachPlanEngine {
                     ? Double(profile.weeklyMinutes) * weights[slot] / weightSum
                     : 60
                 let taperFactor = isTaper ? 0.62 : 1.0
-                let minutes = max(25, Int((weekdayBudget * taperFactor / 5).rounded()) * 5)
+                let recoveryFactor = isRecovery ? 0.75 : 1.0
+                let minutes = max(25, Int((weekdayBudget * taperFactor * recoveryFactor / 5).rounded()) * 5)
                 let title = "\(intensity.title) · \(minutes) 分钟"
                 workouts.append(CoachWorkout(
                     date: date,
