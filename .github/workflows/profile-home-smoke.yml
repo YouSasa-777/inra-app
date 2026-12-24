@@ -1,0 +1,30 @@
+name: Profile home temporary smoke build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/profile-home]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build unsigned iOS app and IPA
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/build-ios-unsigned.sh
+          ./scripts/ci/build-ios-unsigned.sh
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inra-profile-home-smoke-unsigned
+          path: |
+            dist/Inra-M0-unsigned.ipa
+            dist/Inra-M0-unsigned.ipa.sha256
+          if-no-files-found: error
