@@ -1,12 +1,23 @@
 import SwiftUI
 
 struct CoachView: View {
+    private enum PresentedSheet: Identifiable {
+        case profile
+        case workout(CoachWorkout)
+
+        var id: String {
+            switch self {
+            case .profile: return "profile"
+            case let .workout(workout): return "workout-\(workout.id.uuidString)"
+            }
+        }
+    }
+
     @EnvironmentObject private var model: InraAppModel
     @State private var state = CoachStore.load()
     @State private var displayedMonth = Date()
     @State private var selectedDate = Calendar.current.startOfDay(for: Date())
-    @State private var showProfileEditor = false
-    @State private var workoutDraft: CoachWorkout?
+    @State private var activeSheet: PresentedSheet?
     @State private var showPlanConfirmation = false
 
     private let calendar = Calendar.current
@@ -69,26 +80,28 @@ struct CoachView: View {
 
     private var fullContent: some View {
         scaffoldContent
-            .sheet(isPresented: $showProfileEditor) {
-                CoachProfileEditor(
-                    profile: state.profile,
-                    detectedFTP: model.zoneSettings?.ftp
-                ) { profile in
-                    state.profile = profile
-                    CoachStore.save(state)
-                }
-            }
-            .sheet(item: $workoutDraft) { workout in
-                CoachWorkoutEditor(workout: workout) { saved in
-                    if let index = state.workouts.firstIndex(where: { $0.id == saved.id }) {
-                        state.workouts[index] = saved
-                    } else {
-                        state.workouts.append(saved)
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .profile:
+                    CoachProfileEditor(
+                        profile: state.profile,
+                        detectedFTP: model.zoneSettings?.ftp
+                    ) { profile in
+                        state.profile = profile
+                        CoachStore.save(state)
                     }
-                    CoachStore.save(state)
-                } onDelete: { id in
-                    state.workouts.removeAll { $0.id == id }
-                    CoachStore.save(state)
+                case let .workout(workout):
+                    CoachWorkoutEditor(workout: workout) { saved in
+                        if let index = state.workouts.firstIndex(where: { $0.id == saved.id }) {
+                            state.workouts[index] = saved
+                        } else {
+                            state.workouts.append(saved)
+                        }
+                        CoachStore.save(state)
+                    } onDelete: { id in
+                        state.workouts.removeAll { $0.id == id }
+                        CoachStore.save(state)
+                    }
                 }
             }
             .confirmationDialog(
@@ -131,7 +144,7 @@ struct CoachView: View {
                         .font(.inraSystem(size: 20, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
-                    Button("教练档案") { showProfileEditor = true }
+                    Button("教练档案") { activeSheet = .profile }
                         .font(.inraSystem(size: 13, weight: .medium))
                         .foregroundStyle(Color.inraAccent)
                 }
@@ -170,7 +183,7 @@ struct CoachView: View {
                     .tint(Color.inraAccent)
 
                     Button {
-                        workoutDraft = blankWorkout(on: selectedDate)
+                        activeSheet = .workout(blankWorkout(on: selectedDate))
                     } label: {
                         Label("添加课表", systemImage: "plus")
                             .font(.inraSystem(size: 14, weight: .medium))
@@ -210,7 +223,7 @@ struct CoachView: View {
                             .font(.inraSystem(size: 15, weight: .medium))
                             .foregroundStyle(Color.inraText)
                         if state.workouts.isEmpty {
-                            Button("打开教练档案") { showProfileEditor = true }
+                            Button("打开教练档案") { activeSheet = .profile }
                                 .font(.inraSystem(size: 14, weight: .medium))
                                 .foregroundStyle(Color.inraAccent)
                         }
@@ -264,7 +277,7 @@ struct CoachView: View {
                             .foregroundStyle(Color.inraText)
                         Spacer()
                         Button {
-                            workoutDraft = blankWorkout(on: selectedDate)
+                            activeSheet = .workout(blankWorkout(on: selectedDate))
                         } label: {
                             Label("添加", systemImage: "plus")
                                 .font(.inraSystem(size: 13, weight: .medium))
@@ -279,7 +292,7 @@ struct CoachView: View {
                     } else {
                         ForEach(selectedWorkouts) { workout in
                             Button {
-                                workoutDraft = workout
+                                activeSheet = .workout(workout)
                             } label: {
                                 CoachWorkoutRow(workout: workout)
                             }
