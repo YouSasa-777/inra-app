@@ -174,7 +174,7 @@ struct SettingsView: View {
         InraCard {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    ProfileInfoCell(icon: "figure.run", tint: ProfileHomePalette.rose, label: "运动偏好", value: resolvedSportTitle)
+                    ProfileInfoCell(icon: resolvedSportSymbol, tint: ProfileHomePalette.rose, label: "运动偏好", value: resolvedSportTitle)
                     profileCellDivider
                     ProfileInfoCell(icon: "target", tint: ProfileHomePalette.gold, label: "当前目标", value: resolvedGoalText)
                 }
@@ -335,6 +335,16 @@ struct SettingsView: View {
         }
         if recentRides > 0 { return "骑行" }
         return normalizedSport(workouts.first?.title ?? "综合运动")
+    }
+
+    private var resolvedSportSymbol: String {
+        let sport = resolvedSportTitle
+        if sport.contains("跑") { return "figure.run" }
+        if sport.contains("骑行") { return "bicycle" }
+        if sport.contains("力量") { return "dumbbell.fill" }
+        if sport.contains("游泳") { return "figure.pool.swim" }
+        if sport.contains("步行") || sport.contains("徒步") { return "figure.walk" }
+        return "figure.mixed.cardio"
     }
 
     private func normalizedSport(_ raw: String) -> String {
