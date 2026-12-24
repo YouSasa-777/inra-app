@@ -3524,6 +3524,8 @@ struct RideZoneChartPoint: Identifiable, Equatable {
     let id: Int
     let x: Double
     let value: Double
+    let minimum: Double
+    let maximum: Double
 }
 
 struct RideZoneChartData {
@@ -3568,9 +3570,11 @@ extension RideZoneChartData {
             return
         }
 
-        let bucketCount = 72
+        let bucketCount = 90
         var sums = [Double](repeating: 0, count: bucketCount)
         var counts = [Int](repeating: 0, count: bucketCount)
+        var minimums = [Double](repeating: .greatestFiniteMagnitude, count: bucketCount)
+        var maximums = [Double](repeating: -.greatestFiniteMagnitude, count: bucketCount)
         var values: [Double] = []
         for record in sorted {
             guard let value = kind.value(from: record), value.isFinite, value >= 0 else { continue }
@@ -3585,12 +3589,21 @@ extension RideZoneChartData {
             let index = min(bucketCount - 1, max(0, Int(x / span * Double(bucketCount))))
             sums[index] += value
             counts[index] += 1
+            minimums[index] = min(minimums[index], value)
+            maximums[index] = max(maximums[index], value)
             values.append(value)
         }
         let bucketSpan = span / Double(bucketCount)
         let builtPoints = (0..<bucketCount).compactMap { index -> RideZoneChartPoint? in
             guard counts[index] > 0 else { return nil }
-            return RideZoneChartPoint(id: index, x: (Double(index) + 0.5) * bucketSpan, value: sums[index] / Double(counts[index]))
+            let mean = sums[index] / Double(counts[index])
+            return RideZoneChartPoint(
+                id: index,
+                x: (Double(index) + 0.5) * bucketSpan,
+                value: mean,
+                minimum: minimums[index],
+                maximum: maximums[index]
+            )
         }
         self.points = builtPoints
         self.maximum = values.max() ?? 0
@@ -3755,12 +3768,13 @@ struct RideZoneCapsuleChart: View {
             let rightPad: CGFloat = 2
             let plotWidth = max(1, width - leftPad - rightPad)
             let plotHeight = max(20, height - topPad - bottomPad)
-            let maximum = max(data.points.map(\.value).max() ?? 1, 1)
+            let maximum = max(data.maximum, 1)
+            let axisMin = min(axisMinimum, data.points.map(\.minimum).min() ?? axisMinimum)
+            let axisSpan = max(maximum - axisMin, 1)
             let slotWidth = plotWidth / CGFloat(max(data.points.count, 1))
             let barWidth = min(3.6, max(1.5, slotWidth * 0.58))
             let span = max(data.maximumX, 1)
-            let capsuleLength = min(18, max(8, plotHeight * 0.14))
-            let zoneStops = Self.makeZoneStops(colors: colors, boundaries: boundaries, maximum: maximum)
+            let zoneStops = Self.makeZoneStops(colors: colors, boundaries: boundaries, axisMin: axisMin, axisMax: maximum)
 
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
@@ -3779,10 +3793,13 @@ struct RideZoneCapsuleChart: View {
 
                     for (index, point) in data.points.enumerated() {
                         let xx = leftPad + plotWidth * CGFloat(min(max(point.x / span, 0), 1))
-                        let valueY = baselineY - plotHeight * CGFloat(min(max(point.value / maximum, 0), 1))
-                        let top = min(valueY, baselineY - capsuleLength)
-                        let rect = CGRect(x: xx - barWidth / 2, y: top, width: barWidth, height: capsuleLength)
-                        let dim = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.3
+                        let lowFraction = CGFloat(min(max((point.minimum - axisMin) / axisSpan, 0), 1))
+                        let highFraction = CGFloat(min(max((point.maximum - axisMin) / axisSpan, 0), 1))
+                        let rawHeight = max(0, highFraction - lowFraction) * plotHeight
+                        let height = min(plotHeight, max(5, rawHeight))
+                        let top = min(max(topPad + (1 - highFraction) * plotHeight, topPad), baselineY - height)
+                        let rect = CGRect(x: xx - barWidth / 2, y: top, width: barWidth, height: height)
+                        let dim = selectedIndex == nil || selectedIndex == index ? 1.0 : 0.64
                         let stops = zoneStops.map { Gradient.Stop(color: $0.color.opacity(dim), location: $0.location) }
                         context.fill(
                             Path(roundedRect: rect, cornerRadius: barWidth / 2),
@@ -3792,10 +3809,22 @@ struct RideZoneCapsuleChart: View {
                                 endPoint: CGPoint(x: 0, y: topPad)
                             )
                         )
+                        if selectedIndex == index {
+                            context.stroke(
+                                Path(roundedRect: rect.insetBy(dx: -1.2, dy: -1.2), cornerRadius: barWidth / 2 + 1.2),
+                                with: .color(Color.white.opacity(0.92)),
+                                style: StrokeStyle(lineWidth: 1.4)
+                            )
+                            context.stroke(
+                                Path(roundedRect: rect.insetBy(dx: -3.2, dy: -3.2), cornerRadius: barWidth / 2 + 3.2),
+                                with: .color(Color(red: 0.32, green: 0.64, blue: 1.0)),
+                                style: StrokeStyle(lineWidth: 1.4)
+                            )
+                        }
                     }
 
                     let labelY = size.height - 6
-                    let anchors: [(Double, UnitPoint)] = [(0, .leading), (span / 2, .center), (span, .trailing)]
+                    let anchors: [(Double, UnitPoint)] = [(0, .leading), (span / 3, .center), (span * 2 / 3, .center), (span, .trailing)]
                     for (distance, anchor) in anchors {
                         let xx = leftPad + plotWidth * CGFloat(min(max(distance / span, 0), 1))
                         context.draw(
@@ -3850,11 +3879,20 @@ struct RideZoneCapsuleChart: View {
         return String(format: "%.1f km", x / 1000)
     }
 
-    private static func makeZoneStops(colors: [Color], boundaries: [Double], maximum: Double) -> [Gradient.Stop] {
+    private var axisMinimum: Double {
+        switch kind {
+        case .heartRate: return 100
+        case .power: return -115
+        case .speed: return 0
+        }
+    }
+
+    private static func makeZoneStops(colors: [Color], boundaries: [Double], axisMin: Double, axisMax: Double) -> [Gradient.Stop] {
         var stops: [Gradient.Stop] = [.init(color: colors.first ?? Color.gray, location: 0)]
         for (index, boundary) in boundaries.enumerated() {
             let color = colors.indices.contains(index + 1) ? colors[index + 1] : (colors.last ?? Color.gray)
-            stops.append(.init(color: color, location: CGFloat(min(max(boundary / maximum, 0), 1))))
+            let location = (boundary - axisMin) / max(axisMax - axisMin, 1)
+            stops.append(.init(color: color, location: CGFloat(min(max(location, 0), 1))))
         }
         if let last = stops.last {
             stops.append(.init(color: last.color, location: 1))
