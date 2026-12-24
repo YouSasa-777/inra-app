@@ -98,7 +98,7 @@ struct BodyView: View {
                     InraCard {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("怎么读这些数字")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.inraSystem(size: 17, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Text("HRV 不是越高越好，它需要和你自己的基线比较。睡眠和静息心率也只有放在连续几天里才有意义。M2 会把它们整合成恢复程度与身体电量，而不是给今天的你打分。")
                                 .font(.footnote)
@@ -153,7 +153,7 @@ struct BodyView: View {
                             .foregroundStyle(Color.inraSecondaryText)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(assessment.hrvRecentMedian.map { String(format: "%.1f", $0) } ?? "—")
-                                .font(.system(size: 33, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 33, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text("ms")
@@ -168,7 +168,7 @@ struct BodyView: View {
                             .foregroundStyle(Color.inraSecondaryText)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(assessment.hrvBaselineMedian.map { String(format: "%.1f", $0) } ?? "—")
-                                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 24, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text("ms")
@@ -209,7 +209,7 @@ struct BodyView: View {
                         Text("了解恢复分怎么算")
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.inraSystem(size: 11, weight: .semibold))
                     }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.inraAccent)
@@ -223,7 +223,7 @@ struct BodyView: View {
                         Text("查看 HRV 详情 · 7 / 30 / 90 天")
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.inraSystem(size: 11, weight: .semibold))
                     }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.inraAccent)
@@ -253,14 +253,14 @@ struct BodyView: View {
                         .fill(Color.inraAccent.opacity(0.13))
                         .frame(width: 44, height: 44)
                     Image(systemName: "figure.highintensity.intervaltraining")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.inraSystem(size: 18, weight: .medium))
                         .foregroundStyle(Color.inraAccent)
                 }
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(workout.title)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.inraSystem(size: 17, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Text("Apple 健身 · 最近一次")
                         .font(.caption)
@@ -273,7 +273,7 @@ struct BodyView: View {
                 if let calories = workout.calories {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(InraFormat.decimal(calories))
-                            .font(.system(size: 18, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 18, weight: .semibold, design: .rounded))
                             .foregroundStyle(Color.inraText)
                         Text("kcal")
                             .font(.caption2)
@@ -297,7 +297,7 @@ struct BodyMetricCard: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
                     Image(systemName: icon)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inraSystem(size: 15, weight: .semibold))
                         .foregroundStyle(Color.inraAccent)
                         .frame(width: 32, height: 32)
                         .background(Color.inraAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -311,7 +311,7 @@ struct BodyMetricCard: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(value)
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .font(.inraSystem(size: 28, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Color.inraText)
                         .contentTransition(.numericText())

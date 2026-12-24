@@ -249,6 +249,8 @@ struct CapacityView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var windowDays = 42
     @State private var rpeTarget: GeneralWorkoutLoad?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage("inra.chart_style.v1.ramp") private var rampStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.loadOverview") private var loadOverviewStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.form") private var formStyleRaw = InraChartStyle.capsule.rawValue
@@ -298,7 +300,7 @@ struct CapacityView: View {
                     TrainingLoadSettingsView()
                 } label: {
                     Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.inraSystem(size: 16, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -306,7 +308,11 @@ struct CapacityView: View {
                 .contentShape(Rectangle())
                 .background {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                        .fill(
+                            reduceTransparency
+                                ? AnyShapeStyle(Color.inraCard.opacity(0.96))
+                                : AnyShapeStyle(.ultraThinMaterial)
+                        )
                         .overlay {
                             RoundedRectangle(cornerRadius: 22, style: .continuous)
                                 .strokeBorder(Color.inraText.opacity(0.26), lineWidth: 0.7)
@@ -346,14 +352,14 @@ struct CapacityView: View {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "M月d日 · EEE"
         return Text(formatter.string(from: Date()))
-            .font(.system(size: 13, weight: .medium))
+            .font(.inraSystem(size: 13, weight: .medium))
             .foregroundStyle(Color.inraSecondaryText)
             .frame(maxWidth: .infinity)
     }
 
     private func statusHeader(_ analytics: TrainingLoadAnalytics) -> some View {
         Text(analytics.status.title)
-            .font(.system(size: 42, weight: .bold))
+            .font(.inraSystem(size: 42, weight: .bold))
             .foregroundStyle(analytics.status.tint)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
@@ -464,12 +470,16 @@ struct CapacityView: View {
         HStack(spacing: 8) {
             ForEach(windows, id: \.self) { days in
                 Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
+                    if reduceMotion {
                         windowDays = days
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            windowDays = days
+                        }
                     }
                 } label: {
                     Text("\(days) 天")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.inraSystem(size: 13, weight: .medium))
                         .foregroundStyle(windowDays == days ? Color.inraText : Color.inraSecondaryText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
@@ -490,7 +500,7 @@ struct CapacityView: View {
                 .fill(color)
                 .frame(width: 7, height: 7)
             Text(title)
-                .font(.system(size: 12))
+                .font(.inraSystem(size: 12))
                 .foregroundStyle(Color.inraSecondaryText)
         }
     }
@@ -501,7 +511,7 @@ struct CapacityView: View {
                 .fill(accent)
                 .frame(width: 7, height: 7)
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inraSystem(size: 15, weight: .semibold))
                 .foregroundStyle(Color.inraText)
             Spacer(minLength: 0)
         }
@@ -622,7 +632,7 @@ struct CapacityView: View {
         let summary = generalTraining
         return VStack(alignment: .leading, spacing: 12) {
             Text("日常训练负荷")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.inraSystem(size: 20, weight: .semibold))
                 .foregroundStyle(Color.inraText)
             if let vo2 = model.health.vo2Max {
                 cardioFitnessCard(vo2)
@@ -665,12 +675,12 @@ struct CapacityView: View {
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: entry.isRide ? "bicycle" : (entry.isStrength ? "dumbbell.fill" : "figure.mixed.cardio"))
-                                            .font(.system(size: 15, weight: .semibold))
+                                            .font(.inraSystem(size: 15, weight: .semibold))
                                             .foregroundStyle(Color.inraSecondaryText)
                                             .frame(width: 26)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(entry.title)
-                                                .font(.system(size: 16, weight: .medium))
+                                                .font(.inraSystem(size: 16, weight: .medium))
                                                 .foregroundStyle(Color.inraText)
                                             Text("\(InraFormat.shortDate(entry.start)) · \(InraFormat.compactDuration(entry.durationSec))")
                                                 .font(.footnote)
@@ -701,7 +711,7 @@ struct CapacityView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("最近 28 天还没有 Apple 健康的其他运动")
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.inraSystem(size: 16, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Text("Apple Watch 或健身 App 写入的操课、力量训练、跑步等会出现在这里。")
                                 .font(.footnote)
@@ -721,7 +731,7 @@ struct CapacityView: View {
                 .foregroundStyle(Color.inraSecondaryText)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
-                    .font(.system(size: 25, weight: .semibold, design: .rounded))
+                    .font(.inraSystem(size: 25, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.inraText)
                 Text(unit)
@@ -737,7 +747,7 @@ struct CapacityView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("心肺体能 · VO₂max")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.inraSystem(size: 17, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Text("Apple 健康")
@@ -746,7 +756,7 @@ struct CapacityView: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(String(format: "%.1f", metric.value))
-                        .font(.system(size: 44, weight: .semibold, design: .rounded))
+                        .font(.inraSystem(size: 44, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Color.inraText)
                     Text(metric.unit)
@@ -765,7 +775,7 @@ struct CapacityView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("还没有足够的骑行")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.inraSystem(size: 18, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("同步 iGPSPORT 骑行后，这里会用 TSS 计算体能、疲劳、状态和坡度。")
                     .font(.footnote)
@@ -779,7 +789,7 @@ struct CapacityView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("数据还在积累")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.inraSystem(size: 17, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("目前有 \(analytics.tssRideCount) 次带 TSS 的骑行，覆盖 \(analytics.points.count) 天。至少需要 14 天、3 次带 TSS 的骑行，曲线才更有参考意义。")
                     .font(.footnote)
@@ -810,13 +820,13 @@ private struct TrainingLoadMetricCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.inraSystem(size: 13, weight: .medium))
                 .foregroundStyle(Color.inraSecondaryText)
             Rectangle()
                 .fill(accent)
                 .frame(width: 22, height: 2)
             Text(value)
-                .font(.system(size: 26, weight: .medium))
+                .font(.inraSystem(size: 26, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
@@ -888,7 +898,7 @@ struct TrainingLoadChart: View {
                             .frame(width: plotWidth, height: 0.6)
                             .position(x: plotWidth / 2, y: y)
                         Text(String(format: "%.\(labelDigits)f", tick) + tickSuffix)
-                            .font(.system(size: 10))
+                            .font(.inraSystem(size: 10))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraTertiaryText)
                             .frame(width: labelWidth, alignment: .trailing)
@@ -1044,7 +1054,7 @@ struct TrainingLoadChart: View {
                 Spacer(minLength: 4)
                 Text(trainingLoadDateLabel(points.last?.date))
             }
-            .font(.system(size: 10.5))
+            .font(.inraSystem(size: 10.5))
             .foregroundStyle(Color.inraTertiaryText)
             .padding(.trailing, 2)
         }
@@ -1136,12 +1146,12 @@ private struct TrainingLoadChartCard<Content: View>: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inraSystem(size: 15, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 4)
                     if let caption {
                         Text(caption)
-                            .font(.system(size: 11))
+                            .font(.inraSystem(size: 11))
                             .foregroundStyle(Color.inraSecondaryText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -1161,6 +1171,7 @@ struct WorkoutRPEInputSheet: View {
     let initialRPE: Int?
     let onSave: (Int?) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection: Int?
     @State private var showInfo = false
 
@@ -1169,14 +1180,14 @@ struct WorkoutRPEInputSheet: View {
             ZStack {
                 RideEffortRatingBackground(rating: selection)
                     .ignoresSafeArea()
-                    .animation(.easeInOut(duration: 0.22), value: selection)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection)
                 VStack(spacing: 0) {
                     HStack {
                         Button {
                             dismiss()
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 20, weight: .semibold))
+                                .font(.inraSystem(size: 20, weight: .semibold))
                                 .foregroundStyle(Color.white)
                                 .frame(width: 56, height: 56)
                                 .background(Color.white.opacity(0.12), in: Circle())
@@ -1190,7 +1201,7 @@ struct WorkoutRPEInputSheet: View {
                             dismiss()
                         } label: {
                             Image(systemName: "checkmark")
-                                .font(.system(size: 22, weight: .bold))
+                                .font(.inraSystem(size: 22, weight: .bold))
                                 .foregroundStyle(Color.black)
                                 .frame(width: 56, height: 56)
                                 .background(Color.white.opacity(selection == nil ? 0.4 : 1), in: Circle())
@@ -1204,7 +1215,7 @@ struct WorkoutRPEInputSheet: View {
 
                     Spacer().frame(height: 72)
                     Text("为耗能评级")
-                        .font(.system(size: 28, weight: .bold))
+                        .font(.inraSystem(size: 28, weight: .bold))
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
                     Spacer().frame(height: 50)
@@ -1223,10 +1234,10 @@ struct WorkoutRPEInputSheet: View {
                     } label: {
                         HStack(spacing: 8) {
                             Text("查看当前训练负荷")
-                                .font(.system(size: 18, weight: .medium))
+                                .font(.inraSystem(size: 18, weight: .medium))
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.inraSystem(size: 17, weight: .semibold))
                                 .foregroundStyle(Color.white.opacity(0.82))
                         }
                         .foregroundStyle(Color.white)
@@ -1260,17 +1271,17 @@ struct WorkoutRPEInputSheet: View {
         HStack(spacing: 12) {
             if let selection {
                 Text("\(selection)")
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .font(.inraSystem(size: 21, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
                     .frame(width: 38, height: 38)
                     .background(Color.white.opacity(0.16), in: Circle())
                 Text(workoutRPELabel(selection))
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.inraSystem(size: 24, weight: .semibold))
                     .foregroundStyle(Color.white)
             } else {
                 Text("选择等级")
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.inraSystem(size: 24, weight: .semibold))
                     .foregroundStyle(Color.white.opacity(0.58))
             }
             Spacer(minLength: 8)
@@ -1278,7 +1289,7 @@ struct WorkoutRPEInputSheet: View {
                 showInfo = true
             } label: {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 24, weight: .regular))
+                    .font(.inraSystem(size: 24, weight: .regular))
                     .foregroundStyle(Color.white.opacity(0.6))
                     .frame(width: 40, height: 40)
             }

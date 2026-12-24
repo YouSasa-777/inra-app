@@ -58,7 +58,7 @@ struct TodayView: View {
                         Task { await model.refreshAll() }
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.inraSystem(size: 15, weight: .semibold))
                     }
                     .tint(Color.inraAccent)
                     .disabled(model.isSyncing)
@@ -89,18 +89,18 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("内在天气")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inraSystem(size: 15, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.72))
                     Spacer(minLength: 8)
                     Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.inraSystem(size: 16, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.42))
                         .accessibilityHidden(true)
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(hrvValue)
-                        .font(.system(size: 64, weight: .medium, design: .rounded))
+                        .font(.inraSystem(size: 64, weight: .medium, design: .rounded))
                         .monospacedDigit()
                         .tracking(-2)
                         .foregroundStyle(Color.white)
@@ -108,16 +108,16 @@ struct TodayView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text("ms")
-                        .font(.system(size: 17, weight: .medium, design: .rounded))
+                        .font(.inraSystem(size: 17, weight: .medium, design: .rounded))
                         .foregroundStyle(Color.white.opacity(0.52))
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("HRV")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 12, weight: .semibold, design: .rounded))
                             .tracking(0.8)
                             .foregroundStyle(Color.white.opacity(0.45))
                         Text("最近一次")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.inraSystem(size: 11, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.36))
                     }
                 }
@@ -150,7 +150,7 @@ struct TodayView: View {
                             Image(systemName: "heart.fill")
                             Text("连接 Apple 健康")
                         }
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.inraSystem(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
@@ -172,12 +172,12 @@ struct TodayView: View {
     private func heroMetric(title: String, value: String, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .font(.inraSystem(size: 11, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.50))
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .font(.inraSystem(size: 21, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
                     .contentTransition(.numericText())
@@ -185,7 +185,7 @@ struct TodayView: View {
                     .minimumScaleFactor(0.68)
                 if !unit.isEmpty {
                     Text(unit)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.inraSystem(size: 10, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.46))
                         .lineLimit(1)
                 }
@@ -243,7 +243,7 @@ struct TodayView: View {
                     Button("全部运动") {
                         model.selectedTab = .activity
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.inraSystem(size: 14, weight: .semibold))
                     .foregroundStyle(Color.inraAccent)
                 }
             }
@@ -269,14 +269,14 @@ struct TodayView: View {
                             .fill(Color.inraAccent.opacity(0.13))
                             .frame(width: 44, height: 44)
                         Image(systemName: workoutIcon(workout.title))
-                            .font(.system(size: 19, weight: .medium))
+                            .font(.inraSystem(size: 19, weight: .medium))
                             .foregroundStyle(Color.inraAccent)
                     }
                     .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(workout.title)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.inraSystem(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("\(InraFormat.shortDate(workout.start)) · \(InraFormat.duration(workout.durationSec))")
                             .font(.caption)
@@ -286,7 +286,7 @@ struct TodayView: View {
                     if let calories = workout.calories {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(InraFormat.decimal(calories))
-                                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 17, weight: .semibold, design: .rounded))
                                 .foregroundStyle(Color.inraText)
                             Text("kcal")
                                 .font(.caption2)
@@ -301,7 +301,7 @@ struct TodayView: View {
     private var syncFooter: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: model.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.inraSystem(size: 12, weight: .semibold))
                 .foregroundStyle(Color.inraAccent)
                 .padding(.top, 1)
                 .accessibilityHidden(true)
@@ -347,14 +347,14 @@ struct IGPSPORTLoginCard: View {
                             )
                             .frame(width: 44, height: 44)
                         Image(systemName: "antenna.radiowaves.left.and.right")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.inraSystem(size: 18, weight: .semibold))
                             .foregroundStyle(.white)
                     }
                     .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("连接 iGPSPORT")
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(.inraSystem(size: 19, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("登录一次，之后的骑行会自动同步到 Inra。")
                             .font(.footnote)
@@ -366,14 +366,14 @@ struct IGPSPORTLoginCard: View {
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
                         Image(systemName: "person.fill")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.inraSystem(size: 14, weight: .medium))
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 18)
                         TextField("手机号或邮箱", text: $username)
                             .textContentType(.username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .font(.system(size: 16))
+                            .font(.inraSystem(size: 16))
                     }
                     .padding(.horizontal, 14)
                     .frame(height: 48)
@@ -381,12 +381,12 @@ struct IGPSPORTLoginCard: View {
 
                     HStack(spacing: 10) {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.inraSystem(size: 14, weight: .medium))
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 18)
                         SecureField("密码", text: $password)
                             .textContentType(.password)
-                            .font(.system(size: 16))
+                            .font(.inraSystem(size: 16))
                     }
                     .padding(.horizontal, 14)
                     .frame(height: 48)

@@ -2,6 +2,22 @@ import Foundation
 import SwiftUI
 import UIKit
 
+extension Font {
+    /// Dense metric/chart layouts use explicit point sizes, so they do not
+    /// inherit Dynamic Type automatically. Scale them with UIKit's metrics
+    /// (capped at 1.45× so fixed-width chart columns do not overflow at the
+    /// largest accessibility sizes). Full per-page reflow remains a later
+    /// accessibility pass.
+    static func inraSystem(
+        size: CGFloat,
+        weight: Font.Weight = .regular,
+        design: Font.Design = .default
+    ) -> Font {
+        let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
+        return .system(size: min(scaled, size * 1.45), weight: weight, design: design)
+    }
+}
+
 extension UIColor {
     convenience init(hex: UInt32, alpha: CGFloat = 1) {
         self.init(
@@ -360,7 +376,7 @@ struct InraSectionTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.inraSystem(size: 20, weight: .semibold))
                 .tracking(-0.2)
                 .foregroundStyle(Color.inraText)
             if let caption {
@@ -377,7 +393,7 @@ struct InraEyebrow: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
+            .font(.inraSystem(size: 12, weight: .semibold, design: .rounded))
             .tracking(0.8)
             .foregroundStyle(Color.inraSecondaryText)
     }
@@ -396,7 +412,7 @@ struct InraMetricCell: View {
                 .foregroundStyle(Color.inraSecondaryText)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
-                    .font(.system(size: 29, weight: .semibold, design: .rounded))
+                    .font(.inraSystem(size: 29, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.inraText)
                     .contentTransition(.numericText())
                     .lineLimit(1)
@@ -420,9 +436,11 @@ struct InraMetricCell: View {
 
 /// A quiet gradient button used for the main action on a card.
 struct InraGradientButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(.inraSystem(size: 15, weight: .semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
@@ -439,6 +457,6 @@ struct InraGradientButtonStyle: ButtonStyle {
             )
             .opacity(configuration.isPressed ? 0.82 : 1)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }

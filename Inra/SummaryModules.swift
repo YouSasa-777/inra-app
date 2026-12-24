@@ -557,10 +557,10 @@ private struct SummarySizedModuleContent: View {
     private func header(fullTitle: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Image(systemName: snapshot.icon)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.inraSystem(size: 14, weight: .semibold))
                 .foregroundStyle(snapshot.tint)
             Text(fullTitle ? snapshot.title : snapshot.shortTitle)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.inraSystem(size: 16, weight: .semibold))
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -571,14 +571,14 @@ private struct SummarySizedModuleContent: View {
     private func valueLine(base: CGFloat, unitSize: CGFloat = 13) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
             Text(snapshot.value)
-                .font(.system(size: base, weight: .medium))
+                .font(.inraSystem(size: base, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
             if !snapshot.unit.isEmpty {
                 Text(snapshot.unit)
-                    .font(.system(size: unitSize, weight: .regular))
+                    .font(.inraSystem(size: unitSize, weight: .regular))
                     .foregroundStyle(Color.inraSecondaryText)
                     .lineLimit(1)
             }
@@ -587,7 +587,7 @@ private struct SummarySizedModuleContent: View {
 
     private func contextText(lineLimit: Int) -> some View {
         Text(snapshot.context)
-            .font(.system(size: 11.5))
+            .font(.inraSystem(size: 11.5))
             .foregroundStyle(Color.inraSecondaryText)
             .lineLimit(lineLimit)
             .fixedSize(horizontal: false, vertical: true)
@@ -597,12 +597,12 @@ private struct SummarySizedModuleContent: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(snapshot.chartTitle)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.inraSystem(size: 11.5, weight: .medium))
                     .foregroundStyle(Color.inraText)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Text(snapshot.chartMeta)
-                    .font(.system(size: 10.5))
+                    .font(.inraSystem(size: 10.5))
                     .foregroundStyle(Color.inraTertiaryText)
                     .lineLimit(1)
             }
@@ -620,7 +620,7 @@ private struct SummarySizedModuleContent: View {
                 Spacer(minLength: 4)
                 Text(snapshot.chartEnd)
             }
-            .font(.system(size: 10.5))
+            .font(.inraSystem(size: 10.5))
             .foregroundStyle(Color.inraTertiaryText)
         }
     }
@@ -638,13 +638,13 @@ private struct SummarySizedModuleContent: View {
     private var tiny: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(snapshot.title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.inraSystem(size: 12.5, weight: .semibold))
                 .foregroundStyle(Color.inraSecondaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
             Spacer(minLength: 2)
             Text(snapshot.value)
-                .font(.system(size: 30, weight: .medium))
+                .font(.inraSystem(size: 30, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
@@ -659,10 +659,10 @@ private struct SummarySizedModuleContent: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 Image(systemName: snapshot.icon)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.inraSystem(size: 12, weight: .semibold))
                     .foregroundStyle(snapshot.tint)
                 Text(snapshot.shortTitle)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.inraSystem(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color.inraSecondaryText)
                     .lineLimit(1)
             }
@@ -680,17 +680,17 @@ private struct SummarySizedModuleContent: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: snapshot.icon)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.inraSystem(size: 13, weight: .semibold))
                         .foregroundStyle(snapshot.tint)
                     Text(fullTitle ? snapshot.title : snapshot.shortTitle)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.inraSystem(size: 14, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
                 if showsContext, !snapshot.context.isEmpty {
                     Text(snapshot.context)
-                        .font(.system(size: 11.5))
+                        .font(.inraSystem(size: 11.5))
                         .foregroundStyle(Color.inraSecondaryText)
                         .lineLimit(1)
                 }
@@ -834,7 +834,7 @@ private struct SummarySizedModuleContent: View {
                     Spacer(minLength: 4)
                     Text(snapshot.chartEnd)
                 }
-                .font(.system(size: 10.5))
+                .font(.inraSystem(size: 10.5))
                 .foregroundStyle(Color.inraTertiaryText)
             }
             .padding(.top, 20)
@@ -896,12 +896,12 @@ private struct SummaryFactGrid: View {
             ForEach(Array(facts.prefix(4).enumerated()), id: \.offset) { _, fact in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(fact.title)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.inraSystem(size: 11, weight: .medium))
                         .foregroundStyle(Color.inraTertiaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Text(fact.value)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.inraSystem(size: 13, weight: .medium))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -925,12 +925,12 @@ private struct SummaryFactList: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(fact.title)
-                        .font(.system(size: 12))
+                        .font(.inraSystem(size: 12))
                         .foregroundStyle(Color.inraSecondaryText)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(fact.value)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.inraSystem(size: 13, weight: .medium))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -1123,7 +1123,7 @@ struct SummaryBodyBatteryDayChart: View {
                     if let first = firstPoint, !isDuplicateLabel(first, peakPoint) {
                         let point = position(first.date, value: first.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(first.value.rounded()))")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.inraSystem(size: 11, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 26, alignment: .center)
@@ -1133,7 +1133,7 @@ struct SummaryBodyBatteryDayChart: View {
                     if let peak = peakPoint {
                         let point = position(peak.date, value: peak.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(peak.value.rounded()))")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.inraSystem(size: 11, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraText)
                             .frame(width: 26, alignment: .center)
@@ -1145,7 +1145,7 @@ struct SummaryBodyBatteryDayChart: View {
                        !isDuplicateLabel(last, firstPoint) {
                         let point = position(last.date, value: last.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(last.value.rounded()))")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.inraSystem(size: 11, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraSecondaryText)
                             .frame(width: 26, alignment: .center)
@@ -1202,7 +1202,7 @@ struct SummaryBodyBatteryDayChart: View {
                 Spacer(minLength: 2)
                 Text("24")
             }
-            .font(.system(size: 10))
+            .font(.inraSystem(size: 10))
             .foregroundStyle(Color.inraTertiaryText)
         }
         .accessibilityElement(children: .ignore)

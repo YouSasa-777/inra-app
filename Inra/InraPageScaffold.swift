@@ -24,6 +24,7 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
 
     @State private var scrollDistance: CGFloat = 0
     @State private var initialContentOffset: CGFloat?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     init(
         title: String,
@@ -99,7 +100,7 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
                     .allowsHitTesting(false)
 
                 Text(title)
-                    .font(.system(size: fontSize, weight: .bold))
+                    .font(.inraSystem(size: fontSize, weight: .bold))
                     .foregroundStyle(Color.inraText)
                     .lineLimit(1)
                     .fixedSize()
@@ -114,7 +115,11 @@ struct InraPageScaffold<Content: View, Actions: View>: View {
                     .frame(height: 38)
                     .background {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .fill(.ultraThinMaterial)
+                            .fill(
+                                reduceTransparency
+                                    ? AnyShapeStyle(Color.inraCard.opacity(0.96))
+                                    : AnyShapeStyle(.ultraThinMaterial)
+                            )
                             .overlay {
                                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                                     .strokeBorder(Color.white.opacity(0.26), lineWidth: 0.7)
@@ -209,13 +214,19 @@ extension InraPageScaffold where Actions == EmptyView {
 /// gradient both fade continuously into the content below.
 private struct InraFrostedGradientBackground: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let canvas: Color
 
     var body: some View {
         ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .opacity(colorScheme == .dark ? 0.82 : 0.66)
+            if reduceTransparency {
+                Rectangle()
+                    .fill(canvas.opacity(colorScheme == .dark ? 0.96 : 0.97))
+            } else {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .opacity(colorScheme == .dark ? 0.82 : 0.66)
+            }
             LinearGradient(
                 colors: [
                     canvas.opacity(colorScheme == .dark ? 0.26 : 0.03),

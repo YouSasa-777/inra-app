@@ -19,7 +19,7 @@ struct InraTrustStrip: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.inraSystem(size: 11, weight: .semibold))
                     .foregroundStyle(Color.inraSecondaryText)
                 Text(source)
                     .font(.caption.weight(.semibold))
@@ -86,6 +86,7 @@ struct ChartScrubReadout: View {
     var comparison: String? = nil
     var includeTime: Bool = false
     var timeOnly: Bool = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -108,7 +109,12 @@ struct ChartScrubReadout: View {
         .font(.caption2)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(
+            reduceTransparency
+                ? AnyShapeStyle(Color.inraCard.opacity(0.96))
+                : AnyShapeStyle(.ultraThinMaterial),
+            in: Capsule()
+        )
         .overlay {
             Capsule().strokeBorder(Color.inraModuleStroke.opacity(0.8), lineWidth: 0.6)
         }

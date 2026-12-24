@@ -18,7 +18,7 @@ struct ThemeColorSettingsView: View {
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(mode.name)
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(.inraSystem(size: 16, weight: .semibold))
                                     .foregroundStyle(Color.inraText)
                                 Text(mode.subtitle)
                                     .font(.caption)
@@ -27,7 +27,7 @@ struct ThemeColorSettingsView: View {
                             Spacer(minLength: 8)
                             if model.colorMode == mode {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 20, weight: .semibold))
+                                    .font(.inraSystem(size: 20, weight: .semibold))
                                     .foregroundStyle(Color.inraAccent)
                                     .accessibilityLabel("当前选择")
                             }
@@ -96,7 +96,7 @@ struct ThemeColorSettingsView: View {
                 .fill(Color.inraField)
             if mode == .theme {
                 Image(systemName: mode.icon)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.inraSystem(size: 20, weight: .semibold))
                     .foregroundStyle(Color.inraAccent)
             } else {
                 HStack(spacing: 3) {
@@ -234,7 +234,7 @@ struct GlowSettingsView: View {
             Section {
                 HStack(spacing: 12) {
                     Image(systemName: "sun.max.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.inraSystem(size: 14, weight: .semibold))
                         .foregroundStyle(Color.inraAccent)
                     Slider(
                         value: Binding(
@@ -303,7 +303,7 @@ private struct GlowThemeTile: View {
             .frame(height: 70)
 
             Text(theme.name)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inraSystem(size: 15, weight: .semibold))
                 .foregroundStyle(Color.inraText)
             Text(theme.subtitle)
                 .font(.caption2)
@@ -350,7 +350,7 @@ private struct ThemeWatercolorCard: View {
                     Spacer(minLength: 4)
                     if isSelected {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.inraSystem(size: 9, weight: .bold))
                             .foregroundStyle(Color.white)
                             .frame(width: 19, height: 19)
                             .background(Color.black.opacity(0.5), in: Circle())
@@ -361,13 +361,13 @@ private struct ThemeWatercolorCard: View {
                 Spacer(minLength: 0)
 
                 Text(theme.name)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.inraSystem(size: 21, weight: .semibold))
                     .foregroundStyle(Color.black.opacity(0.82))
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
 
                 Text(theme.previewNote)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.inraSystem(size: 11, weight: .medium))
                     .foregroundStyle(Color.black.opacity(0.56))
                     .padding(.top, 2)
             }
@@ -414,16 +414,16 @@ struct AppearanceModeSettingsView: View {
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: mode.icon)
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(.inraSystem(size: 19, weight: .semibold))
                                 .foregroundStyle(Color.inraAccent)
                                 .frame(width: 30)
                             Text(mode.name)
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.inraSystem(size: 16, weight: .medium))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
                             if model.appearanceMode == mode {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 20, weight: .semibold))
+                                    .font(.inraSystem(size: 20, weight: .semibold))
                                     .foregroundStyle(Color.inraAccent)
                                     .accessibilityLabel("当前选择")
                             }
@@ -496,7 +496,7 @@ struct AppIconSettingsView: View {
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(icon.name)
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(.inraSystem(size: 16, weight: .semibold))
                                     .foregroundStyle(Color.inraText)
                                 Text(icon.subtitle)
                                     .font(.caption)
@@ -505,7 +505,7 @@ struct AppIconSettingsView: View {
                             Spacer(minLength: 8)
                             if currentIcon == icon {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 20, weight: .semibold))
+                                    .font(.inraSystem(size: 20, weight: .semibold))
                                     .foregroundStyle(Color.inraAccent)
                                     .accessibilityLabel("当前图标")
                             }
@@ -732,7 +732,7 @@ private struct ChartStyleSettingRow: View {
         )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(key.title)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.inraSystem(size: 16, weight: .medium))
                     .foregroundStyle(Color.inraText)
                 Text(key.subtitle)
                     .font(.caption)
@@ -868,12 +868,12 @@ struct ModuleColorSettingsView: View {
                 ForEach(SummaryModuleKind.allCases) { kind in
                     HStack(spacing: 10) {
                         Image(systemName: kind.icon)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.inraSystem(size: 15, weight: .semibold))
                             .foregroundStyle(currentThemeTint(for: kind))
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(kind.title)
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.inraSystem(size: 16, weight: .medium))
                                 .foregroundStyle(Color.inraText)
                             Text(statusText(for: kind))
                                 .font(.caption)
@@ -937,12 +937,12 @@ struct ModuleColorSettingsView: View {
     private var allModulesRow: some View {
         HStack(spacing: 10) {
             Image(systemName: "square.grid.2x2.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inraSystem(size: 15, weight: .semibold))
                 .foregroundStyle(Color.inraAccent)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text("所有模块")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.inraSystem(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("一次修改全部模块")
                     .font(.caption)
@@ -979,7 +979,7 @@ struct ModuleColorSettingsView: View {
                     Circle().strokeBorder(Color.inraModuleStroke.opacity(0.85), lineWidth: 0.8)
                 }
                 Text(role.shortTitle)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.inraSystem(size: 9, weight: .medium))
                     .foregroundStyle(Color.inraSecondaryText)
             }
             .frame(width: 36)
@@ -1016,7 +1016,7 @@ struct ModuleColorSettingsView: View {
                         Circle().strokeBorder(Color.inraModuleStroke.opacity(0.85), lineWidth: 0.8)
                     }
                 Text(role.shortTitle)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.inraSystem(size: 9, weight: .medium))
                     .foregroundStyle(Color.inraSecondaryText)
             }
             .frame(width: 36)
@@ -1118,12 +1118,12 @@ struct BackgroundSettingsView: View {
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "sun.haze.fill")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.inraSystem(size: 15, weight: .semibold))
                             .foregroundStyle(Color.inraAccent)
                             .frame(width: 26)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("顶部光晕")
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.inraSystem(size: 16, weight: .medium))
                                 .foregroundStyle(Color.inraText)
                             Text(topGlowSummary)
                                 .font(.caption)
@@ -1139,11 +1139,11 @@ struct BackgroundSettingsView: View {
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "paintpalette.fill")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.inraSystem(size: 15, weight: .semibold))
                             .foregroundStyle(Color.inraAccent)
                             .frame(width: 26)
                         Text("主色")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.inraSystem(size: 16, weight: .medium))
                             .foregroundStyle(Color.inraText)
                         Spacer(minLength: 8)
                         Circle()
@@ -1173,7 +1173,7 @@ struct BackgroundSettingsView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("已使用自定义图片")
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.inraSystem(size: 15, weight: .medium))
                                 .foregroundStyle(Color.inraText)
                             Text("图片只保存在这台设备")
                                 .font(.caption)
@@ -1354,7 +1354,7 @@ struct TopGlowSettingsView: View {
         } label: {
             HStack(spacing: 12) {
                 Text(title)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.inraSystem(size: 16, weight: .medium))
                     .foregroundStyle(Color.inraText)
                 Spacer(minLength: 8)
                 Circle()
@@ -1422,7 +1422,7 @@ struct InraColorPickerSheet: View {
                                 .font(.caption)
                                 .foregroundStyle(Color.inraSecondaryText)
                             Text(hexText)
-                                .font(.system(.body, design: .monospaced))
+                                .font(.inraSystem(.body, design: .monospaced))
                                 .foregroundStyle(Color.inraText)
                         }
                     }
@@ -1448,11 +1448,11 @@ struct InraColorPickerSheet: View {
                     colorPanel {
                         VStack(alignment: .leading, spacing: 9) {
                             Text("用色号添加颜色")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.inraSystem(size: 15, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             HStack(spacing: 9) {
                                 TextField("#RRGGBB", text: $hexText)
-                                    .font(.system(.body, design: .monospaced))
+                                    .font(.inraSystem(.body, design: .monospaced))
                                     .textInputAutocapitalization(.characters)
                                     .autocorrectionDisabled()
                                     .submitLabel(.done)
@@ -1463,7 +1463,7 @@ struct InraColorPickerSheet: View {
                                 Button("添加") {
                                     applyHex(addToRecent: true)
                                 }
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.inraSystem(size: 14, weight: .semibold))
                                 .foregroundStyle(Color.inraAccent)
                                 .padding(.horizontal, 12)
                                 .frame(height: 42)
@@ -1512,7 +1512,7 @@ struct InraColorPickerSheet: View {
     private func swatchSection(title: String, hexes: [String]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inraSystem(size: 15, weight: .semibold))
                 .foregroundStyle(Color.inraText)
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(hexes, id: \.self) { hex in

@@ -6,6 +6,7 @@ struct RawRideView: View {
 
     @State private var visibleCount = 300
     @State private var showDataNote = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var visibleRecords: ArraySlice<RideRecordPoint> {
         records.prefix(visibleCount)
@@ -16,7 +17,7 @@ struct RawRideView: View {
             Section {
                 HStack(alignment: .firstTextBaseline) {
                     Text(ride.displayTitle)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.inraSystem(size: 18, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Text("\(records.count.formatted()) 条")
@@ -38,7 +39,7 @@ struct RawRideView: View {
                         .padding(.top, 6)
                 } label: {
                     Label("数据说明", systemImage: "doc.text.magnifyingglass")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inraSystem(size: 15, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                 }
                 .tint(Color.inraSecondaryText)
@@ -54,8 +55,12 @@ struct RawRideView: View {
 
                 if visibleCount < records.count {
                     Button {
-                        withAnimation(.easeOut(duration: 0.2)) {
+                        if reduceMotion {
                             visibleCount = min(records.count, visibleCount + 300)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                visibleCount = min(records.count, visibleCount + 300)
+                            }
                         }
                     } label: {
                         HStack {
@@ -104,16 +109,16 @@ private struct RawRecordRow: View {
                         .foregroundStyle(Color.inraAccent)
                 }
             }
-            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+            .font(.inraSystem(size: 13, weight: .semibold, design: .monospaced))
 
             Text(secondaryLine)
-                .font(.system(size: 11, weight: .regular, design: .monospaced))
+                .font(.inraSystem(size: 11, weight: .regular, design: .monospaced))
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let locationLine {
                 Text(locationLine)
-                    .font(.system(size: 11, weight: .regular, design: .monospaced))
+                    .font(.inraSystem(size: 11, weight: .regular, design: .monospaced))
                     .foregroundStyle(Color.inraTertiaryText)
             }
         }

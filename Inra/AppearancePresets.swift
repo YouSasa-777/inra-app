@@ -273,6 +273,7 @@ extension InraAppModel {
 
 struct AppearancePresetsView: View {
     @EnvironmentObject private var model: InraAppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSaveDialog = false
     @State private var presetName = ""
 
@@ -325,7 +326,7 @@ struct AppearancePresetsView: View {
                     showSaveDialog = true
                 } label: {
                     Label("保存当前外观为预设", systemImage: "square.and.arrow.down")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.inraSystem(size: 16, weight: .medium))
                         .foregroundStyle(Color.inraAccent)
                 }
                 .listRowBackground(Color.inraCard)
@@ -355,8 +356,12 @@ struct AppearancePresetsView: View {
     }
 
     private func apply(_ preset: InraAppearancePreset) {
-        withAnimation(.easeInOut(duration: 0.22)) {
+        if reduceMotion {
             model.applyAppearancePreset(preset)
+        } else {
+            withAnimation(.easeInOut(duration: 0.22)) {
+                model.applyAppearancePreset(preset)
+            }
         }
         InraHaptics.impact(.light, intensity: 0.8)
     }
@@ -373,7 +378,7 @@ private struct AppearancePresetRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(preset.name)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.inraSystem(size: 16, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                     if preset.isOfficial {
@@ -392,7 +397,7 @@ private struct AppearancePresetRow: View {
             }
             Spacer(minLength: 8)
             Text("应用")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.inraSystem(size: 13, weight: .semibold))
                 .foregroundStyle(model.themeColor.accent)
         }
         .contentShape(Rectangle())

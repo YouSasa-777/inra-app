@@ -50,7 +50,7 @@ struct SummaryLayoutEditorView: View {
 
                 VStack(spacing: 8) {
                     Text("直接拖动模块换位 · 拖动右下角实心三角调整大小 · 松手自动吸附")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.inraSystem(size: 11, weight: .medium))
                         .foregroundStyle(Color.inraSecondaryText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -95,7 +95,7 @@ struct SummaryLayoutEditorView: View {
                         Spacer(minLength: 8)
                         Text("\(visible.count) 个模块")
                     }
-                    .font(.system(size: 10))
+                    .font(.inraSystem(size: 10))
                     .foregroundStyle(Color.inraTertiaryText)
                     .frame(maxWidth: .infinity)
                 }
@@ -130,7 +130,7 @@ struct SummaryLayoutEditorView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
                 Text("还没有可见模块")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.inraSystem(size: 18, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("点左上角「模块」打开想看的模块。")
                     .font(.footnote)

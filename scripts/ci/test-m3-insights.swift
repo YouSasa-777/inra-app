@@ -1,6 +1,18 @@
 import Foundation
 import SwiftUI
 
+extension Font {
+    // CI compiles only LocalInsights.swift + this harness (not DesignSystem),
+    // so provide the same call shape without UIKit's metrics.
+    static func inraSystem(
+        size: CGFloat,
+        weight: Font.Weight = .regular,
+        design: Font.Design = .default
+    ) -> Font {
+        .system(size: size, weight: weight, design: design)
+    }
+}
+
 // Minimal stand-ins for the app types used by LocalInsights.swift. The iOS
 // build compiles the real types; these let the pure rule/budget logic run in
 // CI without booting a simulator.

@@ -53,7 +53,7 @@ private struct CapacityRideListCard: View {
                         HStack(alignment: .center, spacing: 10) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(ride.displayTitle)
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.inraSystem(size: 15, weight: .semibold))
                                     .foregroundStyle(Color.inraText)
                                     .lineLimit(1)
                                 Text(InraFormat.shortDate(ride.startAt))
@@ -62,12 +62,12 @@ private struct CapacityRideListCard: View {
                             }
                             Spacer(minLength: 8)
                             Text(value(ride))
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 15, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                                 .lineLimit(1)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.inraSystem(size: 11, weight: .semibold))
                                 .foregroundStyle(Color.inraTertiaryText)
                         }
                         .contentShape(Rectangle())
@@ -104,7 +104,7 @@ struct RecoveryScoreSummaryCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("恢复程度")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.inraSystem(size: 18, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Text("更新于 \(updatedTimeText)")
@@ -114,7 +114,7 @@ struct RecoveryScoreSummaryCard: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(assessment.recoveryScore.map(String.init) ?? "—")
-                        .font(.system(size: 56, weight: .semibold, design: .rounded))
+                        .font(.inraSystem(size: 56, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Color.inraText)
                     Text("/ 100")
@@ -122,7 +122,7 @@ struct RecoveryScoreSummaryCard: View {
                         .foregroundStyle(Color.inraSecondaryText)
                     Spacer(minLength: 8)
                     Text(assessment.recoveryLabel)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inraSystem(size: 15, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                 }
                 if let score = assessment.recoveryScore {
@@ -164,7 +164,7 @@ struct BodyBatteryDetailView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .firstTextBaseline) {
                             Label("身体电量", systemImage: "battery.75")
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.inraSystem(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
                             Text("更新于 \(updatedTimeText)")
@@ -176,7 +176,7 @@ struct BodyBatteryDetailView: View {
                         if let current = assessment.bodyBatteryCurrent {
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
                                 Text("\(current)")
-                                    .font(.system(size: 60, weight: .semibold, design: .rounded))
+                                    .font(.inraSystem(size: 60, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(Color.inraText)
                                 Text("/ 100")
@@ -187,7 +187,7 @@ struct BodyBatteryDetailView: View {
                                 .tint(Color.accentColor)
                         } else {
                             Text("还没有可用的身体电量估算")
-                                .font(.system(size: 24, weight: .semibold))
+                                .font(.inraSystem(size: 24, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Text("需要恢复分、昨夜睡眠和起床时间才能给出估算。下拉刷新后再看看。")
                                 .font(.footnote)
@@ -216,20 +216,20 @@ struct BodyBatteryDetailView: View {
                     InraCard {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("电量情况")
-                                .font(.system(size: 20, weight: .semibold))
+                                .font(.inraSystem(size: 20, weight: .semibold))
                                 .tracking(-0.2)
                                 .foregroundStyle(Color.inraText)
                             ForEach(battery.entries) { entry in
                                 HStack(spacing: 12) {
                                     Image(systemName: entry.symbol)
-                                        .font(.system(size: 14, weight: .semibold))
+                                        .font(.inraSystem(size: 14, weight: .semibold))
                                         .foregroundStyle(Color.inraSecondaryText)
                                         .frame(width: 28, height: 28)
                                         .background(Color.inraField, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                                         .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(entry.title)
-                                            .font(.system(size: 16, weight: .medium))
+                                            .font(.inraSystem(size: 16, weight: .medium))
                                             .foregroundStyle(Color.inraText)
                                         Text(entry.detail)
                                             .font(.footnote)
@@ -238,7 +238,7 @@ struct BodyBatteryDetailView: View {
                                     }
                                     Spacer(minLength: 8)
                                     Text(entry.delta > 0 ? "+\(entry.delta)" : "\(entry.delta)")
-                                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                        .font(.inraSystem(size: 20, weight: .semibold, design: .rounded))
                                         .monospacedDigit()
                                         .foregroundStyle(entry.delta >= 0 ? Color.green : Color.inraText)
                                 }
@@ -265,7 +265,7 @@ struct BodyBatteryDetailView: View {
                         .padding(.top, 8)
                     } label: {
                         Label("估算方式", systemImage: "function")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.inraSystem(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                     }
                     .tint(Color.inraSecondaryText)
@@ -316,7 +316,7 @@ struct FatigueDetailView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     Label("疲劳估算", systemImage: "bolt.fill")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.inraSystem(size: 18, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Text("更新于 \(updatedTimeText)")
@@ -327,7 +327,7 @@ struct FatigueDetailView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if let score = assessment.fatigueScore {
                         Text("\(score)")
-                            .font(.system(size: 56, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 56, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraText)
                         Text("/ 100")
@@ -335,7 +335,7 @@ struct FatigueDetailView: View {
                             .foregroundStyle(Color.inraSecondaryText)
                     } else {
                         Text("—")
-                            .font(.system(size: 56, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 56, weight: .semibold, design: .rounded))
                             .foregroundStyle(Color.inraText)
                         Text("/ 100")
                             .font(.caption.weight(.medium))
@@ -343,7 +343,7 @@ struct FatigueDetailView: View {
                     }
                     Spacer(minLength: 8)
                     Text(assessment.fatigueLabel)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inraSystem(size: 15, weight: .semibold))
                         .foregroundStyle(assessment.fatigueScore == nil ? Color.inraSecondaryText : Color.accentColor)
                 }
                 if let score = assessment.fatigueScore {
@@ -404,7 +404,7 @@ struct FatigueDetailView: View {
                 .padding(.top, 8)
             } label: {
                 Label("估算方式", systemImage: "function")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.inraSystem(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
             }
             .tint(Color.inraSecondaryText)
@@ -434,7 +434,7 @@ struct TrainingLoadDetailView: View {
                         InraSectionTitle(title: "近 7 天训练负荷", caption: "已同步到 Inra 的 iGPSPORT 骑行")
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(Int(assessment.load7dTSS.rounded()))")
-                                .font(.system(size: 54, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 54, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text("TSS")
@@ -456,7 +456,7 @@ struct TrainingLoadDetailView: View {
                 InraCard {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("训练负荷如何影响恢复")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.inraSystem(size: 17, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("最近 24 小时已同步骑行的 TSS：\(Int(assessment.loadLast24hTSS.rounded())) → 扣 \(String(format: "%.1f", assessment.loadPenalty)) 分")
                             .font(.footnote.weight(.medium))
@@ -496,7 +496,7 @@ struct TrainingLoadDetailView: View {
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .font(.inraSystem(size: 21, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.inraText)
                     .lineLimit(1)
@@ -672,7 +672,7 @@ private struct HealthMetricDetailScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Label(kind.title, systemImage: kind.icon)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.inraSystem(size: 18, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Text("更新于 \(updatedTimeText)")
@@ -683,7 +683,7 @@ private struct HealthMetricDetailScreen: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(primaryValue)
-                        .font(.system(size: 54, weight: .semibold, design: .rounded))
+                        .font(.inraSystem(size: 54, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Color.inraText)
                     Text(primaryUnit)
@@ -779,7 +779,7 @@ private struct HealthMetricDetailScreen: View {
         InraCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text("明细")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.inraSystem(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 detailRows
             }
@@ -804,7 +804,7 @@ private struct HealthMetricDetailScreen: View {
                 .padding(.top, 8)
             } label: {
                 Label("计算口径与数据说明", systemImage: "doc.text.magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.inraSystem(size: 15, weight: .semibold))
                     .foregroundStyle(Color.inraText)
             }
             .tint(Color.inraSecondaryText)
@@ -935,7 +935,7 @@ struct MorningCheckInDetailView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text("今日晨间感受")
-                                    .font(.system(size: 18, weight: .semibold))
+                                    .font(.inraSystem(size: 18, weight: .semibold))
                                     .foregroundStyle(Color.inraText)
                                 Spacer(minLength: 8)
                                 Text("更新于 \(timeText(checkIn.updatedAt))")
@@ -993,7 +993,7 @@ struct MorningCheckInDetailView: View {
                         .padding(.top, 8)
                     } label: {
                         Label("数据说明", systemImage: "doc.text.magnifyingglass")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.inraSystem(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                     }
                     .tint(Color.inraSecondaryText)
@@ -1055,7 +1055,7 @@ struct StepsDetailView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .firstTextBaseline) {
                             Label(model.healthIsShowingCachedSnapshot ? "步数快照" : "今日步数", systemImage: "figure.walk")
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.inraSystem(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
                             Text("更新于 \(updatedTimeText)")
@@ -1065,7 +1065,7 @@ struct StepsDetailView: View {
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(Int((model.health.stepsToday ?? 0).rounded()).formatted())")
-                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 52, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                                 .minimumScaleFactor(0.6)
@@ -1097,7 +1097,7 @@ struct StepsDetailView: View {
                         .padding(.top, 8)
                     } label: {
                         Label("数据说明", systemImage: "doc.text.magnifyingglass")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.inraSystem(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                     }
                     .tint(Color.inraSecondaryText)
@@ -1147,7 +1147,7 @@ struct AppleWorkoutDetailView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(alignment: .firstTextBaseline) {
                                 Label("Apple 健身", systemImage: "figure.highintensity.intervaltraining")
-                                    .font(.system(size: 18, weight: .semibold))
+                                    .font(.inraSystem(size: 18, weight: .semibold))
                                     .foregroundStyle(Color.inraText)
                                 Spacer(minLength: 8)
                                 Text("开始于 \(InraFormat.shortDate(workout.start))")
@@ -1156,7 +1156,7 @@ struct AppleWorkoutDetailView: View {
                                     .foregroundStyle(Color.inraSecondaryText)
                             }
                             Text(workout.title)
-                                .font(.system(size: 28, weight: .semibold))
+                                .font(.inraSystem(size: 28, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                                 .fixedSize(horizontal: false, vertical: true)
                             ModuleDetailRow(title: "时长", value: InraFormat.compactDuration(workout.durationSec))
@@ -1189,7 +1189,7 @@ struct AppleWorkoutDetailView: View {
                         .padding(.top, 8)
                     } label: {
                         Label("数据说明", systemImage: "doc.text.magnifyingglass")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.inraSystem(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                     }
                     .tint(Color.inraSecondaryText)
@@ -1226,7 +1226,7 @@ struct CyclingCapacityDetailView: View {
                             .foregroundStyle(Color.inraSecondaryText)
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
                             Text(String(format: "%.1f", totalDistance / 1000.0))
-                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 52, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text("km")
@@ -1256,7 +1256,7 @@ struct CyclingCapacityDetailView: View {
                 InraCard {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("体能的轮廓")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.inraSystem(size: 17, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("这里先汇总已同步骑行里的里程、时长、TSS 和功率。FTP、峰值功率曲线以及 CTL / ATL / TSB，会在后续版本里用更完整的骑行历史来计算。")
                             .font(.footnote)
@@ -1289,7 +1289,7 @@ struct RecentRidesCountDetailView: View {
                             .foregroundStyle(Color.inraSecondaryText)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(recent.count)")
-                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 52, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text("次")
@@ -1337,7 +1337,7 @@ struct RecentDistanceDetailView: View {
                             .foregroundStyle(Color.inraSecondaryText)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(String(format: "%.1f", distance / 1000.0))
-                                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 52, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text("km")
@@ -1389,7 +1389,7 @@ struct BestAveragePowerDetailView: View {
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                         Text(InraFormat.watts(top?.avgPower))
-                            .font(.system(size: 52, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 52, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraText)
                         if let top {
@@ -1442,7 +1442,7 @@ struct BestNormalizedPowerDetailView: View {
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                         Text(InraFormat.watts(top?.normalizedPower))
-                            .font(.system(size: 52, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 52, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraText)
                         if let top {
@@ -1551,7 +1551,7 @@ struct TrainingLoadModelDetailView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(title)
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.inraSystem(size: 18, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Spacer(minLength: 8)
                             Text("更新于 \(updatedTimeText(latest))")
@@ -1561,15 +1561,15 @@ struct TrainingLoadModelDetailView: View {
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
                             Text(value)
-                                .font(.system(size: 56, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 56, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.inraText)
                             Text(shortName)
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.inraSystem(size: 14, weight: .medium))
                                 .foregroundStyle(Color.inraSecondaryText)
                             Spacer(minLength: 8)
                             Text(analytics.status.title)
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.inraSystem(size: 15, weight: .semibold))
                                 .foregroundStyle(analytics.status.tint)
                         }
                     }
@@ -1626,7 +1626,7 @@ struct TrainingLoadModelDetailView: View {
                         .padding(.top, 8)
                     } label: {
                         Label("数据说明", systemImage: "doc.text.magnifyingglass")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.inraSystem(size: 16, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                     }
                     .tint(Color.inraSecondaryText)
@@ -1719,7 +1719,7 @@ struct TrainingLoadSettingsView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text("状态显示")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.inraSystem(size: 17, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Picker("状态显示", selection: displayBinding) {
                     ForEach(TrainingLoadFormDisplay.allCases) { display in
@@ -1728,7 +1728,7 @@ struct TrainingLoadSettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 Text(model.trainingLoadFormDisplay.fullName)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.inraSystem(size: 14, weight: .medium))
                     .foregroundStyle(Color.inraText)
                 Text(model.trainingLoadFormDisplay.subtitle)
                     .font(.footnote)
@@ -1804,7 +1804,7 @@ struct TrainingLoadSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text("参考文献与研究")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.inraSystem(size: 16, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     reference(
                         "Banister EW, Calvert TW, Savage MV, Bach T. A systems model of training for athletic performance. Australian Journal of Sports Medicine. 1975;7:57–61."
@@ -1841,7 +1841,7 @@ struct TrainingLoadSettingsView: View {
                 .padding(.top, 8)
             } label: {
                 Label("模型与参考", systemImage: "doc.text.magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.inraSystem(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
             }
             .tint(Color.inraSecondaryText)
@@ -1855,7 +1855,7 @@ struct TrainingLoadSettingsView: View {
                     .fill(color)
                     .frame(width: 6, height: 6)
                 Text(name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.inraSystem(size: 13, weight: .semibold))
                     .foregroundStyle(color)
             }
             Text(detail)
@@ -1875,19 +1875,19 @@ struct TrainingLoadSettingsView: View {
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+        .font(.inraSystem(size: 11.5, weight: .medium, design: .monospaced))
     }
 
     private func reference(_ citation: String, linkTitle: String? = nil, url: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(citation)
-                .font(.system(size: 12.5))
+                .font(.inraSystem(size: 12.5))
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             if let linkTitle, let url, let destination = URL(string: url) {
                 Link(destination: destination) {
                     Text(linkTitle)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.inraSystem(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                 }
             }

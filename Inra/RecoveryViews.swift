@@ -35,7 +35,7 @@ struct RecoveryHeroCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("内在天气")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inraSystem(size: 15, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.72))
                     Spacer(minLength: 8)
                     HStack(spacing: 5) {
@@ -50,7 +50,7 @@ struct RecoveryHeroCard: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(assessment.recoveryScore.map(String.init) ?? "—")
-                        .font(.system(size: 64, weight: .medium, design: .rounded))
+                        .font(.inraSystem(size: 64, weight: .medium, design: .rounded))
                         .monospacedDigit()
                         .tracking(-2)
                         .foregroundStyle(Color.white)
@@ -59,29 +59,29 @@ struct RecoveryHeroCard: View {
                         .minimumScaleFactor(0.7)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("恢复")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.inraSystem(size: 13, weight: .semibold))
                             .foregroundStyle(Color.white.opacity(0.55))
                         Text(assessment.recoveryLabel)
-                            .font(.system(size: 21, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 21, weight: .semibold, design: .rounded))
                             .foregroundStyle(Color.white)
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("身体电量")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.inraSystem(size: 11, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.5))
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(batteryValueText)
-                                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 28, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.white)
                                 .contentTransition(.numericText())
                             Text("/ 100")
-                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .font(.inraSystem(size: 10, weight: .medium, design: .rounded))
                                 .foregroundStyle(Color.white.opacity(0.45))
                         }
                         Text("实验性估算")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.inraSystem(size: 10, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.38))
                     }
                 }
@@ -116,9 +116,9 @@ struct RecoveryHeroCard: View {
                             Text("为什么是这个分数？")
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.inraSystem(size: 11, weight: .semibold))
                         }
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.inraSystem(size: 13, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.70))
                         .padding(.top, 16)
                     }
@@ -138,19 +138,19 @@ struct RecoveryHeroCard: View {
     private func heroMetric(title: String, value: String, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .font(.inraSystem(size: 11, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.50))
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .font(.inraSystem(size: 21, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.62)
                 if !unit.isEmpty {
                     Text(unit)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.inraSystem(size: 10, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.46))
                         .lineLimit(1)
                 }
@@ -215,7 +215,7 @@ struct MorningCheckInCard: View {
                     iconTile
                     VStack(alignment: .leading, spacing: 3) {
                         Text("晨间感受已记录")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.inraSystem(size: 17, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("精力 \(checkIn.energy) · 疲劳 \(checkIn.fatigue) · 酸痛 \(checkIn.soreness) · 压力 \(checkIn.stress)")
                             .font(.footnote)
@@ -223,7 +223,7 @@ struct MorningCheckInCard: View {
                     }
                     Spacer(minLength: 8)
                     Button("修改") { open() }
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.inraSystem(size: 14, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                 }
             }
@@ -234,7 +234,7 @@ struct MorningCheckInCard: View {
                         iconTile
                         VStack(alignment: .leading, spacing: 3) {
                             Text("记录晨间感受")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.inraSystem(size: 17, weight: .semibold))
                                 .foregroundStyle(Color.inraText)
                             Text("15 秒 · 精力、疲劳、酸痛、压力")
                                 .font(.footnote)
@@ -242,7 +242,7 @@ struct MorningCheckInCard: View {
                         }
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.inraSystem(size: 12, weight: .semibold))
                             .foregroundStyle(Color.inraTertiaryText)
                     }
                 }
@@ -257,7 +257,7 @@ struct MorningCheckInCard: View {
                 .fill(Color.accentColor.opacity(0.12))
                 .frame(width: 42, height: 42)
             Image(systemName: "sun.horizon.fill")
-                .font(.system(size: 17, weight: .medium))
+                .font(.inraSystem(size: 17, weight: .medium))
                 .foregroundStyle(Color.accentColor)
         }
         .accessibilityHidden(true)
@@ -331,11 +331,11 @@ struct CheckInRatingRow: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.inraSystem(size: 17, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Text("\(selection)")
-                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .font(.inraSystem(size: 18, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color.accentColor)
                 }
 
@@ -345,7 +345,7 @@ struct CheckInRatingRow: View {
                             selection = value
                         } label: {
                             Text("\(value)")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 15, weight: .semibold, design: .rounded))
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 42)
                                 .foregroundStyle(selection == value ? Color.white : Color.inraText)
@@ -417,7 +417,7 @@ struct RecoveryDetailView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("训练负荷修正")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.inraSystem(size: 17, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("最近 24 小时已同步骑行的 TSS：\(Int(model.recovery.loadLast24hTSS.rounded())) → 扣 \(String(format: "%.1f", model.recovery.loadPenalty)) 分")
                     .font(.footnote.weight(.medium))
@@ -435,7 +435,7 @@ struct RecoveryDetailView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("身体电量 v0")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.inraSystem(size: 17, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Text("实验性估算")
                         .font(.caption2.weight(.medium))
@@ -451,7 +451,7 @@ struct RecoveryDetailView: View {
                                 .font(.caption)
                                 .foregroundStyle(Color.inraSecondaryText)
                             Text("\(morning)")
-                                .font(.system(size: 32, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 32, weight: .semibold, design: .rounded))
                                 .foregroundStyle(Color.inraText)
                         }
                         Image(systemName: "arrow.right")
@@ -462,7 +462,7 @@ struct RecoveryDetailView: View {
                                 .font(.caption)
                                 .foregroundStyle(Color.inraSecondaryText)
                             Text("\(current)")
-                                .font(.system(size: 32, weight: .semibold, design: .rounded))
+                                .font(.inraSystem(size: 32, weight: .semibold, design: .rounded))
                                 .foregroundStyle(Color.accentColor)
                         }
                         Spacer(minLength: 8)
@@ -493,7 +493,7 @@ struct RecoveryDetailView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("疲劳估算")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.inraSystem(size: 17, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Text("实验性")
                         .font(.caption2.weight(.medium))
@@ -507,7 +507,7 @@ struct RecoveryDetailView: View {
                 if let score = assessment.fatigueScore {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(score)")
-                            .font(.system(size: 34, weight: .semibold, design: .rounded))
+                            .font(.inraSystem(size: 34, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(Color.inraText)
                         Text("/ 100")
@@ -589,7 +589,7 @@ struct RecoveryDetailView: View {
                 .padding(.top, 8)
             } label: {
                 Label("怎么算的", systemImage: "doc.text.magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.inraSystem(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
             }
             .tint(Color.inraSecondaryText)
@@ -627,7 +627,7 @@ struct RecoveryFactorRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(factor.name)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.inraSystem(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("权重 \(Int((factor.weight * 100).rounded()))%")
                     .font(.caption2)
@@ -737,7 +737,7 @@ struct RecoveryTrendsView: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.inraSystem(size: 18, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text(caption)
                             .font(.caption)
@@ -779,7 +779,7 @@ struct RecoveryTrendsView: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("昨夜睡眠")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.inraSystem(size: 18, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("睡眠时长 · 小时")
                             .font(.caption)
@@ -868,7 +868,7 @@ struct TrendLineChart: View {
                         )
                         context.draw(
                             Text(String(format: "%.0f", value))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: plot.minX - 5, y: yy),
                             anchor: .trailing
@@ -980,14 +980,14 @@ struct TrendLineChart: View {
                     formatter.dateFormat = "M/d"
                     context.draw(
                         Text(formatter.string(from: domainStart))
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.inraSystem(size: 9, weight: .medium))
                             .foregroundColor(Color.inraTertiaryText),
                         at: CGPoint(x: plot.minX, y: size.height - 8),
                         anchor: .leading
                     )
                     context.draw(
                         Text(formatter.string(from: today))
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.inraSystem(size: 9, weight: .medium))
                             .foregroundColor(Color.inraTertiaryText),
                         at: CGPoint(x: plot.maxX, y: size.height - 8),
                         anchor: .trailing
@@ -1100,7 +1100,7 @@ struct TrendSleepChart: View {
                         )
                         context.draw(
                             Text(String(format: "%.0f", value))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: plot.minX - 5, y: yy),
                             anchor: .trailing
@@ -1167,14 +1167,14 @@ struct TrendSleepChart: View {
                     formatter.dateFormat = "M/d"
                     context.draw(
                         Text(formatter.string(from: domainStart))
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.inraSystem(size: 9, weight: .medium))
                             .foregroundColor(Color.inraTertiaryText),
                         at: CGPoint(x: plot.minX, y: size.height - 8),
                         anchor: .leading
                     )
                     context.draw(
                         Text(formatter.string(from: today))
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.inraSystem(size: 9, weight: .medium))
                             .foregroundColor(Color.inraTertiaryText),
                         at: CGPoint(x: plot.maxX, y: size.height - 8),
                         anchor: .trailing
@@ -1299,7 +1299,7 @@ struct CapsuleTrendChart: View {
                         )
                         context.draw(
                             Text(String(format: "%.0f", value))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: plot.minX - 5, y: yy),
                             anchor: .trailing
@@ -1415,7 +1415,7 @@ struct CapsuleTrendChart: View {
                     for (date, xx, anchor) in labels {
                         context.draw(
                             Text(formatter.string(from: date))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: xx, y: size.height - 8),
                             anchor: anchor

@@ -265,7 +265,7 @@ struct InraLocalInsightCard: View {
                         .foregroundStyle(Color.inraTertiaryText)
                 }
                 Text(insight.title)
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.inraSystem(size: 19, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(insight.summary)

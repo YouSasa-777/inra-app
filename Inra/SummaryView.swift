@@ -122,7 +122,7 @@ struct SummaryView: View {
         InraCard {
             VStack(alignment: .leading, spacing: 10) {
                 Text("摘要还没有模块")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.inraSystem(size: 19, weight: .semibold))
                     .foregroundStyle(Color.inraText)
                 Text("先添加想看的模块。长按任意模块可以打开独立的布局编辑画布。")
                     .font(.footnote)
@@ -156,10 +156,16 @@ struct SummaryView: View {
 
 /// Quick entry to the same Appearance hub that lives under Settings.
 private struct SummaryAppearanceButton: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     var body: some View {
         ZStack {
             Circle()
-                .fill(.ultraThinMaterial)
+                .fill(
+                    reduceTransparency
+                        ? AnyShapeStyle(Color.inraCard.opacity(0.96))
+                        : AnyShapeStyle(.ultraThinMaterial)
+                )
             Circle()
                 .fill(
                     LinearGradient(
@@ -169,7 +175,7 @@ private struct SummaryAppearanceButton: View {
                     )
                 )
             Image(systemName: "paintbrush.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inraSystem(size: 15, weight: .semibold))
                 .foregroundStyle(Color.inraText.opacity(0.92))
         }
             .frame(width: 42, height: 42)
@@ -197,6 +203,7 @@ private struct SummaryGridWidthKey: PreferenceKey {
 
 struct SummaryModuleTile: View {
     @EnvironmentObject private var model: InraAppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let config: SummaryModuleConfig
     let isEditing: Bool
     let isBeingDragged: Bool
@@ -315,7 +322,7 @@ struct SummaryModuleTile: View {
                 x: 0,
                 y: isBeingDragged ? 12 : 0
             )
-            .animation(.spring(response: 0.24, dampingFraction: 0.86), value: isBeingDragged)
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86), value: isBeingDragged)
             .environment(\.colorScheme, moduleBackgroundIsLight ? .light : .dark)
         }
     }
@@ -338,7 +345,7 @@ struct SummaryModuleTile: View {
 
     private var detailChevron: some View {
         Image(systemName: "chevron.right")
-            .font(.system(size: 10, weight: .semibold))
+            .font(.inraSystem(size: 10, weight: .semibold))
             .foregroundStyle(Color.inraTertiaryText)
             .frame(width: 22, height: 22)
             .contentShape(Rectangle())
@@ -512,6 +519,7 @@ struct SummaryTileBackground: View {
 struct SummaryModulesSheet: View {
     @EnvironmentObject private var model: InraAppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -520,7 +528,7 @@ struct SummaryModulesSheet: View {
                     ForEach(model.summaryLayout) { item in
                         HStack(spacing: 12) {
                             Image(systemName: item.kind.icon)
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.inraSystem(size: 15, weight: .medium))
                                 .foregroundStyle(Color.inraAccent)
                                 .frame(width: 26)
                             VStack(alignment: .leading, spacing: 2) {
@@ -546,8 +554,12 @@ struct SummaryModulesSheet: View {
 
                 Section {
                     Button("恢复默认布局", role: .destructive) {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                        if reduceMotion {
                             model.resetSummaryLayout()
+                        } else {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                                model.resetSummaryLayout()
+                            }
                         }
                     }
                 }
@@ -587,7 +599,7 @@ private struct SummaryTrendWindowPicker: View {
                     InraHaptics.impact(.light, intensity: 0.6)
                 } label: {
                     Text("\(days)天")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.inraSystem(size: 10.5, weight: .medium))
                         .foregroundStyle(selectedDays == days ? Color.inraText : Color.inraSecondaryText)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2.5)

@@ -44,14 +44,14 @@ struct SettingsView: View {
                             )
                             .frame(width: 44, height: 44)
                         Image(systemName: "antenna.radiowaves.left.and.right")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.inraSystem(size: 18, weight: .semibold))
                             .foregroundStyle(.white)
                     }
                     .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("iGPSPORT 国内站")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.inraSystem(size: 17, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         if model.hasIGPSPORTCredentials {
                             Text(model.accountLabel)
@@ -66,7 +66,7 @@ struct SettingsView: View {
                     Spacer(minLength: 8)
                     if model.hasIGPSPORTCredentials {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 20))
+                            .font(.inraSystem(size: 20))
                             .foregroundStyle(Color.inraAccent)
                             .accessibilityLabel("已连接")
                     }
@@ -98,7 +98,7 @@ struct SettingsView: View {
                         Button("退出") {
                             model.signOutIGPSPORT()
                         }
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.inraSystem(size: 14, weight: .semibold))
                         .foregroundStyle(Color.inraSecondaryText)
                         .frame(height: 46)
                         .padding(.horizontal, 18)
@@ -141,14 +141,14 @@ struct SettingsView: View {
                             .fill(Color.inraField)
                             .frame(width: 42, height: 42)
                         Image(systemName: "gearshape.fill")
-                            .font(.system(size: 18, weight: .medium))
+                            .font(.inraSystem(size: 18, weight: .medium))
                             .foregroundStyle(Color.inraSecondaryText)
                     }
                     .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("设置")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.inraSystem(size: 17, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text("外观、Apple 健康与隐私")
                             .font(.footnote)
@@ -156,7 +156,7 @@ struct SettingsView: View {
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.inraSystem(size: 12, weight: .semibold))
                         .foregroundStyle(Color.inraTertiaryText)
                         .accessibilityHidden(true)
                 }
@@ -168,7 +168,7 @@ struct SettingsView: View {
     private var aboutFooter: some View {
         VStack(spacing: 5) {
             Text("Inra")
-                .font(.system(size: 26, weight: .semibold, design: .serif))
+                .font(.inraSystem(size: 26, weight: .semibold, design: .serif))
                 .foregroundStyle(Color.inraText)
             Text("向内探索")
                 .font(.caption.weight(.medium))
@@ -213,13 +213,13 @@ struct AppSettingsView: View {
                                 .fill(Color.inraAccent.opacity(0.13))
                                 .frame(width: 34, height: 34)
                             Image(systemName: "heart.fill")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.inraSystem(size: 14, weight: .semibold))
                                 .foregroundStyle(Color.inraAccent)
                         }
                         .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("健康数据访问")
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.inraSystem(size: 16, weight: .medium))
                                 .foregroundStyle(Color.inraText)
                             Text("读取/写回清单 · 当前实际覆盖 · 权限排查")
                                 .font(.caption)
@@ -236,7 +236,7 @@ struct AppSettingsView: View {
                     Task { await model.refreshHealth(requestAuth: true) }
                 } label: {
                     Label("授权并刷新 Apple 健康", systemImage: "arrow.clockwise")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.inraSystem(size: 15, weight: .medium))
                         .foregroundStyle(Color.inraAccent)
                 }
                 .listRowBackground(Color.inraCard)
@@ -250,7 +250,7 @@ struct AppSettingsView: View {
             Section("数据与隐私") {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.inraSystem(size: 16, weight: .medium))
                         .foregroundStyle(Color.inraAccent)
                         .frame(width: 22)
                         .accessibilityHidden(true)
@@ -292,14 +292,14 @@ struct AppSettingsRow: View {
                     .fill(tint.opacity(0.13))
                     .frame(width: 34, height: 34)
                 Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.inraSystem(size: 14, weight: .semibold))
                     .foregroundStyle(tint)
             }
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.inraSystem(size: 16, weight: .medium))
                     .foregroundStyle(Color.inraText)
                 Text(subtitle)
                     .font(.caption)
@@ -324,14 +324,14 @@ struct NavigationBarSettingsView: View {
                                 .fill(Color.inraField)
                                 .frame(width: 34, height: 34)
                             Image(systemName: tab.systemImage)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.inraSystem(size: 14, weight: .semibold))
                                 .foregroundStyle(Color.inraAccent)
                         }
                         .accessibilityHidden(true)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tab.title)
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.inraSystem(size: 16, weight: .medium))
                                 .foregroundStyle(Color.inraText)
                             Text(tab.isFixed ? "固定显示" : tab.tabDescription)
                                 .font(.caption)

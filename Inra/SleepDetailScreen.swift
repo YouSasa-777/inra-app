@@ -228,7 +228,7 @@ struct SleepStageHistoryChart: View {
                         context.stroke(line, with: .color(Color.inraSeparator.opacity(0.55)), style: StrokeStyle(lineWidth: 0.6))
                         context.draw(
                             Text(String(format: "%02d:00", (24 + hour) % 24))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: plot.minX - 5, y: y),
                             anchor: .trailing
@@ -273,7 +273,7 @@ struct SleepStageHistoryChart: View {
                         let centerX = plot.minX + slotWidth * (CGFloat(index) + 0.5)
                         context.draw(
                             Text(formatter.string(from: days[index]))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: index == 0 ? plot.minX : (index == days.count - 1 ? plot.maxX : centerX), y: size.height - 10),
                             anchor: index == 0 ? .leading : (index == days.count - 1 ? .trailing : .center)
@@ -385,7 +385,7 @@ struct SleepStageHypnogram: View {
                         )
                         context.draw(
                             Text(stage.chartTitle)
-                                .font(.system(size: 10, weight: .medium))
+                                .font(.inraSystem(size: 10, weight: .medium))
                                 .foregroundColor(Color.inraSecondaryText),
                             at: CGPoint(x: labelWidth - 6, y: centerY),
                             anchor: .trailing
@@ -461,7 +461,7 @@ struct SleepStageHypnogram: View {
                         let date = domain.start.addingTimeInterval(span * Double(fraction))
                         context.draw(
                             Text(formatter.string(from: date))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: x, y: size.height - 10),
                             anchor: index == 0 ? .leading : (index == tickCount - 1 ? .trailing : .center)
@@ -588,7 +588,7 @@ struct SleepDurationPillChart: View {
                         let centerX = plot.minX + slotWidth * (CGFloat(index) + 0.5)
                         context.draw(
                             Text(formatter.string(from: days[index]))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(
                                 x: index == 0 ? plot.minX : (index == days.count - 1 ? plot.maxX : centerX),
@@ -692,7 +692,7 @@ struct SleepStageCapsuleHistoryChart: View {
                         )
                         context.draw(
                             Text(String(format: "%02d:00", (24 + hour) % 24))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(x: plot.minX - 5, y: y),
                             anchor: .trailing
@@ -765,7 +765,7 @@ struct SleepStageCapsuleHistoryChart: View {
                         let centerX = plot.minX + slotWidth * (CGFloat(index) + 0.5)
                         context.draw(
                             Text(formatter.string(from: days[index]))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.inraSystem(size: 9, weight: .medium))
                                 .foregroundColor(Color.inraTertiaryText),
                             at: CGPoint(
                                 x: index == 0 ? plot.minX : (index == days.count - 1 ? plot.maxX : centerX),
@@ -869,7 +869,7 @@ struct SleepDetailScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Label("昨夜睡眠", systemImage: "moon.stars.fill")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.inraSystem(size: 18, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Spacer(minLength: 8)
                     Text("更新于 \(updatedTimeText)")
@@ -878,7 +878,7 @@ struct SleepDetailScreen: View {
                         .foregroundStyle(Color.inraSecondaryText)
                 }
                 Text(InraFormat.duration(assessment.lastNightSleepSeconds))
-                    .font(.system(size: 44, weight: .semibold, design: .rounded))
+                    .font(.inraSystem(size: 44, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Color.inraText)
                     .minimumScaleFactor(0.7)
@@ -901,7 +901,7 @@ struct SleepDetailScreen: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("睡眠详情")
-                            .font(.system(size: 20, weight: .semibold))
+                            .font(.inraSystem(size: 20, weight: .semibold))
                             .tracking(-0.2)
                             .foregroundStyle(Color.inraText)
                         Spacer(minLength: 8)
@@ -921,7 +921,7 @@ struct SleepDetailScreen: View {
                                     .fill(stage.stage.color)
                                     .frame(width: 8, height: 8)
                                 Text(stage.stage.title)
-                                    .font(.system(size: 15, weight: .medium))
+                                    .font(.inraSystem(size: 15, weight: .medium))
                                     .foregroundStyle(Color.inraText)
                                 Spacer(minLength: 8)
                                 Text(InraFormat.duration(stage.seconds))
@@ -940,7 +940,7 @@ struct SleepDetailScreen: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("睡眠详情")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.inraSystem(size: 20, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                     Text("昨夜还没有读到完整的睡眠阶段。下拉刷新后再看看。")
                         .font(.footnote)
@@ -1003,7 +1003,7 @@ struct SleepDetailScreen: View {
                 .padding(.top, 8)
             } label: {
                 Label("计算方式", systemImage: "doc.text.magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.inraSystem(size: 16, weight: .semibold))
                     .foregroundStyle(Color.inraText)
             }
             .tint(Color.inraSecondaryText)

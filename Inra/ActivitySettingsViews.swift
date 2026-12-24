@@ -74,14 +74,14 @@ struct ActivityPageEditorView: View {
                     .fill(Color.inraField)
                     .frame(width: 36, height: 36)
                 Image(systemName: icon)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.inraSystem(size: 15, weight: .semibold))
                     .foregroundStyle(isOn ? Color.inraAccent : Color.inraSecondaryText)
             }
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.inraSystem(size: 16, weight: .medium))
                     .foregroundStyle(Color.inraText)
                 Text(status)
                     .font(.caption)
@@ -121,7 +121,7 @@ struct ActivityPreviewMetricsSettingsView: View {
                         set: { model.setActivityPreviewMetric(metric, enabled: $0, for: selectedSportID) }
                     )) {
                         Label(metric.title, systemImage: icon(for: metric))
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.inraSystem(size: 16, weight: .medium))
                     }
                     .tint(Color.inraAccent)
                     .listRowBackground(Color.inraCard)
@@ -166,7 +166,7 @@ struct RecentActivitiesSettingsView: View {
             Section {
                 Toggle(isOn: showBinding) {
                     Label("在运动页显示", systemImage: "rectangle.stack.fill")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.inraSystem(size: 16, weight: .medium))
                 }
                 .tint(Color.inraAccent)
                 .listRowBackground(Color.inraCard)
@@ -183,7 +183,7 @@ struct RecentActivitiesSettingsView: View {
                                 InraHaptics.impact(.light, intensity: 0.55)
                             } label: {
                                 Text("\(amount)")
-                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                    .font(.inraSystem(size: 15, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(
                                         amount == model.activityRecentCount
@@ -251,7 +251,7 @@ struct ActivityTypesSettingsView: View {
             Section {
                 Toggle(isOn: showBinding) {
                     Label("在运动页显示", systemImage: "square.grid.2x2.fill")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.inraSystem(size: 16, weight: .medium))
                 }
                 .tint(Color.inraAccent)
                 .listRowBackground(Color.inraCard)
@@ -268,7 +268,7 @@ struct ActivityTypesSettingsView: View {
                                 InraHaptics.impact(.light, intensity: 0.55)
                             } label: {
                                 Text("\(amount)")
-                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                    .font(.inraSystem(size: 15, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(
                                         amount == model.activitySportPreviewCount ? Color.white : Color.inraText
@@ -392,7 +392,7 @@ private struct ActivitySportToggleRow: View {
     private func rowLabel(showsHandle: Bool) -> some View {
         HStack(spacing: 11) {
             Image(systemName: sport.symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inraSystem(size: 15, weight: .semibold))
                 .foregroundStyle(Color.inraAccent)
                 .frame(width: 32, height: 32)
                 .background(
@@ -401,12 +401,12 @@ private struct ActivitySportToggleRow: View {
                 )
                 .accessibilityHidden(true)
             Text(sport.title)
-                .font(.system(size: 16, weight: .medium))
+                .font(.inraSystem(size: 16, weight: .medium))
                 .foregroundStyle(Color.inraText)
             Spacer(minLength: 6)
             if showsHandle {
                 Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.inraSystem(size: 14, weight: .semibold))
                     .foregroundStyle(Color.inraTertiaryText)
                     .accessibilityHidden(true)
             }
