@@ -3679,6 +3679,10 @@ struct RideZoneChartCard: View {
 
     private var zoneCount: Int { max(boundaries.count + 1, 1) }
     private var hasSweetSpot: Bool { kind == .power && zoneCount == 8 }
+    private var durationFractions: [Double] {
+        RideZoneDurationBarLayout.fractions(for: data.zoneDurations)
+    }
+    private var durationBarColumnWidth: CGFloat { 92 }
 
     var body: some View {
         RideAppleCard {
@@ -3751,7 +3755,7 @@ struct RideZoneChartCard: View {
                     }
                     .padding(.top, 2)
 
-                    Text("每个\(kind.title)区间的估计时间。")
+                    Text("每个\(kind.title)区间的估计时间；彩色横条长度按该区间时长占全部区间时间的比例绘制。")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.inraText.opacity(0.4))
                         .padding(.top, 1)
@@ -3764,6 +3768,7 @@ struct RideZoneChartCard: View {
         let color = colors.indices.contains(zone) ? colors[zone] : Color.inraText.opacity(0.4)
         let ink = color.inraAdaptiveInk(for: colorScheme)
         let duration = data.zoneDurations.indices.contains(zone) ? data.zoneDurations[zone] : 0
+        let fraction = durationFractions.indices.contains(zone) ? durationFractions[zone] : 0
         return HStack(spacing: 6) {
             Text(zoneTitle(zone))
                 .font(.system(size: 15, weight: .semibold))
@@ -3771,9 +3776,8 @@ struct RideZoneChartCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
                 .frame(width: hasSweetSpot ? 80 : 55, alignment: .leading)
-            Capsule()
-                .fill(color)
-                .frame(width: 29, height: 7)
+            RideZoneDurationBar(fraction: fraction, color: color)
+                .frame(width: durationBarColumnWidth, height: 7)
             Text(rideZoneClock(duration))
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit()
@@ -3786,7 +3790,9 @@ struct RideZoneChartCard: View {
                 .minimumScaleFactor(0.72)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(kind.title)\(zoneTitle(zone))，\(rideZoneClock(duration))，\(rangeLabel(zone))")
+        .accessibilityLabel(
+            "\(kind.title)\(zoneTitle(zone))，\(rideZoneClock(duration))，占区间总时间 \(Int((fraction * 100).rounded()))%，\(rangeLabel(zone))"
+        )
     }
 
     private func zoneTitle(_ zone: Int) -> String {
@@ -3804,6 +3810,25 @@ struct RideZoneChartCard: View {
         if zone == 0 { return "<\(kind.formatValue(boundaries[0])) \(kind.unit)" }
         if zone >= boundaries.count { return "\(kind.formatValue(boundaries.last!))+ \(kind.unit)" }
         return "\(kind.formatValue(boundaries[zone - 1]))–\(kind.formatValue(boundaries[zone])) \(kind.unit)"
+    }
+}
+
+private struct RideZoneDurationBar: View {
+    let fraction: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let fillWidth = max(0, min(1, fraction)) * proxy.size.width
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.inraText.opacity(0.11))
+                Capsule()
+                    .fill(color)
+                    .frame(width: fillWidth)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

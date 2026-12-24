@@ -117,6 +117,18 @@ struct M2SnapshotTests {
         check(standardPower.count == 7, "fallback power model must also have eight zones")
         check(abs(standardPower[3] - 188) < 0.01, "fallback Sweet Spot upper boundary must be 94% FTP")
 
+        // Zone duration bars share one scale: 1 hour vs 2 hours must be 1:2.
+        let timedFractions = RideZoneDurationBarLayout.fractions(for: [3_600, 7_200])
+        check(abs(timedFractions[0] - 1.0 / 3.0) < 0.0001, "one-hour zone should occupy one third of the bar scale")
+        check(abs(timedFractions[1] - 2.0 / 3.0) < 0.0001, "two-hour zone should occupy two thirds of the bar scale")
+        check(abs(timedFractions[1] / timedFractions[0] - 2.0) < 0.0001, "the two-hour bar must be twice the one-hour bar")
+        let singleZoneFractions = RideZoneDurationBarLayout.fractions(for: [0, 7_200])
+        check(singleZoneFractions == [0, 1], "all time in one zone should make that zone fill the bar scale")
+        check(
+            RideZoneDurationBarLayout.fractions(for: [0, 0]) == [0, 0],
+            "zero-duration charts should keep empty bars without dividing by zero"
+        )
+
         print("M2 snapshot tests passed: day-boundary cache safety and merge rules")
     }
 }

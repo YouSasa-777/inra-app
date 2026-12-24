@@ -327,6 +327,17 @@ enum RidePowerZoneLayout {
     }
 }
 
+/// Shared scale for the time bars in a zone list: every zone is drawn
+/// relative to the same total recorded zone time, so a 1h zone is exactly
+/// half the width of a 2h zone in the same ride.
+enum RideZoneDurationBarLayout {
+    static func fractions(for durations: [Double]) -> [Double] {
+        let total = durations.reduce(0.0) { $0 + max(0, $1) }
+        guard total > 0 else { return Array(repeating: 0, count: durations.count) }
+        return durations.map { max(0, $0) / total }
+    }
+}
+
 struct StoredHealthSample {
     let kind: String
     let uuid: String
