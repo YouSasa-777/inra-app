@@ -1,9 +1,18 @@
 # Inra M4 进度记录
 
-> 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
+> 状态：**已完成，通过验收（带非阻塞遗留）** · 开始于 2026-12-22（提前启动视觉与二级页面标准），2026-12-24 收口  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`6681d99` · `Inra-m4-zone-duration-bars-official-signed.ipa`  
+> 最终验收：[M4-RESULT.md](M4-RESULT.md)、[M4-DESIGN-TOKENS.md](M4-DESIGN-TOKENS.md) · 最终官方 CI `51520559462`  
+> 当前已安装构建：`9058dd5` · `Inra-m4-final-official-signed.ipa`  
 > 真机已完成：运动模块视觉合并上线（详情内联地图/透明挖空渐隐/固定定位点、折叠指标可选、预览指标按运动类型、浅色同色指标、电量去消耗柱），摘要身体电量与 HRV 等 curve 图统一为 Apple 短胶囊风格。
+
+## 2026-12-24 M4 验收收口
+
+- 新增 [M4-RESULT.md](M4-RESULT.md) 与 [M4-DESIGN-TOKENS.md](M4-DESIGN-TOKENS.md)：逐项核对 M4-1..M4-6，记录 DoD、before/after 截图路径、token / 组件清单、性能预算与 M4-5 预研结论；M4 按「通过（带非阻塞遗留）」关闭。
+- 可访问性基础（commit `9058dd5`）：`Font.inraSystem` 用 `UIFontMetrics(.body)` 缩放固定字号并限制 1.25×；368 处 `.font(.system(size:…))` 统一替换（另有 2 处本来已是 `.body` 语义字体）。实际以 `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL` 启动真机，先以 1.45× 发现摘要标题截断，降到 1.25× 后摘要 / 运动列表可读（截图 `m4-accessibility-cap125-axxxl-summary.png`、`m4-accessibility-cap125-axxxl-activity.png`）；正常字号回归 `m4-accessibility-default-summary.png`。
+- Reduce Motion：`InraGradientButtonStyle`、外观预设切换、体能窗口切换、评分背景、加载更多、骑行指标展开、摘要恢复默认 / 拖拽高亮等显式过渡接入 `accessibilityReduceMotion`；顶部动态辉光原本已静态化。Reduce Transparency：共享页头 / 读数浮层 / 外观按钮 / 体能与运动操作按钮 / 地图编辑器操作条 7 处 `ultraThinMaterial` 有 96%–97% 不透明卡片色降级（`InraPageScaffold` 两处、`ChartScrubReadout`、`SummaryAppearanceButton`、`CapacityView` 设置按钮、`TrainingView` 编辑胶囊与地图编辑条）。
+- 性能记录：静态预算（顶部动态辉光 10 fps 且 Reduce Motion 停止；图表 Canvas 不在 TimelineView 逐帧重算；区间固定 90 桶、多指标约 54 窗口；时间条 O(区数)）；真机 6 秒 `developer dvt energy`（87 samples / 65 零 / 22 非零；非零中位数约 152.3、最大 342.4，含启动首次绘制，不作 FPS 基准）。未取得 Instruments FPS / 内存峰值，列为 M10 非阻塞遗留。
+- 测试：可访问性分支 `51516419671`（1.45×）与 `51517272407`（9058dd5，1.25×）通过；合并 main 后官方 CI `51520559462` 构建 + M2/M3/M4 全过；下载签名并安装 `Inra-m4-final-official-signed.ipa`。
 
 ## 2026-12-23 运动模块合并 + 全站胶囊趋势
 
