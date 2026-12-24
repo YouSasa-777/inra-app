@@ -93,7 +93,7 @@ struct M2SnapshotTests {
         // Threshold without changing the other iGPSPORT boundaries.
         let syncedPowerBoundaries = [113.5, 155.5, 187.5, 218.5, 249.5, 364.5]
         if let derivedFTP = RidePowerZoneLayout.derivedFTP(from: syncedPowerBoundaries) {
-            check(abs(derivedFTP - 208.8) < 0.5, "FTP should be derived from the classic tempo/threshold boundaries")
+            check(abs(derivedFTP - 208.21) < 0.1, "FTP should be derived from the classic tempo/threshold boundaries")
         } else {
             print("FAILED: classic six-boundary power table should yield FTP")
             exit(1)

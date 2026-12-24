@@ -1120,16 +1120,7 @@ struct SummaryBodyBatteryDayChart: View {
                     // Keep only three meaningful labels: start, peak, forecast end.
                     let firstPoint = sortedObserved.first
                     let peakPoint = sortedObserved.max(by: { $0.value < $1.value })
-                    func repeatsLabel(_ point: TrendPoint, _ other: TrendPoint?) -> Bool {
-                        guard let other else { return false }
-                        return BodyBatteryDayChartLabels.duplicates(
-                            date: point.date,
-                            value: point.value,
-                            otherDate: other.date,
-                            otherValue: other.value
-                        )
-                    }
-                    if let first = firstPoint, !repeatsLabel(first, peakPoint) {
+                    if let first = firstPoint, !isDuplicateLabel(first, peakPoint) {
                         let point = position(first.date, value: first.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(first.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
@@ -1150,8 +1141,8 @@ struct SummaryBodyBatteryDayChart: View {
                             .allowsHitTesting(false)
                     }
                     if let last = sortedForecast.last ?? sortedObserved.last,
-                       !repeatsLabel(last, peakPoint),
-                       !repeatsLabel(last, firstPoint) {
+                       !isDuplicateLabel(last, peakPoint),
+                       !isDuplicateLabel(last, firstPoint) {
                         let point = position(last.date, value: last.value, width: width, height: height, dayStart: dayStart, daySpan: daySpan)
                         Text("\(Int(last.value.rounded()))")
                             .font(.system(size: 11, weight: .medium))
@@ -1250,6 +1241,16 @@ struct SummaryBodyBatteryDayChart: View {
             top = Color(red: 1.0, green: 0.47, blue: 0.38)
         }
         return [top.opacity(isForecast ? 0.44 : 0.96), top.opacity(isForecast ? 0.16 : 0.52)]
+    }
+
+    private func isDuplicateLabel(_ point: TrendPoint, _ other: TrendPoint?) -> Bool {
+        guard let other else { return false }
+        return BodyBatteryDayChartLabels.duplicates(
+            date: point.date,
+            value: point.value,
+            otherDate: other.date,
+            otherValue: other.value
+        )
     }
 
     private func lineShading(isForecast: Bool, top: CGFloat, bottom: CGFloat) -> GraphicsContext.Shading {
