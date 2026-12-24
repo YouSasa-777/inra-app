@@ -2,6 +2,8 @@ name: M5 Coach temporary smoke build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/coach-ai-bridge]
 
 permissions:
   contents: read
