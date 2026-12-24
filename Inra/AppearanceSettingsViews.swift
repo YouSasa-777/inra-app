@@ -705,7 +705,7 @@ struct ChartStyleSettingsView: View {
             } header: {
                 Text("运动详情")
             } footer: {
-                Text("区间图的普通曲线使用该指标的平均色；胶囊模式继续使用区间纵向渐变。")
+                Text("区间图的普通曲线直接复用同一套分区色纵向渐变，不再使用单一平均色；胶囊模式保持原来的纵向渐变。")
             }
         }
         .listStyle(.insetGrouped)
