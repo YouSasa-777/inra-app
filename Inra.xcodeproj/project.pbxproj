@@ -55,6 +55,9 @@
 		A20000000000000000000040 /* CoachEditorViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000042 /* CoachEditorViews.swift */; };
 		A20000000000000000000041 /* CoachChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000043 /* CoachChatView.swift */; };
 		A20000000000000000000042 /* AppConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000044 /* AppConnectionsView.swift */; };
+		A20000000000000000000043 /* IntervalsICU.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000045 /* IntervalsICU.swift */; };
+		A20000000000000000000044 /* BridgeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000046 /* BridgeModels.swift */; };
+		A20000000000000000000045 /* BridgeRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* BridgeRunner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -108,6 +111,9 @@
 		A10000000000000000000042 /* CoachEditorViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachEditorViews.swift; sourceTree = "<group>"; };
 		A10000000000000000000043 /* CoachChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatView.swift; sourceTree = "<group>"; };
 		A10000000000000000000044 /* AppConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConnectionsView.swift; sourceTree = "<group>"; };
+		A10000000000000000000045 /* IntervalsICU.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntervalsICU.swift; sourceTree = "<group>"; };
+		A10000000000000000000046 /* BridgeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeModels.swift; sourceTree = "<group>"; };
+		A10000000000000000000047 /* BridgeRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeRunner.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -179,6 +185,9 @@
 				A10000000000000000000042 /* CoachEditorViews.swift */,
 				A10000000000000000000043 /* CoachChatView.swift */,
 				A10000000000000000000044 /* AppConnectionsView.swift */,
+				A10000000000000000000045 /* IntervalsICU.swift */,
+				A10000000000000000000046 /* BridgeModels.swift */,
+				A10000000000000000000047 /* BridgeRunner.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -309,6 +318,9 @@
 				A20000000000000000000040 /* CoachEditorViews.swift in Sources */,
 				A20000000000000000000041 /* CoachChatView.swift in Sources */,
 				A20000000000000000000042 /* AppConnectionsView.swift in Sources */,
+				A20000000000000000000043 /* IntervalsICU.swift in Sources */,
+				A20000000000000000000044 /* BridgeModels.swift in Sources */,
+				A20000000000000000000045 /* BridgeRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

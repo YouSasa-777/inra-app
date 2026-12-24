@@ -60,26 +60,28 @@ enum BridgePlatform: String, CaseIterable, Identifiable, Codable {
         case .coros: return "先验证 COROS OAuth / MCP 数据范围"
         case .magene: return "先走 FIT 文件导入"
         case .strava: return "OAuth · 上传活动"
-        case .intervalsICU: return "API Key · 活动与课表双向"
+        case .intervalsICU: return "API Key · 活动与课表可上传"
         case .trainingPeaks: return "API 需审批 · 先文件导入导出"
         case .outbase: return "公开 API 未确认 · 先文件导出分享"
         }
     }
 }
 
-/// First-pass connection inventory. The connector/flow engine will attach
-/// concrete sync operations to these platform capabilities.
 struct AppConnectionsView: View {
     @EnvironmentObject private var model: InraAppModel
+    @State private var flows = BridgeFlowStore.load()
+    @State private var runningFlowID: UUID?
+    @State private var intervalsConnected = IntervalsICUConnectionStore.isConnected
+    @State private var intervalsName = IntervalsICUConnectionStore.load().athleteName
 
     var body: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("连接与数据流分开", systemImage: "arrow.triangle.branch")
+                    Label("连接是账号，数据流才是桥", systemImage: "arrow.triangle.branch")
                         .font(.inraSystem(size: 16, weight: .semibold))
                         .foregroundStyle(Color.inraText)
-                    Text("连接是账号授权；数据流决定哪个平台的数据流向哪里。例如 iGPSPORT → Inra → Strava，或 Inra 课表 → Intervals.icu 日历。")
+                    Text("连接负责保存账号授权；数据流决定哪类数据从哪里流向哪里。一个数据流只做一件事，失败不会标记为已发送，重复运行不会重复上传。")
                         .font(.footnote)
                         .foregroundStyle(Color.inraSecondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -88,7 +90,40 @@ struct AppConnectionsView: View {
                 .listRowBackground(Color.inraCard)
             }
 
-            Section("Apple 健康与 iGPSPORT") {
+            Section {
+                if flows.isEmpty {
+                    Text("还没有数据流。先连接 Intervals.icu，再新建「Inra 本机 → Intervals.icu」。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .listRowBackground(Color.inraCard)
+                } else {
+                    ForEach(Array(flows.enumerated()), id: \.element.id) { index, flow in
+                        flowRow(flow, index: index)
+                            .listRowBackground(Color.inraCard)
+                    }
+                    .onDelete { offsets in
+                        flows.remove(atOffsets: offsets)
+                        BridgeFlowStore.save(flows)
+                    }
+                }
+                NavigationLink {
+                    BridgeFlowEditorView { flow in
+                        flows.append(flow)
+                        BridgeFlowStore.save(flows)
+                    }
+                } label: {
+                    Label("新建数据流", systemImage: "plus.circle.fill")
+                        .font(.inraSystem(size: 15, weight: .medium))
+                        .foregroundStyle(Color.inraAccent)
+                }
+                .listRowBackground(Color.inraCard)
+            } header: {
+                Text("数据流")
+            } footer: {
+                Text("当前已接通：Inra → Intervals.icu 的骑行活动和教练课表。Apple / iGPSPORT → Inra 仍走现有导入路径；其余平台将在后续接入，不把尚未接通的流程写成可用。")
+            }
+
+            Section("已有数据来源") {
                 NavigationLink {
                     HealthDataCoverageView()
                 } label: {
@@ -110,6 +145,31 @@ struct AppConnectionsView: View {
                 .listRowBackground(Color.inraCard)
             }
 
+            Section("训练平台 / 中转") {
+                NavigationLink {
+                    IntervalsICUConnectionView()
+                } label: {
+                    connectionRow(
+                        platform: .intervalsICU,
+                        status: intervalsConnected
+                            ? "已连接：\(intervalsName.isEmpty ? "Intervals.icu 账号" : intervalsName)"
+                            : "未连接 · 用 API Key 连接，可上传活动与课表",
+                        isConnected: intervalsConnected
+                    )
+                }
+                .listRowBackground(Color.inraCard)
+
+                connectionRow(
+                    platform: .trainingPeaks,
+                    status: BridgePlatform.trainingPeaks.feasibility,
+                    isConnected: false
+                )
+                .listRowBackground(Color.inraCard)
+            } footer: {
+                Text("Intervals.icu 是当前第一个可运行的出站连接；活动从本机 FIT 上传，课表从教练日历上传到 ICU 事件。")
+                    .font(.caption)
+            }
+
             Section {
                 ForEach([BridgePlatform.garmin, .coros, .magene], id: \.self) { platform in
                     connectionRow(platform: platform, status: platform.feasibility, isConnected: false)
@@ -118,7 +178,7 @@ struct AppConnectionsView: View {
             } header: {
                 Text("运动记录来源")
             } footer: {
-                Text("这些平台以导入 Inra 为主。自动同步要在 OAuth / 合作伙伴授权或文件导入之间逐个落地，不能把未接通写成已连接。")
+                Text("这些平台以导入 Inra 为主。自动同步要在 OAuth / 合作伙伴授权或文件导入之间逐个落地。")
                     .font(.caption)
             }
 
@@ -130,19 +190,7 @@ struct AppConnectionsView: View {
             } header: {
                 Text("社区去向")
             } footer: {
-                Text("Strava 与 Outbase 主要接收活动。Strava 官方 API 支持 OAuth 活动上传；Outbase 暂未确认公开 API，先保留 FIT 导出 / 系统分享路径。")
-                    .font(.caption)
-            }
-
-            Section {
-                ForEach([BridgePlatform.intervalsICU, .trainingPeaks], id: \.self) { platform in
-                    connectionRow(platform: platform, status: platform.feasibility, isConnected: false)
-                        .listRowBackground(Color.inraCard)
-                }
-            } header: {
-                Text("训练平台 / 中转")
-            } footer: {
-                Text("Intervals.icu 是第一阶段重点：活动与计划课表都可双向。TrainingPeaks 官方 API 需要获批，先走导入导出。")
+                Text("Strava 官方 API 支持 OAuth 活动上传；Outbase 暂未确认公开 API。两者的自动上传还没有接入。")
                     .font(.caption)
             }
         }
@@ -151,6 +199,82 @@ struct AppConnectionsView: View {
         .background(InraAmbientBackground())
         .navigationTitle("关联应用")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            intervalsConnected = IntervalsICUConnectionStore.isConnected
+            intervalsName = IntervalsICUConnectionStore.load().athleteName
+        }
+    }
+
+    private func flowRow(_ flow: BridgeFlow, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: flow.dataKind.symbol)
+                    .font(.inraSystem(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.inraAccent)
+                    .frame(width: 24, height: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(flow.title)
+                        .font(.inraSystem(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.inraText)
+                    Text(flow.dataKind.title)
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+                Spacer(minLength: 6)
+                Toggle("", isOn: Binding(
+                    get: { flows.indices.contains(index) ? flows[index].isEnabled : false },
+                    set: { value in
+                        guard flows.indices.contains(index) else { return }
+                        flows[index].isEnabled = value
+                        BridgeFlowStore.save(flows)
+                    }
+                ))
+                .labelsHidden()
+                .tint(Color.inraAccent)
+                .accessibilityLabel("启用数据流 \(flow.title)")
+            }
+            if let result = flow.lastResult {
+                Text(result)
+                    .font(.caption2)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                if let lastRun = flow.lastRunAt {
+                    Text(Self.relativeRunText(lastRun))
+                        .font(.caption2)
+                        .foregroundStyle(Color.inraTertiaryText)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    runFlow(at: index)
+                } label: {
+                    HStack(spacing: 5) {
+                        if runningFlowID == flow.id { ProgressView().controlSize(.mini) }
+                        Text(runningFlowID == flow.id ? "运行中" : "立即运行")
+                    }
+                    .font(.inraSystem(size: 13, weight: .medium))
+                    .foregroundStyle(Color.inraAccent)
+                }
+                .disabled(runningFlowID != nil || !flow.isEnabled)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private func runFlow(at index: Int) {
+        guard runningFlowID == nil, flows.indices.contains(index) else { return }
+        let flow = flows[index]
+        runningFlowID = flow.id
+        Task { @MainActor in
+            let result = await BridgeRunner.run(flow, model: model)
+            if let current = flows.firstIndex(where: { $0.id == flow.id }) {
+                flows[current].lastRunAt = Date()
+                flows[current].lastResult = result
+                BridgeFlowStore.save(flows)
+            }
+            runningFlowID = nil
+        }
     }
 
     private func connectionRow(
@@ -194,5 +318,187 @@ struct AppConnectionsView: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private static func relativeRunText(_ date: Date) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.unitsStyle = .short
+        return "上次运行：" + formatter.localizedString(for: date, relativeTo: Date())
+    }
+}
+
+private struct BridgeFlowEditorView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var source: BridgeEndpoint = .inra
+    @State private var destination: BridgeEndpoint = .intervalsICU
+    @State private var dataKind: BridgeDataKind = .activity
+    @State private var validationMessage: String?
+    let onAdd: (BridgeFlow) -> Void
+
+    var body: some View {
+        Form {
+            Section("来源") {
+                Picker("从哪里来", selection: $source) {
+                    ForEach(BridgeEndpoint.allCases) { endpoint in
+                        Label(endpoint.title, systemImage: endpoint.symbol).tag(endpoint)
+                    }
+                }
+            }
+            .listRowBackground(Color.inraCard)
+
+            Section("数据类型") {
+                Picker("传什么", selection: $dataKind) {
+                    ForEach(BridgeDataKind.allCases) { kind in
+                        Label(kind.title, systemImage: kind.symbol).tag(kind)
+                    }
+                }
+            }
+            .listRowBackground(Color.inraCard)
+
+            Section("去向") {
+                Picker("到哪里去", selection: $destination) {
+                    ForEach(BridgeEndpoint.allCases) { endpoint in
+                        Label(endpoint.title, systemImage: endpoint.symbol).tag(endpoint)
+                    }
+                }
+            }
+            .listRowBackground(Color.inraCard)
+
+            Section {
+                Button("保存数据流") { save() }
+                    .font(.inraSystem(size: 16, weight: .semibold))
+                if let validationMessage {
+                    Text(validationMessage)
+                        .font(.footnote)
+                        .foregroundStyle(Color.red)
+                }
+            } footer: {
+                Text("当前运行能力：Inra → Intervals.icu 的骑行活动、教练课表。其余组合可以保存为草稿，但运行时会明确显示尚未接入，不会假装传输成功。")
+            }
+            .listRowBackground(Color.inraCard)
+        }
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("新建数据流")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func save() {
+        guard source != destination else {
+            validationMessage = "来源和去向不能是同一个。"
+            return
+        }
+        onAdd(BridgeFlow(source: source, destination: destination, dataKind: dataKind))
+        dismiss()
+    }
+}
+
+private struct IntervalsICUConnectionView: View {
+    @State private var athleteID: String
+    @State private var apiKey: String
+    @State private var athleteName: String
+    @State private var isWorking = false
+    @State private var statusMessage: String?
+    @State private var statusIsError = false
+
+    init() {
+        let connection = IntervalsICUConnectionStore.load()
+        _athleteID = State(initialValue: connection.athleteID)
+        _athleteName = State(initialValue: connection.athleteName)
+        _apiKey = State(initialValue: IntervalsICUKeychainStore.load() ?? "")
+    }
+
+    var body: some View {
+        List {
+            Section {
+                TextField("Athlete ID（例如 i12345，可留空自动获取）", text: $athleteID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                SecureField("Intervals.icu API Key", text: $apiKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            } header: {
+                Text("连接凭据")
+            } footer: {
+                Text("在 Intervals.icu 的 Settings → Developer Settings 生成 API Key。API Key 存在本机钥匙串；Inra 直接向 intervals.icu 发请求，没有自建服务器。")
+            }
+            .listRowBackground(Color.inraCard)
+
+            Section {
+                Button {
+                    testAndSave()
+                } label: {
+                    HStack {
+                        Label("测试并保存连接", systemImage: "antenna.radiowaves.left.and.right")
+                            .font(.inraSystem(size: 16, weight: .medium))
+                        Spacer()
+                        if isWorking { ProgressView() }
+                    }
+                }
+                .disabled(isWorking)
+                if let statusMessage {
+                    Text(statusMessage)
+                        .font(.footnote)
+                        .foregroundStyle(statusIsError ? Color.red : Color.inraAccent)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if IntervalsICUConnectionStore.isConnected {
+                    Button("断开 Intervals.icu", role: .destructive) {
+                        IntervalsICUKeychainStore.clear()
+                        IntervalsICUConnectionStore.clear()
+                        apiKey = ""
+                        athleteID = ""
+                        athleteName = ""
+                        statusIsError = false
+                        statusMessage = "已断开 Intervals.icu。已有数据流不会删除，只会暂停发送。"
+                    }
+                }
+            } header: {
+                Text("验证")
+            } footer: {
+                Text("连接只负责授权。回到「关联应用」新建数据流，才会真正上传活动和课表。")
+            }
+            .listRowBackground(Color.inraCard)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("Intervals.icu")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func testAndSave() {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedID = athleteID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else {
+            statusIsError = true
+            statusMessage = IntervalsICUError.missingAPIKey.localizedDescription
+            return
+        }
+        let client = IntervalsICUClient(
+            connection: IntervalsICUConnection(athleteID: trimmedID, athleteName: athleteName),
+            apiKey: trimmedKey
+        )
+        isWorking = true
+        statusIsError = false
+        statusMessage = "正在向 Intervals.icu 验证账号…"
+        Task { @MainActor in
+            do {
+                let identity = try await client.testConnection()
+                try IntervalsICUKeychainStore.save(trimmedKey)
+                let connection = IntervalsICUConnection(athleteID: identity.id, athleteName: identity.name)
+                IntervalsICUConnectionStore.save(connection)
+                athleteID = identity.id
+                athleteName = identity.name
+                statusIsError = false
+                statusMessage = "连接成功：\(identity.name)（\(identity.id)）"
+                InraHaptics.impact(.light, intensity: 0.8)
+            } catch {
+                statusIsError = true
+                statusMessage = error.localizedDescription
+            }
+            isWorking = false
+        }
     }
 }
