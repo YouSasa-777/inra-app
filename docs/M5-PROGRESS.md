@@ -1,8 +1,8 @@
 # M5 / 教练与数据桥 · 第一阶段进度
 
 > 日期：2026-12-24  
-> 分支：`feature/coach-ai-bridge`  
-> 状态：**进行中，尚未合并 main，也不是正式版**
+> 分支：`main`（阶段合并 `420ed37`，把 `feature/coach-ai-bridge` 已验证内容并入）  
+> 状态：**第一阶段已入 main 并有官方主分支构建；整个 M5 目标仍在进行，剩余平台/真实凭据验证未完成**
 
 ## 这一阶段已经落地的能力
 
@@ -52,6 +52,8 @@
 - 已安装测试包：`.downloads/impactor/Inra-bridge-v1-signed.ipa`（来自 run `51545700098`）。
 - xcode-27 CI `51548039345`：文件 bridge fallback 构建 + M2/M3/M4 测试通过（commit `17d2246`）。
 - 已安装测试包：`.downloads/impactor/Inra-bridge-v2-signed.ipa`（来自 run `51548039345`）。
+- **阶段合并 main**：merge commit `420ed37`（`--no-ff`，父提交 `986028d` 与 `e4f7afd`）。
+- **官方主分支 CI `51549758429`**：构建 + M2/M3/M4 全过；已把该 run 的 unsigned artifact 签名、安装并启动确认，包名 `.downloads/impactor/Inra-m5-phase1-official-signed.ipa`。这是阶段里程碑构建，不代表 M5 全部完成。
 - 临时 macos-26 workflow 已从分支删除；最终分支提交 `da99260` 仅比被验证的 `93b52fa` 多删该 workflow 文件。
 - 真机截图（`.downloads/ui-shots/`）：
   - `bridge-v1-hub.png`：连接 / 数据流 hub
