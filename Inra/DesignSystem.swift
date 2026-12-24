@@ -5,8 +5,9 @@ import UIKit
 extension Font {
     /// Dense metric/chart layouts use explicit point sizes, so they do not
     /// inherit Dynamic Type automatically. Scale them with UIKit's metrics
-    /// (capped at 1.45× so fixed-width chart columns do not overflow at the
-    /// largest accessibility sizes). Full per-page reflow remains a later
+    /// (capped at 1.25× so fixed-width chart columns do not overflow at the
+    /// largest accessibility sizes; verified at AX XXXL). Full per-page reflow
+    /// remains a later
     /// accessibility pass.
     static func inraSystem(
         size: CGFloat,
@@ -14,7 +15,7 @@ extension Font {
         design: Font.Design = .default
     ) -> Font {
         let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
-        return .system(size: min(scaled, size * 1.45), weight: weight, design: design)
+        return .system(size: min(scaled, size * 1.25), weight: weight, design: design)
     }
 }
 
