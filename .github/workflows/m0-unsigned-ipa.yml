@@ -53,6 +53,13 @@ jobs:
           swiftc Inra/BodyBatteryPresentation.swift scripts/ci/test-m4-bodybattery.swift -o "$RUNNER_TEMP/m4-bodybattery-tests"
           "$RUNNER_TEMP/m4-bodybattery-tests"
 
+      - name: M5 network clients and coach plan tests
+        if: always()
+        run: |
+          set -euo pipefail
+          swiftc Inra/AIConnection.swift Inra/CoachModels.swift Inra/IntervalsICU.swift scripts/ci/test-m5-network-clients.swift -o "$RUNNER_TEMP/m5-network-tests"
+          "$RUNNER_TEMP/m5-network-tests"
+
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
