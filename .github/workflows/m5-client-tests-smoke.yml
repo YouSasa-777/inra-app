@@ -21,3 +21,4 @@ jobs:
           swiftc Inra/AIConnection.swift Inra/CoachModels.swift Inra/IntervalsICU.swift scripts/ci/test-m5-network-clients.swift -o "$RUNNER_TEMP/m5-network-tests"
           "$RUNNER_TEMP/m5-network-tests"
 # retry runner
+# retry runner 2
