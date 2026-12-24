@@ -2,7 +2,7 @@
 
 > 状态：**进行中** · 开始于 2026-12-22（提前启动视觉与二级页面标准）  
 > 目标：视觉系统 v2 × 身体 / 运动页重构  
-> 当前已安装构建：`56f5c7f` · `Inra-m4-motion-capsule-v1.1-signed.ipa`  
+> 当前已安装构建：`8850739` · `Inra-m4-curve-style-official-signed.ipa`  
 > 真机已完成：运动模块视觉合并上线（详情内联地图/透明挖空渐隐/固定定位点、折叠指标可选、预览指标按运动类型、浅色同色指标、电量去消耗柱），摘要身体电量与 HRV 等 curve 图统一为 Apple 短胶囊风格。
 
 ## 2026-12-23 运动模块合并 + 全站胶囊趋势
@@ -16,6 +16,12 @@
 - 非曲线图（睡眠阶段时间轴、分类阶段/步数条、HR 功率散点）保持原样。
 - 验证：测试 CI `51333315424` 通过，真机截图 `.downloads/ui-shots/capsule-style-summary.png`、`capsule-style-ride-zone2.png`；合并 main 后正式 CI `51334243673` 通过，官方签名包 `Inra-m4-motion-capsule-official-signed.ipa` 已安装。
 - **宽度修整（2026-12-24，`56f5c7f`）**：首版 App 只缩短了胶囊高度，仍沿用旧柱宽，摘要 HRV 等小图看起来像粗圆块；Web 定稿和 `plugins/inra-fitness` 面板中是细长竖条。已同步收窄 `SummarySparkline`、`SummaryBodyBatteryDayChart`、`TrendLineChart`、`TrendSleepChart`、`CapsuleTrendChart`、`TrainingLoadChart`、`RideMultiSeriesCurveChart` 的宽度，真机截图 `.downloads/ui-shots/capsule-width-summary.png`。测试 CI `51342356587` 通过；main 的 `xcode-27` 流水线 `51486369330` 排队 15 分钟超时取消，未产出新的 main artifact，最终安装的是同 commit 的测试流水线签名包并复制为 `Inra-m4-motion-capsule-v1.1-signed.ipa`。
+- **曲线图重做与图表样式选择（2026-12-24，`7afc0f7` + `8850739`）**：
+  - 按新参考图与 `plugins/inra-fitness` 的测量/渲染规则，心率、功率区间图改为 90 个真实时间桶；每桶保留均值并计算 min/max 包络，胶囊上下端跟随数值范围，不再等长。
+  - 心率轴下限 100、功率轴下限 -115；4 个时间刻度（0 / ⅓ / ⅔ / 1）；局部区间纵向渐变；拖动选中时白边 + 蓝色外环，其他胶囊 64% 不透明度。
+  - 「外观 → 图表样式」新增 14 个独立选项（默认全部胶囊曲线）：身体电量、HRV、静息心率、睡眠、疲劳、体能、状态、日常训练负荷、训练负荷坡度、体能/疲劳叠加图、速度区间图、心率区间图、功率区间图、多指标曲线图。
+  - 每个选项可选「胶囊曲线」或「普通曲线」，存 `UserDefaults` 键 `inra.chart_style.v1.<key>`，即刻更新所有出现该图的位置；普通区间曲线用该指标的平均色。
+  - 验证：测试 CI `51489488291` 与 `51493013229` 通过；真机确认设置页、HRV 普通曲线及心率区间普通曲线切换，且其他图仍为胶囊；合并 main 后正式 CI `51494261495` 通过并安装 `Inra-m4-curve-style-official-signed.ipa`。截图 `.downloads/ui-shots/zone-band-heart-full.png`、`chart-style-options.png`、`chart-style-summary-hrv-line.png`、`chart-style-heartzone-line3.png`。
 
 ## 第一项：二级页面标准 v0.3 + 身体电量样板
 
