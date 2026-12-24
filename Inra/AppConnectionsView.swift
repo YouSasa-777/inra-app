@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum BridgePlatform: String, CaseIterable, Identifiable, Codable {
     case appleHealth
@@ -67,6 +68,186 @@ enum BridgePlatform: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+struct BridgeFileImportView: View {
+    @EnvironmentObject private var model: InraAppModel
+    @State private var sourceName = "Garmin"
+    @State private var isPickerPresented = false
+    @State private var isWorking = false
+    @State private var messages: [String] = []
+    @State private var hasError = false
+
+    private let sources = ["Garmin", "COROS", "迈金", "其他 App"]
+
+    var body: some View {
+        List {
+            Section {
+                Picker("文件来自", selection: $sourceName) {
+                    ForEach(sources, id: \.self) { name in
+                        Text(name).tag(name)
+                    }
+                }
+                Picker("文件类型", selection: .constant("FIT")) {
+                    Text("FIT").tag("FIT")
+                }
+            } header: {
+                Text("来源")
+            } footer: {
+                Text("先在 Garmin Connect / COROS / 迈金 App 里导出原始 FIT，再用系统文件选择器选进来。目前只接收 .fit；不解析私有的云端接口。")
+            }
+            .listRowBackground(Color.inraCard)
+
+            Section {
+                Button {
+                    isPickerPresented = true
+                } label: {
+                    HStack {
+                        Label("选择 FIT 文件", systemImage: "doc.badge.plus")
+                            .font(.inraSystem(size: 16, weight: .medium))
+                        Spacer()
+                        if isWorking { ProgressView() }
+                    }
+                }
+                .disabled(isWorking)
+            } footer: {
+                Text("同一文件的 SHA-256 只导入一次；原始字节不改写，来源记为 file-<来源>，因此后续仍可上传完整活动。")
+            }
+            .listRowBackground(Color.inraCard)
+
+            if !messages.isEmpty {
+                Section("导入结果") {
+                    ForEach(messages, id: \.self) { message in
+                        Text(message)
+                            .font(.footnote)
+                            .foregroundStyle(hasError ? Color.red : Color.inraSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .listRowBackground(Color.inraCard)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("导入 FIT")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(
+            isPresented: $isPickerPresented,
+            allowedContentTypes: [UTType(filenameExtension: "fit") ?? .data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case let .success(urls):
+                importFiles(urls)
+            case let .failure(error):
+                hasError = true
+                messages = ["选择文件失败：\(error.localizedDescription)"]
+            }
+        }
+    }
+
+    private func importFiles(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        isWorking = true
+        hasError = false
+        messages = []
+        let source = sourceName
+        Task { @MainActor in
+            for url in urls {
+                do {
+                    let outcome = try model.importExternalFit(from: url, sourceLabel: source)
+                    messages.append(outcome.isNew
+                        ? "已导入：\(outcome.ride.title)"
+                        : "文件已存在，跳过：\(outcome.ride.title)")
+                } catch {
+                    hasError = true
+                    messages.append("\(url.lastPathComponent) 导入失败：\(error.localizedDescription)")
+                }
+            }
+            isWorking = false
+        }
+    }
+}
+
+struct BridgeFileExportView: View {
+    @EnvironmentObject private var model: InraAppModel
+
+    private var rides: [RideSummary] {
+        model.rides.sorted {
+            ($0.startAt ?? .distantPast) > ($1.startAt ?? .distantPast)
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Text("把原始 FIT 通过系统分享面板交给 Strava、Outbase 或其它已安装的 App。导出的是完整原始记录，不是摘要截图或 CSV。")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .listRowBackground(Color.inraCard)
+
+            Section("最近骑行") {
+                if rides.isEmpty {
+                    Text("本机还没有骑行记录。")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .listRowBackground(Color.inraCard)
+                } else {
+                    ForEach(Array(rides.prefix(50))) { ride in
+                        if let url = model.rawFileURL(for: ride) {
+                            ShareLink(item: url) {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(ride.title)
+                                            .font(.inraSystem(size: 15, weight: .medium))
+                                            .foregroundStyle(Color.inraText)
+                                            .lineLimit(2)
+                                        Text(Self.subtitle(for: ride))
+                                            .font(.caption)
+                                            .foregroundStyle(Color.inraSecondaryText)
+                                    }
+                                    Spacer(minLength: 6)
+                                    Label("分享 FIT", systemImage: "square.and.arrow.up")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(Color.inraAccent)
+                                }
+                            }
+                            .listRowBackground(Color.inraCard)
+                        } else {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ride.title)
+                                    .font(.inraSystem(size: 15, weight: .medium))
+                                    .foregroundStyle(Color.inraText)
+                                Text("没有原始 FIT 文件，无法导出。")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.inraSecondaryText)
+                            }
+                            .listRowBackground(Color.inraCard)
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(InraAmbientBackground())
+        .navigationTitle("FIT 文件导出")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private static func subtitle(for ride: RideSummary) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日"
+        let day = ride.startAt.map { formatter.string(from: $0) } ?? "日期未知"
+        let duration = ride.movingSec ?? ride.durationSec ?? 0
+        let hours = Int(duration) / 3600
+        let minutes = (Int(duration) % 3600) / 60
+        return "\(day) · \(hours) 小时 \(minutes) 分"
+    }
+}
+
 struct AppConnectionsView: View {
     @EnvironmentObject private var model: InraAppModel
     @State private var flows = BridgeFlowStore.load()
@@ -121,6 +302,29 @@ struct AppConnectionsView: View {
                 Text("数据流")
             } footer: {
                 Text("当前已接通：Inra → Intervals.icu 的骑行活动和教练课表，以及 Intervals.icu → Inra 的未来课表。Apple / iGPSPORT → Inra 仍走现有导入路径；其余平台将在后续接入。")
+            }
+
+            Section {
+                NavigationLink {
+                    BridgeFileImportView()
+                } label: {
+                    Label("导入 Garmin / COROS / 迈金 FIT 文件", systemImage: "square.and.arrow.down")
+                        .font(.inraSystem(size: 15, weight: .medium))
+                        .foregroundStyle(Color.inraText)
+                }
+                .listRowBackground(Color.inraCard)
+                NavigationLink {
+                    BridgeFileExportView()
+                } label: {
+                    Label("分享 FIT 文件到 Strava / Outbase", systemImage: "square.and.arrow.up")
+                        .font(.inraSystem(size: 15, weight: .medium))
+                        .foregroundStyle(Color.inraText)
+                }
+                .listRowBackground(Color.inraCard)
+            } header: {
+                Text("文件路径 · 立即可用")
+            } footer: {
+                Text("来源 App 有 FIT 导出时用第一条；没有 API 或尚未接入直连时，用第二条把原始 FIT 交给系统分享面板。文件路径不冒充自动同步。")
             }
 
             Section("已有数据来源") {

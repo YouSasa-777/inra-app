@@ -939,6 +939,42 @@ final class InraAppModel: ObservableObject {
         return try? db.rawFileURL(forFilename: filename)
     }
 
+    /// Imports a FIT export from another service (Garmin, COROS, Magene, …)
+    /// without touching the iGPSPORT sync path. The content hash makes a
+    /// re-import of the same file a no-op, and the original bytes are stored
+    /// unchanged so every outbound bridge can forward the same full activity.
+    func importExternalFit(from url: URL, sourceLabel: String) throws -> (ride: RideSummary, isNew: Bool) {
+        guard url.pathExtension.lowercased() == "fit" else {
+            throw ExternalFitImportError.unsupportedFile
+        }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: url)
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let source = "file-\(sourceLabel.lowercased())"
+        let sourceRideID = "fit-\(hash.prefix(32))"
+        if let existing = rides.first(where: { $0.source == source && $0.sourceRideId == sourceRideID }) {
+            return (existing, false)
+        }
+        guard let db else {
+            throw ExternalFitImportError.storeUnavailable(storeError ?? "数据仓库不可用")
+        }
+        let parsed = try FITParser.parse(data)
+        let rawFilename = try db.storeRawFit(data, rideId: sourceRideID, source: source)
+        let title = url.deletingPathExtension().lastPathComponent
+        let saved = try db.insertParsedRide(
+            source: source,
+            sourceRideId: sourceRideID,
+            title: title.isEmpty ? "\(sourceLabel) 导入的骑行" : title,
+            parsed: parsed,
+            rawFilename: rawFilename,
+            rawSHA256: hash
+        )
+        rides = (try? db.fetchRideSummaries()) ?? rides
+        rebuildRecoveryState()
+        return (saved, true)
+    }
+
     // MARK: Apple Health writeback
 
     /// Writes one ride to Apple Health as a single workout with every writable

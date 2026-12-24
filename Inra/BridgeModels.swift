@@ -1,5 +1,17 @@
 import Foundation
 
+enum ExternalFitImportError: LocalizedError {
+    case unsupportedFile
+    case storeUnavailable(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupportedFile: return "目前只支持导入 .fit 文件。请先在来源 App 里导出 FIT。"
+        case let .storeUnavailable(message): return "本机骑行仓库不可用：\(message)"
+        }
+    }
+}
+
 enum BridgeEndpoint: String, CaseIterable, Identifiable, Codable {
     case inra
     case appleHealth
