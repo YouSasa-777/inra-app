@@ -12,12 +12,6 @@ enum BridgeRunner {
         guard flow.source != flow.destination else {
             return "来源和去向不能相同。"
         }
-        guard flow.source == .inra else {
-            return "\(flow.source.title) → Inra 的自动导入还在后续阶段；当前可用的是 Apple 健康 / iGPSPORT 的现有导入。"
-        }
-        guard flow.destination == .intervalsICU else {
-            return "暂未接入 \(flow.destination.title) 的自动上传。第一个已接入的去向是 Intervals.icu；Strava / Outbase 后续接。"
-        }
         guard let apiKey = IntervalsICUKeychainStore.load(), !apiKey.isEmpty else {
             return "请先在关联应用里连接 Intervals.icu。"
         }
@@ -27,6 +21,21 @@ enum BridgeRunner {
         }
         let client = IntervalsICUClient(connection: connection, apiKey: apiKey)
 
+        // Intervals.icu → Inra: pull planned workouts from the ICU calendar.
+        if flow.source == .intervalsICU, flow.destination == .inra {
+            guard flow.dataKind == .plannedWorkout else {
+                return "Intervals.icu → Inra 当前只接入教练课表；活动仍由现有的 iGPSPORT / Apple 健康导入。"
+            }
+            return await importWorkouts(client: client)
+        }
+
+        guard flow.source == .inra else {
+            return "\(flow.source.title) → \(flow.destination.title) 还没有接入。当前可用：Inra ⇄ Intervals.icu 的课表，以及 Inra → Intervals.icu 的活动。"
+        }
+        guard flow.destination == .intervalsICU else {
+            return "暂未接入 \(flow.destination.title) 的自动上传。第一个已接入的去向是 Intervals.icu；Strava / Outbase 后续接。"
+        }
+
         switch flow.dataKind {
         case .activity:
             return await uploadActivities(client: client, model: model)
@@ -34,6 +43,35 @@ enum BridgeRunner {
             return await uploadWorkouts(client: client)
         case .healthSummary:
             return "Intervals.icu 的健康摘要导入/导出暂未接入。"
+        }
+    }
+
+    private static func importWorkouts(client: IntervalsICUClient) async -> String {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let start = calendar.date(byAdding: .day, value: -7, to: today) ?? today
+        let end = calendar.date(byAdding: .day, value: 56, to: today) ?? today
+        do {
+            let imported = try await client.fetchPlannedWorkouts(from: start, to: end, calendar: calendar)
+            var state = CoachStore.load()
+            var added = 0
+            var updated = 0
+            for workout in imported {
+                if let index = state.workouts.firstIndex(where: { $0.source == workout.source }) {
+                    var replacement = workout
+                    replacement.id = state.workouts[index].id
+                    state.workouts[index] = replacement
+                    updated += 1
+                } else {
+                    state.workouts.append(workout)
+                    added += 1
+                }
+            }
+            state.workouts.sort { $0.date < $1.date }
+            CoachStore.save(state)
+            return "课表导入：读取 \(imported.count) 节，新增 \(added)，更新 \(updated)。"
+        } catch {
+            return "课表导入失败：\(error.localizedDescription)"
         }
     }
 

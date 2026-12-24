@@ -60,7 +60,7 @@ enum BridgePlatform: String, CaseIterable, Identifiable, Codable {
         case .coros: return "先验证 COROS OAuth / MCP 数据范围"
         case .magene: return "先走 FIT 文件导入"
         case .strava: return "OAuth · 上传活动"
-        case .intervalsICU: return "API Key · 活动与课表可上传"
+        case .intervalsICU: return "API Key · 活动上传 / 课表双向"
         case .trainingPeaks: return "API 需审批 · 先文件导入导出"
         case .outbase: return "公开 API 未确认 · 先文件导出分享"
         }
@@ -120,7 +120,7 @@ struct AppConnectionsView: View {
             } header: {
                 Text("数据流")
             } footer: {
-                Text("当前已接通：Inra → Intervals.icu 的骑行活动和教练课表。Apple / iGPSPORT → Inra 仍走现有导入路径；其余平台将在后续接入，不把尚未接通的流程写成可用。")
+                Text("当前已接通：Inra → Intervals.icu 的骑行活动和教练课表，以及 Intervals.icu → Inra 的未来课表。Apple / iGPSPORT → Inra 仍走现有导入路径；其余平台将在后续接入。")
             }
 
             Section("已有数据来源") {
@@ -153,7 +153,7 @@ struct AppConnectionsView: View {
                         platform: .intervalsICU,
                         status: intervalsConnected
                             ? "已连接：\(intervalsName.isEmpty ? "Intervals.icu 账号" : intervalsName)"
-                            : "未连接 · 用 API Key 连接，可上传活动与课表",
+                            : "未连接 · 用 API Key 连接，可上传活动并双向同步课表",
                         isConnected: intervalsConnected
                     )
                 }
@@ -166,7 +166,7 @@ struct AppConnectionsView: View {
                 )
                 .listRowBackground(Color.inraCard)
             } footer: {
-                Text("Intervals.icu 是当前第一个可运行的出站连接；活动从本机 FIT 上传，课表从教练日历上传到 ICU 事件。")
+                Text("Intervals.icu 是当前第一个可运行的桥：活动从本机 FIT 上传，教练课表上传为 ICU 事件，也能把 ICU 日历里的骑行课表导入教练日历。")
                     .font(.caption)
             }
 
@@ -374,7 +374,7 @@ private struct BridgeFlowEditorView: View {
                         .foregroundStyle(Color.red)
                 }
             } footer: {
-                Text("当前运行能力：Inra → Intervals.icu 的骑行活动、教练课表。其余组合可以保存为草稿，但运行时会明确显示尚未接入，不会假装传输成功。")
+                Text("当前运行能力：Inra → Intervals.icu 的骑行活动、教练课表，以及 Intervals.icu → Inra 的课表。其余组合可以保存，但运行时会明确显示尚未接入，不会假装传输成功。")
             }
             .listRowBackground(Color.inraCard)
         }

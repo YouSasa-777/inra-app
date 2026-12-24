@@ -184,6 +184,98 @@ struct IntervalsICUClient {
         _ = try await send(request)
     }
 
+    /// Reads calendar WORKOUT entries and gives them to the coach calendar.
+    /// The parser is deliberately forgiving: Intervals descriptions vary, so
+    /// unknown syntax falls back to an endurance note instead of failing the
+    /// whole import.
+    func fetchPlannedWorkouts(from start: Date, to end: Date, calendar: Calendar = .current) async throws -> [CoachWorkout] {
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.calendar = calendar
+        day.timeZone = calendar.timeZone
+        day.dateFormat = "yyyy-MM-dd"
+        let data = try await send(
+            path: "athlete/\(athletePath)/events",
+            query: [
+                URLQueryItem(name: "oldest", value: day.string(from: start)),
+                URLQueryItem(name: "newest", value: day.string(from: end)),
+                URLQueryItem(name: "fields", value: "id,name,category,start_date_local,description,type"),
+            ]
+        )
+        guard let raw = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            throw IntervalsICUError.invalidResponse
+        }
+        let local = DateFormatter()
+        local.locale = Locale(identifier: "en_US_POSIX")
+        local.calendar = calendar
+        local.timeZone = calendar.timeZone
+        local.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        var result: [CoachWorkout] = []
+        for event in raw {
+            guard let category = event["category"] as? String, category == "WORKOUT" else { continue }
+            let type = (event["type"] as? String) ?? ""
+            if !type.isEmpty, type != "Ride", type != "VirtualRide" { continue }
+            guard let startText = event["start_date_local"] as? String else { continue }
+            let date = local.date(from: startText)
+                ?? day.date(from: String(startText.prefix(10)))
+            guard let date else { continue }
+            let title = ((event["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let description = ((event["description"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let eventID: String
+            if let value = event["id"] as? String { eventID = value }
+            else if let value = event["id"] as? NSNumber { eventID = value.stringValue }
+            else { eventID = "unknown-\(Int(date.timeIntervalSince1970))" }
+            let estimate = Self.estimateWorkout(from: description)
+            result.append(CoachWorkout(
+                date: calendar.startOfDay(for: date),
+                title: title.isEmpty ? "Intervals.icu 课表" : title,
+                intensity: estimate.intensity,
+                durationMinutes: estimate.minutes,
+                targetPercentLow: estimate.low,
+                targetPercentHigh: estimate.high,
+                structure: description.isEmpty ? "Intervals.icu 没有提供结构说明，按耐力骑处理。" : description,
+                purpose: "从 Intervals.icu 课表日历导入；训练结构按原描述保留。",
+                source: "Intervals.icu · \(eventID)"
+            ))
+        }
+        return result
+    }
+
+    static func estimateWorkout(from description: String) -> (intensity: CoachIntensity, minutes: Int, low: Int, high: Int) {
+        let pattern = #"(\d+)\s*m[^\n\r]*?(\d+)\s*[-–~]\s*(\d+)\s*%?"#
+        let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+        let text = description as NSString
+        let matches = regex?.matches(in: description, range: NSRange(location: 0, length: text.length)) ?? []
+        var totalMinutes = 0
+        var weightedLow = 0.0
+        var weightedHigh = 0.0
+        for match in matches {
+            guard match.numberOfRanges == 4,
+                  let minutes = Int(text.substring(with: match.range(at: 1))),
+                  let low = Int(text.substring(with: match.range(at: 2))),
+                  let high = Int(text.substring(with: match.range(at: 3))) else { continue }
+            totalMinutes += minutes
+            weightedLow += Double(minutes * low)
+            weightedHigh += Double(minutes * high)
+        }
+        guard totalMinutes > 0 else {
+            return (.endurance, 60, CoachIntensity.endurance.percentLow, CoachIntensity.endurance.percentHigh)
+        }
+        let low = Int((weightedLow / Double(totalMinutes)).rounded())
+        let high = Int((weightedHigh / Double(totalMinutes)).rounded())
+        let midpoint = (low + high) / 2
+        let intensity: CoachIntensity
+        switch midpoint {
+        case ..<56: intensity = .recovery
+        case 56..<75: intensity = .endurance
+        case 75..<87: intensity = .tempo
+        case 87..<95: intensity = .sweetSpot
+        case 95..<105: intensity = .threshold
+        default: intensity = .vo2
+        }
+        return (intensity, max(10, totalMinutes), low, high)
+    }
+
     static func intervalsDescription(for workout: CoachWorkout) -> String {
         let total = max(workout.durationMinutes, 20)
         let warmup = min(15, max(5, total / 4))
@@ -208,8 +300,13 @@ struct IntervalsICUClient {
     }
 
     @discardableResult
-    private func send(path: String) async throws -> Data {
-        let url = apiRoot.appendingPathComponent(path)
+    private func send(path: String, query: [URLQueryItem] = []) async throws -> Data {
+        var components = URLComponents(
+            url: apiRoot.appendingPathComponent(path),
+            resolvingAgainstBaseURL: false
+        )
+        if !query.isEmpty { components?.queryItems = query }
+        guard let url = components?.url else { throw IntervalsICUError.invalidResponse }
         return try await send(authorizedRequest(url: url, method: "GET"))
     }
 
