@@ -44,10 +44,12 @@ struct IGPSPORTActivity: Identifiable, Hashable, Sendable {
     let distanceM: Double?
     let movingTimeSec: Double?
     let avgSpeedMPS: Double?
-    /// iGPSPORT's account-level sport classification. 0 = outdoor cycling,
-    /// 6 = indoor cycling; other values include running, walking and strength.
-    /// Values come from the native list API, not from FIT sub-sport guessing.
-    let exerciseType: Int?
+    /// iGPSPORT's list status. In the audited account dataStatus 0 and 1 are
+    /// included in the official app's cycling totals; the eight rows with
+    /// dataStatus 4 are excluded from its count, distance, duration and
+    /// calorie totals. exerciseType 0/1 only separated outdoor/indoor icons
+    /// and both are counted, so it is not a sport filter.
+    let dataStatus: Int?
 
     var id: String { rideId }
 
@@ -58,7 +60,7 @@ struct IGPSPORTActivity: Identifiable, Hashable, Sendable {
         distanceM: Double?,
         movingTimeSec: Double?,
         avgSpeedMPS: Double?,
-        exerciseType: Int? = nil
+        dataStatus: Int? = nil
     ) {
         self.rideId = rideId
         self.title = title
@@ -66,14 +68,13 @@ struct IGPSPORTActivity: Identifiable, Hashable, Sendable {
         self.distanceM = distanceM
         self.movingTimeSec = movingTimeSec
         self.avgSpeedMPS = avgSpeedMPS
-        self.exerciseType = exerciseType
+        self.dataStatus = dataStatus
     }
 
-    /// Older callers/fixtures without the field remain accepted. Real rows
-    /// from the account API include it and non-cycling sports must stay out
-    /// of the ride database and cycling history.
-    var isCycling: Bool {
-        exerciseType == nil || exerciseType == 0 || exerciseType == 6
+    /// Match the records that iGPSPORT shows and counts in 骑行. The field is
+    /// present on real rows; nil stays accepted for older fixtures.
+    var isCountedInRideHistory: Bool {
+        dataStatus != 4
     }
 }
 
@@ -103,7 +104,7 @@ enum IGPSPORTActivityPaging {
         excluding existingRideIDs: Set<String>
     ) -> [IGPSPORTActivity] {
         distinctActivities(in: pages).filter {
-            $0.isCycling && !existingRideIDs.contains($0.rideId)
+            $0.isCountedInRideHistory && !existingRideIDs.contains($0.rideId)
         }
     }
 
@@ -118,27 +119,10 @@ enum IGPSPORTActivityPaging {
         return activities
     }
 
-    /// Temporary verification aid: returns every distinct new account row
-    /// regardless of type. Used only while the target account's exerciseType
-    /// values are being audited on-device.
-    static func pendingAllActivities(
-        in pages: [IGPSPORTActivityPage],
-        excluding existingRideIDs: Set<String>
-    ) -> [IGPSPORTActivity] {
-        distinctActivities(in: pages).filter { !existingRideIDs.contains($0.rideId) }
-    }
-
-    /// Every distinct non-cycling account activity in the fetched pages, so
-    /// a previous importer that treated all rows as rides can clean them up.
-    static func nonCyclingActivities(in pages: [IGPSPORTActivityPage]) -> [IGPSPORTActivity] {
-        var seen = Set<String>()
-        var excluded: [IGPSPORTActivity] = []
-        for page in pages {
-            for activity in page.rows where !activity.isCycling && seen.insert(activity.rideId).inserted {
-                excluded.append(activity)
-            }
-        }
-        return excluded
+    /// Distinct rows the official app excludes from 骑行. Used to remove the
+    /// eight records previously imported while the importer read all statuses.
+    static func excludedActivities(in pages: [IGPSPORTActivityPage]) -> [IGPSPORTActivity] {
+        distinctActivities(in: pages).filter { !$0.isCountedInRideHistory }
     }
 }
 
@@ -214,15 +198,6 @@ actor IGPSPORTClient {
         let envelope = try Self.envelope(data)
         let payload = envelope["data"] as? [String: Any] ?? [:]
         let rawRows = payload["rows"] as? [[String: Any]] ?? []
-        // TEMP audit: capture the native list rows so the 502-vs-510
-        // discrepancy in the official cycling totals can be explained from
-        // the actual response fields instead of guessed sport mappings.
-        if let directory = try? RideDatabase.dataDirectory() {
-            let url = directory.appendingPathComponent("igp-activity-audit-page-\(pageNo).json")
-            if let data = try? JSONSerialization.data(withJSONObject: rawRows, options: [.prettyPrinted, .sortedKeys]) {
-                try? data.write(to: url, options: .atomic)
-            }
-        }
         let rows: [IGPSPORTActivity] = rawRows.compactMap { row in
             guard let rideId = Self.stringValue(row["rideId"]) else { return nil }
             return IGPSPORTActivity(
@@ -232,7 +207,7 @@ actor IGPSPORTClient {
                 distanceM: Self.doubleValue(row["rideDistance"]),
                 movingTimeSec: Self.doubleValue(row["totalMovingTime"]),
                 avgSpeedMPS: Self.doubleValue(row["avgSpeed"]),
-                exerciseType: Self.intValue(row["exerciseType"])
+                dataStatus: Self.intValue(row["dataStatus"])
             )
         }
         let total = Self.intValue(payload["totalRows"]) ?? Self.intValue(payload["total"]) ?? rows.count

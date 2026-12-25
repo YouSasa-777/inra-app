@@ -358,9 +358,9 @@ final class RideDatabase {
         }
     }
 
-    /// Removes account activities that an earlier importer stored as rides
-    /// although iGPSPORT's exerciseType says they are not cycling. Raw FIT
-    /// files remain in the local archive; only the incorrect ride rows go.
+    /// Removes account rows that iGPSPORT's official 骑行 totals exclude
+    /// (dataStatus 4) and that an earlier importer stored as rides. Raw FIT
+    /// files remain in the local archive; only the non-counted ride rows go.
     @discardableResult
     func deleteIGPSPORTRides(sourceRideIDs: [String]) throws -> Int {
         guard !sourceRideIDs.isEmpty else { return 0 }

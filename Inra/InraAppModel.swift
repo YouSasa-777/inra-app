@@ -952,24 +952,24 @@ final class InraAppModel: ObservableObject {
             }
         }
 
-        // TEMP diagnostic: inspect the target account's exerciseType values
-        // before finalizing the cycling filter. Import every missing row back
-        // into the store so the classification can be re-applied afterwards.
-        let allPageRows = IGPSPORTActivityPaging.distinctActivities(in: pages)
-        let typeCounts = Dictionary(grouping: allPageRows, by: { $0.exerciseType ?? -1 })
-        let diagnostic = typeCounts.keys.sorted().map { key in
-            let rows = typeCounts[key] ?? []
-            let km = rows.compactMap(\.distanceM).reduce(0, +) / 1000
-            return "\(key)=\(rows.count)条/\(String(format: "%.1f", km))km"
-        }.joined(separator: "；")
-        let nonCycling: [IGPSPORTActivity] = []
-        let excludedCount = 0
+        // Match the official app's 骑行 history. The complete account list
+        // contains rows with dataStatus 4 that the app does not count or show;
+        // dataStatus 0 and 1 (500 + 2 in the audited account) are both included.
+        // Clean up any such rows stored by an earlier importer.
+        let excluded = IGPSPORTActivityPaging.excludedActivities(in: pages)
+        let excludedCount = excluded.count
+        if !excluded.isEmpty {
+            _ = try db.deleteIGPSPORTRides(sourceRideIDs: excluded.map(\.rideId))
+        }
+        if excludedCount > 0 {
+            rides = (try? db.fetchRideSummaries()) ?? rides
+        }
         let existing = Set(rides.map(\.sourceRideId))
-        let pending = IGPSPORTActivityPaging.pendingAllActivities(in: pages, excluding: existing)
+        let pending = IGPSPORTActivityPaging.pendingActivities(in: pages, excluding: existing)
         guard !pending.isEmpty else {
             let igpsportCount = rides.filter { $0.source == "igpsport" }.count
-            let excludedText = excludedCount > 0 ? " · 已排除 \(excludedCount) 条非骑行" : ""
-            syncMessage = "已是最新 · 本地 \(igpsportCount) 条 iGPSPORT 骑行\(excludedText) · 类型诊断 \(diagnostic)"
+            let excludedText = excludedCount > 0 ? " · 已排除 \(excludedCount) 条未计入记录" : ""
+            syncMessage = "已是最新 · 本地 \(igpsportCount) 条 iGPSPORT 骑行\(excludedText)"
             await autoWriteBackRecentRides()
             return
         }
@@ -1013,11 +1013,11 @@ final class InraAppModel: ObservableObject {
         let remaining = max(0, batch.count - importedCount)
         let igpsportCount = rides.filter { $0.source == "igpsport" }.count
         if remaining > 0 {
-            let excludedText = excludedCount > 0 ? " · 排除 \(excludedCount) 条非骑行" : ""
+            let excludedText = excludedCount > 0 ? " · 已排除 \(excludedCount) 条未计入记录" : ""
             syncMessage = "本次回补 \(importedCount) 条\(failureText) · 仍有 \(remaining) 条失败，可再次同步补齐\(excludedText) · 本地 iGPSPORT \(igpsportCount) 条"
         } else {
-            let excludedText = excludedCount > 0 ? " · 已排除 \(excludedCount) 条非骑行" : ""
-            syncMessage = "全部历史同步完成\(failureText) · 共 \(igpsportCount) 条 iGPSPORT 骑行\(excludedText) · 类型诊断 \(diagnostic)"
+            let excludedText = excludedCount > 0 ? " · 已排除 \(excludedCount) 条未计入记录" : ""
+            syncMessage = "全部历史同步完成\(failureText) · 共 \(igpsportCount) 条 iGPSPORT 骑行\(excludedText)"
         }
     }
 
