@@ -35,13 +35,79 @@ struct ActivityHistoryTests {
         check(months[1].samples.count == 1, "November contains only its session")
         check(months[2].totalDistanceM == nil, "no distance stays unavailable instead of zero")
 
-        let totals = ActivityHistoryTotals(samples: months.flatMap(\.samples))
-        check(totals.count == 4, "all-history count")
-        check(totals.durationSec == 11_400, "all-history duration")
-        check(totals.distanceM == 95_000, "all-history distance")
-        check(totals.calories == 1_120, "all-history calories")
+let totals = ActivityHistoryTotals(samples: months.flatMap(\.samples))
+check(totals.count == 4, "all-history count")
+check(totals.durationSec == 11_400, "all-history duration")
+check(totals.distanceM == 95_000, "all-history distance")
+check(totals.calories == 1_120, "all-history calories")
 
-        // iGPSPORT caps pages at 20 rows even when asked for 100 (confirmed
+// History lookup: year + multi-month + indoor/outdoor + title query are pure
+// filters on stored records. Filtered totals and month groups must only see
+// matching records. This models the user's "June or July 2024, maybe named
+// 香山探路" lookup without touching the underlying history.
+let june24 = ActivityHistorySample(id: "jun24", start: date(2024, 6, 15), durationSec: 3_600, distanceM: 47_000, calories: 1_100)
+let july24 = ActivityHistorySample(id: "jul24", start: date(2024, 7, 20), durationSec: 2_400, distanceM: 25_000, calories: 600)
+let july24b = ActivityHistorySample(id: "jul24b", start: date(2024, 7, 2), durationSec: 1_800, distanceM: 18_000, calories: 450)
+func filterRecord(_ sample: ActivityHistorySample, title: String, indoor: Bool? = false) -> ActivityHistoryFilterRecord {
+    ActivityHistoryFilterRecord(sample: sample, title: title, isIndoorRide: indoor)
+}
+let filterRecords = [
+    filterRecord(newest, title: "户外骑行", indoor: false),
+    filterRecord(older, title: "室内骑行", indoor: true),
+    filterRecord(november, title: "香山探路", indoor: false),
+    filterRecord(lastYear, title: "夜骑", indoor: false),
+    filterRecord(june24, title: "香山探路", indoor: false),
+    filterRecord(july24, title: "室内骑行", indoor: true),
+    filterRecord(july24b, title: "夜骑", indoor: false),
+]
+check(ActivityHistoryFiltering.availableYears(from: filterRecords, calendar: calendar) == [2026, 2025, 2024], "available years are newest first")
+
+var historyFilter = ActivityHistoryFilter()
+check(!historyFilter.isActive, "empty filter is inactive")
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: filterRecords, calendar: calendar).count == filterRecords.count, "empty filter keeps all records")
+
+historyFilter.selectYear(2024)
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: filterRecords, calendar: calendar).map(\.id) == ["jun24", "jul24", "jul24b"], "year filter keeps only 2024 in source order")
+check(historyFilter.additionalCriteriaCount == 0, "year shortcut alone is not an extra sheet filter")
+
+historyFilter.months = [6, 7]
+let summer24 = ActivityHistoryFiltering.records(matching: historyFilter, from: filterRecords, calendar: calendar)
+check(summer24.map(\.id) == ["jun24", "jul24", "jul24b"], "multi-month filter keeps June and July only")
+check(historyFilter.additionalCriteriaCount == 1, "month set counts as one sheet filter")
+historyFilter.months = [6]
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: filterRecords, calendar: calendar).map(\.id) == ["jun24"], "single month filter keeps June only")
+
+historyFilter.scene = .indoor
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: filterRecords, calendar: calendar).isEmpty, "indoor June match is empty")
+historyFilter.scene = .outdoor
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: filterRecords, calendar: calendar).map(\.id) == ["jun24"], "outdoor June match")
+
+historyFilter.titleQuery = " 香山 "
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: filterRecords, calendar: calendar).map(\.id) == ["jun24"], "trimmed title query matches the named ride")
+check(historyFilter.normalizedTitleQuery == "香山", "title query ignores surrounding whitespace")
+check(historyFilter.additionalCriteriaCount == 3, "months, scene and title query are three filter facets")
+
+historyFilter.scene = .all
+historyFilter.titleQuery = ""
+check(historyFilter.additionalCriteriaCount == 1, "blank query is not an active filter")
+let countsByMonth = ActivityHistoryFiltering.monthCounts(in: 2024, from: filterRecords, filter: historyFilter, calendar: calendar)
+check(countsByMonth == [6: 1, 7: 2], "month picker counts reflect all months for the chosen year, not only selected ones")
+historyFilter.scene = .indoor
+let indoorCounts = ActivityHistoryFiltering.monthCounts(in: 2024, from: filterRecords, filter: historyFilter, calendar: calendar)
+check(indoorCounts == [7: 1], "month picker counts respect scene before month selection")
+let summerTotals = ActivityHistoryTotals(samples: summer24.map(\.sample))
+check(summerTotals.count == 3 && summerTotals.distanceM == 90_000, "filtered totals use only matched records")
+check(ActivityHistoryMonthGrouping.months(from: summer24.map(\.sample), calendar: calendar).map(\.id) == [202407, 202406], "filtered groups keep newest month first")
+historyFilter.months = [7]
+historyFilter.selectYear(2026)
+check(historyFilter.months.isEmpty && historyFilter.year == 2026, "changing year clears previous month choices")
+let strengthOnly = [filterRecord(june24, title: "力量训练", indoor: nil)]
+historyFilter = ActivityHistoryFilter(year: 2024, scene: .all)
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: strengthOnly, calendar: calendar).count == 1, "non-cycling workout works with year filter")
+historyFilter.scene = .indoor
+check(ActivityHistoryFiltering.records(matching: historyFilter, from: strengthOnly, calendar: calendar).isEmpty, "scene filter never treats missing cycling metadata as indoor")
+
+// iGPSPORT caps pages at 20 rows even when asked for 100 (confirmed
         // on-device: asking 100 for 510 rows only reached the first 120).
         // The request size and page-count arithmetic must both use 20.
         check(IGPSPORTActivityPaging.pageSize == 20, "request the server's real page cap")

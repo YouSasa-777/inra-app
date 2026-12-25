@@ -60,6 +60,7 @@
 		A20000000000000000000045 /* BridgeRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* BridgeRunner.swift */; };
 		A20000000000000000000046 /* UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000048 /* UserProfile.swift */; };
 		A20000000000000000000047 /* ProfileHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000049 /* ProfileHomeView.swift */; };
+		A20000000000000000000048 /* ActivityHistoryFilterViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004A /* ActivityHistoryFilterViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -118,6 +119,7 @@
 		A10000000000000000000047 /* BridgeRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeRunner.swift; sourceTree = "<group>"; };
 		A10000000000000000000048 /* UserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserProfile.swift; sourceTree = "<group>"; };
 		A10000000000000000000049 /* ProfileHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileHomeView.swift; sourceTree = "<group>"; };
+		A1000000000000000000004A /* ActivityHistoryFilterViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityHistoryFilterViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -194,6 +196,7 @@
 				A10000000000000000000047 /* BridgeRunner.swift */,
 				A10000000000000000000048 /* UserProfile.swift */,
 				A10000000000000000000049 /* ProfileHomeView.swift */,
+				A1000000000000000000004A /* ActivityHistoryFilterViews.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -329,6 +332,7 @@
 				A20000000000000000000045 /* BridgeRunner.swift in Sources */,
 				A20000000000000000000046 /* UserProfile.swift in Sources */,
 				A20000000000000000000047 /* ProfileHomeView.swift in Sources */,
+				A20000000000000000000048 /* ActivityHistoryFilterViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

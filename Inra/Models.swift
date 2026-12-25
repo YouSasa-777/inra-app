@@ -368,6 +368,140 @@ enum ActivityHistoryMonthGrouping {
     }
 }
 
+/// User-facing filters for one sport's complete local history. Months are
+/// meaningful only together with a selected year; an empty month set means
+/// the whole year. Scene is only used for cycling (other workouts have nil).
+enum ActivityHistoryScene: String, CaseIterable, Identifiable, Sendable {
+    case all
+    case outdoor
+    case indoor
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .outdoor: return "户外"
+        case .indoor: return "室内"
+        }
+    }
+}
+
+struct ActivityHistoryFilter: Equatable, Sendable {
+    var year: Int?
+    var months: Set<Int>
+    var scene: ActivityHistoryScene
+    var titleQuery: String
+
+    init(
+        year: Int? = nil,
+        months: Set<Int> = [],
+        scene: ActivityHistoryScene = .all,
+        titleQuery: String = ""
+    ) {
+        self.year = year
+        self.months = months
+        self.scene = scene
+        self.titleQuery = titleQuery
+    }
+
+    var normalizedTitleQuery: String {
+        titleQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var isActive: Bool {
+        year != nil || !months.isEmpty || scene != .all || !normalizedTitleQuery.isEmpty
+    }
+
+    /// Number of facets chosen inside the filter sheet beyond the quick year.
+    var additionalCriteriaCount: Int {
+        var count = months.isEmpty ? 0 : 1
+        if scene != .all { count += 1 }
+        if !normalizedTitleQuery.isEmpty { count += 1 }
+        return count
+    }
+
+    mutating func selectYear(_ newYear: Int?) {
+        year = newYear
+        months = []
+    }
+}
+
+/// The fields needed to filter an entry before grouping its training sample.
+/// `isIndoorRide` is optional because Apple Health workouts have no cycling
+/// indoor/outdoor setting here.
+struct ActivityHistoryFilterRecord: Identifiable, Equatable, Sendable {
+    let sample: ActivityHistorySample
+    let title: String
+    let isIndoorRide: Bool?
+
+    var id: String { sample.id }
+}
+
+enum ActivityHistoryFiltering {
+    static func availableYears(
+        from records: [ActivityHistoryFilterRecord],
+        calendar: Calendar = .current
+    ) -> [Int] {
+        Set(records.compactMap {
+            calendar.dateComponents([.year], from: $0.sample.start).year
+        }).sorted(by: >)
+    }
+
+    static func records(
+        matching filter: ActivityHistoryFilter,
+        from records: [ActivityHistoryFilterRecord],
+        calendar: Calendar = .current
+    ) -> [ActivityHistoryFilterRecord] {
+        let query = filter.normalizedTitleQuery
+        return records.filter { record in
+            let parts = calendar.dateComponents([.year, .month], from: record.sample.start)
+            if let year = filter.year {
+                guard parts.year == year else { return false }
+                if !filter.months.isEmpty, let month = parts.month, !filter.months.contains(month) {
+                    return false
+                }
+            }
+            switch filter.scene {
+            case .all:
+                break
+            case .outdoor:
+                guard record.isIndoorRide == false else { return false }
+            case .indoor:
+                guard record.isIndoorRide == true else { return false }
+            }
+            if !query.isEmpty {
+                let matched = record.title.range(
+                    of: query,
+                    options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                    locale: .current
+                ) != nil
+                guard matched else { return false }
+            }
+            return true
+        }
+    }
+
+    /// Counts per month used by the year/month picker. Month choices are
+    /// intentionally ignored here so all selectable months remain visible.
+    static func monthCounts(
+        in year: Int,
+        from records: [ActivityHistoryFilterRecord],
+        filter: ActivityHistoryFilter,
+        calendar: Calendar = .current
+    ) -> [Int: Int] {
+        var base = filter
+        base.year = year
+        base.months = []
+        var counts: [Int: Int] = [:]
+        for record in self.records(matching: base, from: records, calendar: calendar) {
+            guard let month = calendar.dateComponents([.month], from: record.sample.start).month else { continue }
+            counts[month, default: 0] += 1
+        }
+        return counts
+    }
+}
+
 /// The iGPSPORT zones that were active when a ride was recorded. HealthKit 27
 /// uses "upper bound of each zone except the last" when creating a custom
 /// workout-zone configuration, which is exactly the shape stored here.

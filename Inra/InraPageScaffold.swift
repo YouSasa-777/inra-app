@@ -212,7 +212,7 @@ extension InraPageScaffold where Actions == EmptyView {
 /// Full-width frosted gradient used behind the compact title. There is no
 /// outline, rounded capsule or hard bottom edge: the blur and a canvas-tinted
 /// gradient both fade continuously into the content below.
-private struct InraFrostedGradientBackground: View {
+struct InraFrostedGradientBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let canvas: Color

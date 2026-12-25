@@ -4431,50 +4431,244 @@ private struct ActivityHistoryEntryLink: View {
     }
 }
 
+private struct ActivityHistoryScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 private struct ActivitySportHistoryView: View {
     let sport: ActivitySportType
     @EnvironmentObject private var model: InraAppModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Month IDs are year * 100 + month, so these two sentinel values cannot
+    /// collide with a real month. Pending means the first render has not yet
+    /// chosen the latest month; allCollapsed means the user closed it.
+    private static let pendingExpansion = Int.min
+    private static let allCollapsed = 0
+
+    @State private var filter = ActivityHistoryFilter()
+    @State private var showingFilterSheet = false
+    @State private var expandedMonthID = ActivitySportHistoryView.pendingExpansion
+    @State private var scrollDistance: CGFloat = 0
+    @State private var initialContentOffset: CGFloat?
 
     var body: some View {
-        let entries = model.activityHistoryEntries(for: sport)
-        let entriesByID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let samples = entries.map { model.activityHistorySample(for: $0) }
+        let allEntries = model.activityHistoryEntries(for: sport)
+        let records = allEntries.map { entry -> ActivityHistoryFilterRecord in
+            let sample = model.activityHistorySample(for: entry)
+            switch entry.kind {
+            case .ride(let ride):
+                return ActivityHistoryFilterRecord(
+                    sample: sample,
+                    title: ride.displayTitle,
+                    isIndoorRide: ride.isIndoor
+                )
+            case .appleWorkout(let workout):
+                return ActivityHistoryFilterRecord(
+                    sample: sample,
+                    title: workout.title,
+                    isIndoorRide: nil
+                )
+            }
+        }
+        let years = ActivityHistoryFiltering.availableYears(from: records)
+        let filteredRecords = ActivityHistoryFiltering.records(matching: filter, from: records)
+        let entriesByID = Dictionary(allEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let samples = filteredRecords.map(\.sample)
         let months = ActivityHistoryMonthGrouping.months(from: samples)
         let totals = ActivityHistoryTotals(samples: samples)
         let sportTint = historySportTint(sport.id)
+        let isFiltering = filter.isActive
+        let revealedMonthID: Int? = expandedMonthID == Self.pendingExpansion
+            ? months.first?.id
+            : (expandedMonthID == Self.allCollapsed ? nil : expandedMonthID)
 
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
-                historyTotalsCard(totals, monthCount: months.count, tint: sportTint)
+        GeometryReader { proxy in
+            let topInset = max(proxy.safeAreaInsets.top, activityHistoryScreenTopInset())
+            let width = proxy.size.width
+            let progress = min(max(scrollDistance / 46, 0), 1)
+            let eased = progress * progress * (3 - 2 * progress)
 
-                if months.isEmpty {
-                    if isHistoryLoading {
-                        historyLoadingCard
-                    } else {
-                        historyEmptyCard
+            ZStack(alignment: .topLeading) {
+                InraAmbientBackground()
+
+                historyObservingScroll(
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 18) {
+                            if !(isFiltering && samples.isEmpty) {
+                                historyTotalsCard(
+                                    totals,
+                                    monthCount: months.count,
+                                    tint: sportTint,
+                                    isFiltering: isFiltering
+                                )
+                            }
+
+                            if !records.isEmpty {
+                                historyFilterControls(
+                                    years: years,
+                                    totalCount: records.count,
+                                    filteredCount: samples.count
+                                )
+                            }
+
+                            if samples.isEmpty {
+                                if isFiltering {
+                                    historyNoMatchCard
+                                } else if isHistoryLoading {
+                                    historyLoadingCard
+                                } else {
+                                    historyEmptyCard
+                                }
+                            } else {
+                                ForEach(months) { month in
+                                    historyMonthSection(
+                                        month,
+                                        entriesByID: entriesByID,
+                                        tint: sportTint,
+                                        isExpanded: month.id == revealedMonthID
+                                    )
+                                }
+                            }
+
+                            historyStatusLine
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, topInset + 64)
+                        .padding(.bottom, 40)
+                        .background {
+                            GeometryReader { contentProxy in
+                                Color.clear.preference(
+                                    key: ActivityHistoryScrollOffsetKey.self,
+                                    value: contentProxy.frame(in: .named("activityHistoryScroll")).minY
+                                )
+                            }
+                        }
                     }
-                } else {
-                    ForEach(months) { month in
-                        historyMonthSection(month, entriesByID: entriesByID, tint: sportTint)
+                    .refreshable {
+                        await refreshHistory(force: true)
                     }
-                }
+                )
+                .coordinateSpace(name: "activityHistoryScroll")
 
-                historyStatusLine
+                // Same scroll-reactive frosted gradient as the main pages:
+                // invisible at rest, then fades in with a soft bottom edge.
+                InraFrostedGradientBackground(canvas: Color.inraCanvas)
+                .frame(width: width, height: topInset + 84)
+                .opacity(eased)
+                .allowsHitTesting(false)
+
+                historyTopBar(topInset: topInset)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 40)
         }
-        .background(InraAmbientBackground())
-        .navigationTitle(sport.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .ignoresSafeArea(edges: .top)
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .task {
             await loadHistoryIfNeeded()
         }
-        .refreshable {
-            await refreshHistory(force: true)
+        .task(id: months.map(\.id)) {
+            let ids = months.map(\.id)
+            if expandedMonthID == Self.pendingExpansion
+                || expandedMonthID == Self.allCollapsed
+                || !ids.contains(expandedMonthID) {
+                expandedMonthID = ids.first ?? Self.allCollapsed
+            }
         }
+        .sheet(isPresented: $showingFilterSheet) {
+            ActivityHistoryFilterSheet(
+                sport: sport,
+                records: records,
+                resultCount: samples.count,
+                filter: $filter
+            )
+        }
+    }
+
+    private func historyTopBar(topInset: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.inraSystem(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                    .frame(width: 40, height: 40)
+                    .background(
+                        reduceTransparency
+                            ? AnyShapeStyle(Color.inraCard.opacity(0.96))
+                            : AnyShapeStyle(.ultraThinMaterial),
+                        in: Circle()
+                    )
+                    .overlay {
+                        Circle()
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.22 : 0.42), lineWidth: 0.7)
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("返回")
+
+            Spacer(minLength: 0)
+            Text(sport.title)
+                .font(.inraSystem(size: 19, weight: .semibold))
+                .foregroundStyle(Color.inraText)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Color.clear
+                .frame(width: 40, height: 40)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, topInset + 4)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func historyObservingScroll<ScrollContent: View>(_ view: ScrollContent) -> some View {
+        if #available(iOS 26.0, *) {
+            view
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { _, newValue in
+                    updateHistoryScrollDistance(max(0, newValue))
+                }
+                .scrollEdgeEffectHidden(true, for: .top)
+        } else if #available(iOS 18.0, *) {
+            view
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { _, newValue in
+                    updateHistoryScrollDistance(max(0, newValue))
+                }
+        } else {
+            view.onPreferenceChange(ActivityHistoryScrollOffsetKey.self) { value in
+                if initialContentOffset == nil {
+                    initialContentOffset = value
+                }
+                updateHistoryScrollDistance(max(0, (initialContentOffset ?? value) - value))
+            }
+        }
+    }
+
+    private func updateHistoryScrollDistance(_ updated: CGFloat) {
+    if abs(updated - scrollDistance) > 0.05 {
+        scrollDistance = updated
+    }
+    }
+
+    /// GeometryReader with a top-ignoring parent can report zero safe-area inset;
+    /// read the key window as the stable source for the status-bar height.
+    @MainActor
+    private func activityHistoryScreenTopInset() -> CGFloat {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+    return window?.safeAreaInsets.top ?? 0
     }
 
     private var isHistoryLoading: Bool {
@@ -4492,7 +4686,12 @@ private struct ActivitySportHistoryView: View {
         }
     }
 
-    private func historyTotalsCard(_ totals: ActivityHistoryTotals, monthCount: Int, tint: Color) -> some View {
+    private func historyTotalsCard(
+    _ totals: ActivityHistoryTotals,
+    monthCount: Int,
+    tint: Color,
+    isFiltering: Bool
+    ) -> some View {
         InraCard {
             VStack(alignment: .leading, spacing: 15) {
                 HStack(spacing: 10) {
@@ -4503,7 +4702,7 @@ private struct ActivitySportHistoryView: View {
                         .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("全部\(sport.title)")
+                Text(isFiltering ? "筛选结果" : "全部\(sport.title)")
                             .font(.inraSystem(size: 18, weight: .semibold))
                             .foregroundStyle(Color.inraText)
                         Text(monthCount > 0 ? "\(monthCount) 个月有训练记录" : "暂无历史记录")
@@ -4513,9 +4712,9 @@ private struct ActivitySportHistoryView: View {
                     Spacer(minLength: 8)
                 }
 
-                if sport.id == "cycling", let distance = totals.distanceM {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("累计骑行里程")
+        if sport.id == "cycling", let distance = totals.distanceM {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isFiltering ? "筛选骑行里程" : "累计骑行里程")
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                         Text(historyDistanceText(distance))
@@ -4527,8 +4726,8 @@ private struct ActivitySportHistoryView: View {
                     }
                     .accessibilityElement(children: .combine)
                 } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("累计训练时长")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isFiltering ? "筛选训练时长" : "累计训练时长")
                             .font(.caption)
                             .foregroundStyle(Color.inraSecondaryText)
                         Text(historyDurationText(totals.durationSec))
@@ -4541,8 +4740,8 @@ private struct ActivitySportHistoryView: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                HStack(alignment: .top, spacing: 10) {
-                    historyTotalMetric(value: "\(totals.count)", label: "累计次数")
+        HStack(alignment: .top, spacing: 10) {
+            historyTotalMetric(value: "\(totals.count)", label: isFiltering ? "匹配次数" : "累计次数")
                     if sport.id == "cycling" {
                         historyTotalMetric(value: historyDurationText(totals.durationSec), label: "总时长")
                     }
@@ -4569,50 +4768,211 @@ private struct ActivitySportHistoryView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func historyMonthSection(
-        _ month: ActivityHistoryMonth,
-        entriesByID: [String: ActivityRecentEntry],
-        tint: Color
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(month.month)月")
-                        .font(.inraSystem(size: 26, weight: .bold))
-                        .foregroundStyle(Color.inraText)
-                    Text(verbatim: "\(month.year)年")
-                        .font(.caption)
-                        .foregroundStyle(Color.inraSecondaryText)
+    private func historyFilterControls(years: [Int], totalCount: Int, filteredCount: Int) -> some View {
+    VStack(alignment: .leading, spacing: 11) {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ActivityHistoryFilterChip(title: "全部", isSelected: filter.year == nil) {
+                        filter.selectYear(nil)
+                    }
+                    ForEach(years, id: \.self) { year in
+                        ActivityHistoryFilterChip(title: "\(year)年", isSelected: filter.year == year) {
+                            filter.selectYear(year)
+                        }
+                    }
                 }
-                Spacer(minLength: 8)
-                if sport.id == "cycling", let distance = month.totalDistanceM {
-                    Text(historyDistanceText(distance))
-                        .font(.inraSystem(size: 24, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.inraText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                } else {
-                    Text(historyDurationText(month.totalDurationSec))
-                        .font(.inraSystem(size: 24, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.inraText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                }
+                .padding(.vertical, 1)
             }
-            Text("累计 \(month.count) 次 · 共 \(historyDurationText(month.totalDurationSec))")
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(tint.inraAdaptiveInk(for: colorScheme))
-
-            ForEach(month.samples) { sample in
-                if let entry = entriesByID[sample.id] {
-                    ActivityHistoryEntryLink(entry: entry)
+            Button {
+                showingFilterSheet = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.inraSystem(size: 13, weight: .semibold))
+                        .accessibilityHidden(true)
+                    Text("筛选")
+                        .font(.inraSystem(size: 14, weight: .semibold))
+                    if filter.additionalCriteriaCount > 0 {
+                        Text("\(filter.additionalCriteriaCount)")
+                            .font(.inraSystem(size: 10, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .frame(minWidth: 17, minHeight: 17)
+                            .background(Color.inraAccent, in: Circle())
+                    }
                 }
+                .foregroundStyle(Color.inraText)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(Color.inraCard, in: Capsule())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("筛选训练")
+            .accessibilityValue(
+                filter.additionalCriteriaCount > 0
+                    ? Text("已选 \(filter.additionalCriteriaCount) 项条件")
+                    : Text("未选择附加条件")
+            )
         }
-        .padding(.top, 5)
+
+        if filter.isActive {
+            HStack(alignment: .top, spacing: 7) {
+                Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                    .font(.inraSystem(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.inraAccent)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+                Text(historyFilterSummary(totalCount: totalCount, filteredCount: filteredCount))
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button {
+                    withAnimation(.easeInOut(duration: reduceMotion ? 0.001 : 0.2)) {
+                        filter = ActivityHistoryFilter()
+                    }
+                } label: {
+                    Text("清除")
+                        .font(.inraSystem(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.inraAccent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清除全部筛选")
+            }
+            .padding(.horizontal, 2)
+        }
+    }
+    }
+
+    private func historyFilterSummary(totalCount: Int, filteredCount: Int) -> String {
+    var parts: [String] = []
+    if let year = filter.year {
+        let monthsText = filter.months.isEmpty
+            ? "全年"
+            : filter.months.sorted().map { "\($0)月" }.joined(separator: "、")
+        parts.append("\(year)年 · \(monthsText)")
+    }
+    if filter.scene != .all {
+        parts.append(filter.scene == .outdoor ? "户外骑行" : "室内骑行")
+    }
+    let query = filter.normalizedTitleQuery
+    if !query.isEmpty {
+        parts.append("标题含“\(query)”")
+    }
+    let conditions = parts.joined(separator: " · ")
+    return conditions.isEmpty
+        ? "\(filteredCount) / \(totalCount) 条"
+        : "\(conditions) · \(filteredCount) / \(totalCount) 条"
+    }
+
+    private var historyNoMatchCard: some View {
+    InraCard {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("没有符合条件的训练", systemImage: "magnifyingglass")
+                .font(.inraSystem(size: 17, weight: .semibold))
+                .foregroundStyle(Color.inraText)
+            Text("换一个年份或月份，或者减少场景、关键词条件。原始历史没有被改动。")
+                .font(.footnote)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                withAnimation(.easeInOut(duration: reduceMotion ? 0.001 : 0.2)) {
+                    filter = ActivityHistoryFilter()
+                }
+            } label: {
+                Text("清除筛选")
+                    .font(.inraSystem(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(Color.inraAccent.opacity(0.2), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    }
+
+    private func historyMonthSection(
+    _ month: ActivityHistoryMonth,
+    entriesByID: [String: ActivityRecentEntry],
+    tint: Color,
+    isExpanded: Bool
+    ) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+        Button {
+            let next = isExpanded ? Self.allCollapsed : month.id
+            if reduceMotion {
+                expandedMonthID = next
+            } else {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    expandedMonthID = next
+                }
+            }
+            InraHaptics.impact(.light, intensity: 0.55)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(month.month)月")
+                            .font(.inraSystem(size: 26, weight: .bold))
+                            .foregroundStyle(Color.inraText)
+                        Text(verbatim: "\(month.year)年")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    if sport.id == "cycling", let distance = month.totalDistanceM {
+                        Text(historyDistanceText(distance))
+                            .font(.inraSystem(size: 24, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    } else {
+                        Text(historyDurationText(month.totalDurationSec))
+                            .font(.inraSystem(size: 24, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Text("累计 \(month.count) 次 · 共 \(historyDurationText(month.totalDurationSec))")
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(tint.inraAdaptiveInk(for: colorScheme))
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down")
+                        .font(.inraSystem(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(isExpanded ? "已展开" : "已收起"))
+        .accessibilityHint(isExpanded ? "点按收起这个月" : "点按展开这个月")
+
+        if isExpanded {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(month.samples) { sample in
+                    if let entry = entriesByID[sample.id] {
+                        ActivityHistoryEntryLink(entry: entry)
+                    }
+                }
+            }
+            .padding(.top, 12)
+            .transition(.opacity)
+        }
+    }
+    .padding(.top, 5)
     }
 
     private var historyLoadingCard: some View {
@@ -4697,4 +5057,4 @@ private struct ActivitySportHistoryView: View {
     private func historyCaloriesText(_ calories: Double) -> String {
         "\(Int(max(0, calories).rounded())) kcal"
     }
-}
+    }
