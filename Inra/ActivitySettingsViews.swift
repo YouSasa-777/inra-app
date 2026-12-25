@@ -306,6 +306,10 @@ struct ActivityTypesSettingsView: View {
                         ActivitySportToggleRow(sport: sport, isEnabled: true)
                             .listRowBackground(Color.inraCard)
                     }
+                    .onMove { offsets, destination in
+                        model.moveActivitySports(fromOffsets: offsets, toOffset: destination)
+                        InraHaptics.impact(.light, intensity: 0.55)
+                    }
                 }
             } header: {
                 HStack {
@@ -337,6 +341,10 @@ struct ActivityTypesSettingsView: View {
         .background(InraAmbientBackground())
         .navigationTitle("运动类型")
         .navigationBarTitleDisplayMode(.inline)
+        // Keep the native reorder controls available without restoring the
+        // separate "排序" button or a transient sort mode. Only the enabled
+        // section has onMove, so only those rows are movable.
+        .environment(\.editMode, .constant(.active))
     }
 }
 
@@ -344,7 +352,6 @@ private struct ActivitySportToggleRow: View {
     @EnvironmentObject private var model: InraAppModel
     let sport: ActivitySportType
     let isEnabled: Bool
-    @State private var isDropTargeted = false
 
     private var binding: Binding<Bool> {
         Binding(
@@ -356,15 +363,6 @@ private struct ActivitySportToggleRow: View {
     var body: some View {
         if isEnabled {
             rowContent
-                .draggable(sport.id)
-                .dropDestination(for: String.self) { items, _ in
-                    guard let movingID = items.first, movingID != sport.id else { return false }
-                    model.moveActivitySport(id: movingID, before: sport.id)
-                    InraHaptics.impact(.light, intensity: 0.6)
-                    return true
-                } isTargeted: { targeted in
-                    isDropTargeted = targeted
-                }
                 .accessibilityAction(named: Text("上移")) {
                     move(by: -1)
                 }
@@ -378,10 +376,9 @@ private struct ActivitySportToggleRow: View {
 
     private var rowContent: some View {
         Toggle(isOn: binding) {
-            rowLabel(showsHandle: isEnabled)
+            rowLabel
         }
         .tint(Color.inraAccent)
-        .background(isDropTargeted ? Color.inraAccent.opacity(0.08) : Color.clear)
     }
 
     private func move(by offset: Int) {
@@ -389,7 +386,7 @@ private struct ActivitySportToggleRow: View {
         InraHaptics.impact(.light, intensity: 0.55)
     }
 
-    private func rowLabel(showsHandle: Bool) -> some View {
+    private var rowLabel: some View {
         HStack(spacing: 11) {
             Image(systemName: sport.symbol)
                 .font(.inraSystem(size: 15, weight: .semibold))
@@ -402,14 +399,8 @@ private struct ActivitySportToggleRow: View {
                 .accessibilityHidden(true)
             Text(sport.title)
                 .font(.inraSystem(size: 16, weight: .medium))
-                .foregroundStyle(Color.inraText)
+            .foregroundStyle(Color.inraText)
             Spacer(minLength: 6)
-            if showsHandle {
-                Image(systemName: "line.3.horizontal")
-                    .font(.inraSystem(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.inraTertiaryText)
-                    .accessibilityHidden(true)
-            }
         }
     }
 }

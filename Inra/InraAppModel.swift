@@ -819,15 +819,11 @@ final class InraAppModel: ObservableObject {
         UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
     }
 
-    /// Long-press drag: moving down drops after the target, moving up drops
-    /// before the target (the same feel as a native reorderable list).
-    func moveActivitySport(id: String, before targetID: String) {
-        guard id != targetID,
-              let from = activityEnabledSportIDs.firstIndex(of: id),
-              let to = activityEnabledSportIDs.firstIndex(of: targetID) else { return }
+    /// Native `List.onMove` reorder for the enabled sports. The array is
+    /// exactly `enabledActivitySports`, so offsets index it directly.
+    func moveActivitySports(fromOffsets: IndexSet, toOffset: Int) {
         var updated = activityEnabledSportIDs
-        let moved = updated.remove(at: from)
-        updated.insert(moved, at: to)
+        updated.move(fromOffsets: fromOffsets, toOffset: toOffset)
         guard updated != activityEnabledSportIDs else { return }
         activityEnabledSportIDs = updated
         UserDefaults.standard.set(updated, forKey: Self.activitySportsKey)
