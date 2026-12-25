@@ -618,7 +618,7 @@ private struct IntervalsICUConnectionView: View {
     var body: some View {
         List {
             Section {
-                TextField("Athlete ID（例如 i12345，可留空自动获取）", text: $athleteID)
+                TextField("Athlete ID（例如 i123456，以实际为准，可留空自动获取）", text: $athleteID)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 SecureField("Intervals.icu API Key", text: $apiKey)

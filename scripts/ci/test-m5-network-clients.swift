@@ -162,13 +162,26 @@ struct M5NetworkClientTests {
             defer { session.invalidateAndCancel() }
             let connection = IntervalsICUConnection(athleteID: "", athleteName: "")
             let client = IntervalsICUClient(connection: connection, apiKey: "icu-secret", session: session)
-            MockURLProtocol.handler = { _ in jsonReply(#"{"id":"i12345","name":"Rider"}"#) }
+            // The live /profile endpoint wraps the athlete inside an object.
+            // Regression: the old parser looked for a top-level `id` and
+            // reported "没有返回 Athlete ID" even for a valid key.
+            MockURLProtocol.handler = { _ in jsonReply(#"{"athlete":{"id":"i123456","name":"Rider"},"sharedFolders":[],"customItems":[]}"#) }
             let identity = try await client.testConnection()
-            check(identity.id == "i12345", "ICU detected athlete id")
+            check(identity.id == "i123456", "ICU detected athlete id from nested profile")
             check(identity.name == "Rider", "ICU athlete name")
             let request = MockURLProtocol.lastRequest
             check(request?.url?.absoluteString == "https://intervals.icu/api/v1/athlete/0/profile", "ICU profile URL")
             check(request?.value(forHTTPHeaderField: "Authorization") == "Basic \(Data("API_KEY:icu-secret".utf8).base64EncodedString())", "ICU Basic API_KEY auth")
+
+            let explicitID = IntervalsICUClient(
+                connection: IntervalsICUConnection(athleteID: "i123456", athleteName: "Rider"),
+                apiKey: "icu-secret",
+                session: session
+            )
+            MockURLProtocol.handler = { _ in jsonReply(#"{"athlete":{"id":"i123456","name":"Rider"},"sharedFolders":[],"customItems":[]}"#) }
+            let explicitIdentity = try await explicitID.testConnection()
+            check(explicitIdentity.id == "i123456", "ICU keeps explicit six-digit athlete id")
+            check(MockURLProtocol.lastRequest?.url?.absoluteString == "https://intervals.icu/api/v1/athlete/i123456/profile", "ICU explicit athlete profile URL")
 
             // MARK: FIT multipart upload
             MockURLProtocol.handler = { _ in jsonReply(#"{"id":"activity-1"}"#) }

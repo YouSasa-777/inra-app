@@ -118,12 +118,15 @@ struct IntervalsICUClient {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw IntervalsICUError.invalidResponse
         }
-        let id = (json["id"] as? String)
-            ?? (json["id"] as? NSNumber)?.stringValue
-            ?? ""
+        // The live API wraps the profile in `{ "athlete": { "id", "name" } }`.
+        // Older examples showed a flat object, so keep that shape as fallback.
+        let athlete = (json["athlete"] as? [String: Any]) ?? json
+        let id = (athlete["id"] as? String)
+            ?? (athlete["id"] as? NSNumber)?.stringValue
+            ?? (athletePath == "0" ? "" : athletePath)
         guard !id.isEmpty else { throw IntervalsICUError.missingAthleteID }
-        let name = (json["name"] as? String)
-            ?? (json["displayName"] as? String)
+        let name = (athlete["name"] as? String)
+            ?? (athlete["displayName"] as? String)
             ?? id
         return IntervalsAthleteIdentity(id: id, name: name)
     }
