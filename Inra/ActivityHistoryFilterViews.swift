@@ -193,7 +193,7 @@ struct ActivityHistoryFilterSheet: View {
                     .font(.inraSystem(size: 14, weight: .semibold))
                     .foregroundStyle(Color.inraSecondaryText)
                     .accessibilityHidden(true)
-                TextField("例如：香山探路", text: $filter.titleQuery)
+                TextField(titlePlaceholder, text: $filter.titleQuery)
                     .font(.inraSystem(size: 15, weight: .medium))
                     .foregroundStyle(Color.inraText)
                     .tint(Color.inraAccent)
@@ -214,11 +214,22 @@ struct ActivityHistoryFilterSheet: View {
             .padding(.horizontal, 12)
             .frame(height: 44)
             .background(Color.inraField, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Text("只搜名称，不是备注。多数骑行名称是「户外骑行」或「室内骑行」，这时用上面的年份、月份和场景更快。")
+            Text(titleHelp)
                 .font(.caption)
                 .foregroundStyle(Color.inraSecondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var titlePlaceholder: String {
+        sport.id == "cycling" ? "例如：香山探路" : "输入训练名称关键词"
+    }
+
+    private var titleHelp: String {
+        if sport.id == "cycling" {
+            return "只搜名称，不是备注。多数骑行名称是「户外骑行」或「室内骑行」，这时用上面的年份、月份和场景更快。"
+        }
+        return "只搜训练标题，不是备注；可以输入你在 Apple 健康训练名称里看到的词。"
     }
 
     private func filterBlock<Content: View>(
