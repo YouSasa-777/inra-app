@@ -41,14 +41,16 @@ struct ActivityHistoryTests {
         check(totals.distanceM == 95_000, "all-history distance")
         check(totals.calories == 1_120, "all-history calories")
 
-        // iGPSPORT page boundaries: the old code only read page 1. 502 rows
-        // must request pages 1...6, and rows already imported or repeated on
-        // another page must not be queued again.
+        // iGPSPORT caps pages at 20 rows even when asked for 100 (confirmed
+        // on-device: asking 100 for 510 rows only reached the first 120).
+        // The request size and page-count arithmetic must both use 20.
+        check(IGPSPORTActivityPaging.pageSize == 20, "request the server's real page cap")
         check(IGPSPORTActivityPaging.pageCount(totalRows: 0) == 1, "zero total still reads one page")
         check(IGPSPORTActivityPaging.pageCount(totalRows: 1) == 1, "single row page")
-        check(IGPSPORTActivityPaging.pageCount(totalRows: 100) == 1, "full first page")
-        check(IGPSPORTActivityPaging.pageCount(totalRows: 101) == 2, "second page boundary")
-        check(IGPSPORTActivityPaging.pageCount(totalRows: 502) == 6, "502 activities require all six pages")
+        check(IGPSPORTActivityPaging.pageCount(totalRows: 20) == 1, "full first page")
+        check(IGPSPORTActivityPaging.pageCount(totalRows: 21) == 2, "second page boundary")
+        check(IGPSPORTActivityPaging.pageCount(totalRows: 100) == 5, "100 activities need five 20-row pages")
+        check(IGPSPORTActivityPaging.pageCount(totalRows: 510) == 26, "510 activities require all 26 pages")
 
         func activity(_ rideID: String) -> IGPSPORTActivity {
             IGPSPORTActivity(

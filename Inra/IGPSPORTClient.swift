@@ -58,9 +58,13 @@ struct IGPSPORTActivityPage: Sendable {
 /// Pure paging helpers used by the full-history importer. Kept separate from
 /// networking so the boundary and deduplication rules are unit-testable.
 enum IGPSPORTActivityPaging {
-    static let pageSize = 100
+    /// The server caps activity pages at 20 rows. Requesting 100 makes it
+    /// return 20 rows but still advances by the server's cap, so our old
+    /// page-count calculation (based on 100) stopped after the first 120
+    /// records. Keep both the request and the arithmetic at the real cap.
+    static let pageSize = 20
 
-    static func pageCount(totalRows: Int, pageSize: Int = 100) -> Int {
+    static func pageCount(totalRows: Int, pageSize: Int = 20) -> Int {
         guard totalRows > 0, pageSize > 0 else { return 1 }
         return (totalRows + pageSize - 1) / pageSize
     }

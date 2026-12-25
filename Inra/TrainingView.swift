@@ -4580,7 +4580,7 @@ private struct ActivitySportHistoryView: View {
                     Text("\(month.month)月")
                         .font(.inraSystem(size: 26, weight: .bold))
                         .foregroundStyle(Color.inraText)
-                    Text("\(month.year)年")
+                    Text(verbatim: "\(month.year)年")
                         .font(.caption)
                         .foregroundStyle(Color.inraSecondaryText)
                 }
