@@ -4810,8 +4810,8 @@ private struct ActivitySportHistoryView: View {
             .accessibilityLabel("筛选训练")
             .accessibilityValue(
                 filter.additionalCriteriaCount > 0
-                    ? Text("已选 \(filter.additionalCriteriaCount) 项条件")
-                    : Text("未选择附加条件")
+                    ? "已选 \(filter.additionalCriteriaCount) 项条件"
+                    : "未选择附加条件"
             )
         }
 
@@ -4957,7 +4957,7 @@ private struct ActivitySportHistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(Text(isExpanded ? "已展开" : "已收起"))
+        .accessibilityValue(isExpanded ? "已展开" : "已收起")
         .accessibilityHint(isExpanded ? "点按收起这个月" : "点按展开这个月")
 
         if isExpanded {
