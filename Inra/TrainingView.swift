@@ -4442,8 +4442,6 @@ private struct ActivitySportHistoryView: View {
     let sport: ActivitySportType
     @EnvironmentObject private var model: InraAppModel
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Month IDs are year * 100 + month, so these two sentinel values cannot
@@ -4564,12 +4562,15 @@ private struct ActivitySportHistoryView: View {
                 .opacity(eased)
                 .allowsHitTesting(false)
 
-                historyTopBar(topInset: topInset)
             }
         }
         .ignoresSafeArea(edges: .top)
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
+        // Keep the native back button and edge-swipe. Only hide the bar
+        // background: the scroll-reactive frosted layer above replaces the
+        // hard system edge so content no longer gets clipped beneath it.
+        .navigationTitle(sport.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .task {
             await loadHistoryIfNeeded()
         }
@@ -4589,44 +4590,6 @@ private struct ActivitySportHistoryView: View {
                 filter: $filter
             )
         }
-    }
-
-    private func historyTopBar(topInset: CGFloat) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.inraSystem(size: 18, weight: .semibold))
-                    .foregroundStyle(Color.inraText)
-                    .frame(width: 40, height: 40)
-                    .background(
-                        reduceTransparency
-                            ? AnyShapeStyle(Color.inraCard.opacity(0.96))
-                            : AnyShapeStyle(.ultraThinMaterial),
-                        in: Circle()
-                    )
-                    .overlay {
-                        Circle()
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.22 : 0.42), lineWidth: 0.7)
-                    }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("返回")
-
-            Spacer(minLength: 0)
-            Text(sport.title)
-                .font(.inraSystem(size: 19, weight: .semibold))
-                .foregroundStyle(Color.inraText)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Color.clear
-                .frame(width: 40, height: 40)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, topInset + 4)
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
