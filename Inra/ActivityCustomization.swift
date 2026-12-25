@@ -152,4 +152,81 @@ extension InraAppModel {
             }
         }
     }
+
+    /// All Apple Health workouts read on demand, merged with the fresh recent
+    /// window so newly recorded sessions appear even before the full cache is
+    /// refreshed again. Recent copies win when they have heart-rate data.
+    var allActivityHistoryWorkouts: [HealthWorkoutSummary] {
+        var byID: [UUID: HealthWorkoutSummary] = [:]
+        for workout in activityHistoryWorkouts {
+            byID[workout.id] = workout
+        }
+        for workout in health.recentWorkouts ?? [] {
+            if let existing = byID[workout.id], existing.averageHeartRate != nil,
+               workout.averageHeartRate == nil {
+                continue
+            }
+            byID[workout.id] = workout
+        }
+        if let latest = health.latestWorkout, latest.title != "骑行" {
+            if byID[latest.id]?.averageHeartRate == nil || latest.averageHeartRate != nil {
+                byID[latest.id] = latest
+            }
+        }
+        return Array(byID.values)
+    }
+
+    func activityHistoryWorkout(id: UUID) -> HealthWorkoutSummary? {
+        allActivityHistoryWorkouts.first { $0.id == id }
+    }
+
+    /// Entries for a sport's complete local history. Cycling comes from every
+    /// synced iGPSPORT ride; other sports come from the all-history Apple
+    /// Health cache. Unlike `recentActivityEntries`, this is not a 42-day list.
+    func activityHistoryEntries(for sport: ActivitySportType) -> [ActivityRecentEntry] {
+        var entries: [ActivityRecentEntry] = []
+        if sport.id == "cycling" {
+            entries = rides.map { ride in
+                ActivityRecentEntry(
+                    id: "ride-\(ride.id)",
+                    date: ride.startAt ?? ride.importedAt,
+                    kind: .ride(ride)
+                )
+            }
+        } else {
+            entries = allActivityHistoryWorkouts.compactMap { workout in
+                guard ActivitySportCatalog.sport(matchingTitle: workout.title)?.id == sport.id else { return nil }
+                return ActivityRecentEntry(
+                    id: "workout-\(workout.id.uuidString)",
+                    date: workout.start,
+                    kind: .appleWorkout(workout)
+                )
+            }
+        }
+        return entries.sorted { lhs, rhs in
+            if lhs.date != rhs.date { return lhs.date > rhs.date }
+            return lhs.id < rhs.id
+        }
+    }
+
+    func activityHistorySample(for entry: ActivityRecentEntry) -> ActivityHistorySample {
+        switch entry.kind {
+        case .ride(let ride):
+            return ActivityHistorySample(
+                id: entry.id,
+                start: entry.date,
+                durationSec: ride.durationSec ?? ride.movingSec ?? 0,
+                distanceM: ride.distanceM,
+                calories: ride.calories
+            )
+        case .appleWorkout(let workout):
+            return ActivityHistorySample(
+                id: entry.id,
+                start: entry.date,
+                durationSec: workout.durationSec,
+                distanceM: nil,
+                calories: workout.calories
+            )
+        }
+    }
 }

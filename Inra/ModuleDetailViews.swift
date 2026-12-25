@@ -1130,11 +1130,7 @@ struct AppleWorkoutDetailView: View {
 
     private var displayedWorkout: HealthWorkoutSummary? {
         if let workoutID {
-            if let match = (model.health.recentWorkouts ?? []).first(where: { $0.id == workoutID }) {
-                return match
-            }
-            if model.health.latestWorkout?.id == workoutID { return model.health.latestWorkout }
-            return nil
+            return model.activityHistoryWorkout(id: workoutID)
         }
         return model.health.latestWorkout
     }

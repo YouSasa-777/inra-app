@@ -202,6 +202,51 @@ final class HealthSummaryService {
         return summaries
     }
 
+    /// Reads every eligible non-cycling workout, not just the 42-day window
+    /// used by the dashboard. This is deliberately a separate query so older
+    /// history cannot alter recent load/readiness calculations. Inra's own
+    /// HealthKit copies are excluded exactly like in `recentWorkouts()` to
+    /// avoid showing the same training twice.
+    func readAllActivityHistoryWorkouts() async throws -> [HealthWorkoutSummary] {
+        guard HKHealthStore.isHealthDataAvailable() else { throw HealthSummaryError.unavailable }
+        let predicate = HKQuery.predicateForSamples(withStart: nil, end: Date(), options: [])
+        let sort = [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]
+        let ownBundle = Bundle.main.bundleIdentifier
+        let workouts: [HKWorkout] = try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(
+                sampleType: HKObjectType.workoutType(),
+                predicate: predicate,
+                limit: HKObjectQueryNoLimit,
+                sortDescriptors: sort
+            ) { _, samples, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+                }
+            }
+            store.execute(query)
+        }
+        var summaries: [HealthWorkoutSummary] = []
+        summaries.reserveCapacity(workouts.count)
+        for workout in workouts {
+            guard workout.sourceRevision.source.bundleIdentifier != ownBundle,
+                  workout.workoutActivityType != .cycling,
+                  workout.duration > 0 else { continue }
+            let heartRate = await averageHeartRate(for: workout)
+            summaries.append(HealthWorkoutSummary(
+                id: workout.uuid,
+                title: Self.workoutTitle(workout.workoutActivityType),
+                start: workout.startDate,
+                durationSec: workout.duration,
+                calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()),
+                isStrengthTraining: Self.isStrengthTraining(workout.workoutActivityType),
+                averageHeartRate: heartRate
+            ))
+        }
+        return summaries
+    }
+
     private func averageHeartRate(for workout: HKWorkout) async -> Double? {
         guard let type = HKObjectType.quantityType(forIdentifier: .heartRate) else { return nil }
         let unit = HKUnit.count().unitDivided(by: .minute())

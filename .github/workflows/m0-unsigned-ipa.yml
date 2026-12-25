@@ -39,6 +39,13 @@ jobs:
           swiftc Inra/Models.swift scripts/ci/test-m2-snapshot.swift -o "$RUNNER_TEMP/m2-snapshot-tests"
           "$RUNNER_TEMP/m2-snapshot-tests"
 
+      - name: Activity history month grouping and iGPSPORT paging tests
+        if: always()
+        run: |
+          set -euo pipefail
+          swiftc Inra/Models.swift Inra/IGPSPORTClient.swift scripts/ci/test-activity-history.swift -o "$RUNNER_TEMP/activity-history-tests"
+          "$RUNNER_TEMP/activity-history-tests"
+
       - name: M3 local insight rule and budget tests
         if: always()
         run: |

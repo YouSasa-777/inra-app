@@ -55,6 +55,31 @@ struct IGPSPORTActivityPage: Sendable {
     let pageSize: Int
 }
 
+/// Pure paging helpers used by the full-history importer. Kept separate from
+/// networking so the boundary and deduplication rules are unit-testable.
+enum IGPSPORTActivityPaging {
+    static let pageSize = 100
+
+    static func pageCount(totalRows: Int, pageSize: Int = 100) -> Int {
+        guard totalRows > 0, pageSize > 0 else { return 1 }
+        return (totalRows + pageSize - 1) / pageSize
+    }
+
+    static func pendingActivities(
+        in pages: [IGPSPORTActivityPage],
+        excluding existingRideIDs: Set<String>
+    ) -> [IGPSPORTActivity] {
+        var seen = existingRideIDs
+        var pending: [IGPSPORTActivity] = []
+        for page in pages {
+            for activity in page.rows where seen.insert(activity.rideId).inserted {
+                pending.append(activity)
+            }
+        }
+        return pending
+    }
+}
+
 struct IGPSPORTActivityDetail: Sendable {
     let rideId: String
     let title: String?

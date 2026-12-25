@@ -270,6 +270,104 @@ enum HealthSnapshotCacheStore {
     }
 }
 
+/// History of Apple Health workouts beyond the 42-day dashboard window.
+/// Kept separately so long history never changes load, readiness or sRPE
+/// calculations that intentionally use only recent records.
+struct HealthWorkoutHistoryCache: Codable {
+    let workouts: [HealthWorkoutSummary]
+    let updatedAt: Date
+}
+
+enum HealthWorkoutHistoryCacheStore {
+    private static let key = "inra.health_workout_history_cache.v1"
+
+    static func load() -> HealthWorkoutHistoryCache? {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(HealthWorkoutHistoryCache.self, from: data)
+    }
+
+    static func save(_ workouts: [HealthWorkoutSummary], updatedAt: Date) {
+        let cache = HealthWorkoutHistoryCache(workouts: workouts, updatedAt: updatedAt)
+        guard let data = try? JSONEncoder().encode(cache) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
+/// Calendar-independent data needed to group cycling rides or Apple Health
+/// workouts into month sections and compute their totals.
+struct ActivityHistorySample: Identifiable, Equatable, Sendable {
+    let id: String
+    let start: Date
+    let durationSec: Double
+    let distanceM: Double?
+    let calories: Double?
+}
+
+struct ActivityHistoryMonth: Identifiable, Equatable, Sendable {
+    let year: Int
+    let month: Int
+    let samples: [ActivityHistorySample]
+
+    var id: Int { year * 100 + month }
+    var count: Int { samples.count }
+
+    var totalDurationSec: Double {
+        samples.reduce(0) { $0 + max(0, $1.durationSec.isFinite ? $1.durationSec : 0) }
+    }
+
+    var totalDistanceM: Double? {
+        let values = samples.compactMap(\.distanceM).filter(\.isFinite)
+        return values.isEmpty ? nil : values.reduce(0, +)
+    }
+
+    var totalCalories: Double? {
+        let values = samples.compactMap(\.calories).filter(\.isFinite)
+        return values.isEmpty ? nil : values.reduce(0, +)
+    }
+}
+
+struct ActivityHistoryTotals: Equatable, Sendable {
+    let count: Int
+    let durationSec: Double
+    let distanceM: Double?
+    let calories: Double?
+
+    init(samples: [ActivityHistorySample]) {
+        count = samples.count
+        durationSec = samples.reduce(0) { $0 + max(0, $1.durationSec.isFinite ? $1.durationSec : 0) }
+        let distances = samples.compactMap(\.distanceM).filter(\.isFinite)
+        distanceM = distances.isEmpty ? nil : distances.reduce(0, +)
+        let calories = samples.compactMap(\.calories).filter(\.isFinite)
+        self.calories = calories.isEmpty ? nil : calories.reduce(0, +)
+    }
+}
+
+enum ActivityHistoryMonthGrouping {
+    static func months(
+        from samples: [ActivityHistorySample],
+        calendar: Calendar = .current
+    ) -> [ActivityHistoryMonth] {
+        var grouped: [Int: (year: Int, month: Int, samples: [ActivityHistorySample])] = [:]
+        for sample in samples {
+            let parts = calendar.dateComponents([.year, .month], from: sample.start)
+            guard let year = parts.year, let month = parts.month else { continue }
+            let key = year * 100 + month
+            grouped[key, default: (year, month, [])].samples.append(sample)
+        }
+        return grouped.keys.sorted(by: >).compactMap { key in
+            guard let group = grouped[key] else { return nil }
+            return ActivityHistoryMonth(
+                year: group.year,
+                month: group.month,
+                samples: group.samples.sorted { lhs, rhs in
+                    if lhs.start != rhs.start { return lhs.start > rhs.start }
+                    return lhs.id < rhs.id
+                }
+            )
+        }
+    }
+}
+
 /// The iGPSPORT zones that were active when a ride was recorded. HealthKit 27
 /// uses "upper bound of each zone except the last" when creating a custom
 /// workout-zone configuration, which is exactly the shape stored here.

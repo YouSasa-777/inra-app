@@ -158,23 +158,43 @@ struct TrainingView: View {
     }
 
     private func sportPreviewSection(_ sport: ActivitySportType) -> some View {
-        let entries = model.activityEntries(for: sport)
+        let entries = model.activityHistoryEntries(for: sport)
         let previews = Array(entries.prefix(model.activitySportPreviewCount))
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: sport.symbol)
-                    .font(.inraSystem(size: 16, weight: .semibold))
-                    .foregroundStyle(activitySportColor(sport.id))
-                    .frame(width: 24)
-                Text(sport.title)
-                    .font(.inraSystem(size: 20, weight: .bold))
-                    .foregroundStyle(Color.inraText)
-                Spacer(minLength: 8)
-                Text(entries.isEmpty ? "暂无记录" : "\(entries.count) 条记录")
-                    .font(.caption)
-                    .foregroundStyle(Color.inraSecondaryText)
+            NavigationLink {
+                ActivitySportHistoryView(sport: sport)
+            } label: {
+                InraCard {
+                    HStack(spacing: 12) {
+                        Image(systemName: sport.symbol)
+                            .font(.inraSystem(size: 19, weight: .semibold))
+                            .foregroundStyle(activitySportColor(sport.id))
+                            .frame(width: 42, height: 42)
+                            .background(
+                                activitySportColor(sport.id).opacity(0.16),
+                                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            )
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(sport.title)
+                                .font(.inraSystem(size: 21, weight: .bold))
+                                .foregroundStyle(Color.inraText)
+                            Text(entries.isEmpty ? "暂无记录 · 查看全部历史" : "\(entries.count) 条记录 · 查看全部历史")
+                                .font(.caption)
+                                .foregroundStyle(Color.inraSecondaryText)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.inraSystem(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.inraTertiaryText)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .padding(.horizontal, 4)
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("查看全部历史，按月份分组")
 
             if previews.isEmpty {
                 Text("这一类还没有同步到的运动。")
@@ -367,7 +387,8 @@ private struct RecentHealthWorkoutCard: View {
         case .duration:
             return (InraFormat.compactDuration(workout.durationSec), "时长", ActivityPreviewPalette.time)
         case .heartRate:
-            return (workout.averageHeartRate.map { "\(Int($0.rounded())) 次/分" } ?? "—", "平均心率", ActivityPreviewPalette.heart)
+            let suffix = workout.isStrengthTraining ? "" : " 次/分"
+            return (workout.averageHeartRate.map { "\(Int($0.rounded()))\(suffix)" } ?? "—", "平均心率", ActivityPreviewPalette.heart)
         case .calories:
             return (workout.calories.map { "\(Int($0.rounded())) kcal" } ?? "—", "活动热量", ActivityPreviewPalette.calories)
         case .distance:
@@ -4377,5 +4398,303 @@ struct RideMapEditorView: View {
                 onCommit(editedRegion)
             }
         }
+    }
+}
+
+// MARK: - Complete activity history
+
+private struct ActivityHistoryEntryLink: View {
+    let entry: ActivityRecentEntry
+
+    @ViewBuilder
+    var body: some View {
+        switch entry.kind {
+        case .ride(let ride):
+            NavigationLink {
+                RideDetailView(ride: ride)
+                    .inraModuleDetailTheme(kind: .recentRide)
+            } label: {
+                RideSummaryCard(ride: ride)
+                    .inraModuleDetailTheme(kind: .recentRide)
+            }
+            .buttonStyle(.plain)
+        case .appleWorkout(let workout):
+            NavigationLink {
+                AppleWorkoutDetailView(workoutID: workout.id)
+                    .inraModuleDetailTheme(kind: .appleWorkout)
+            } label: {
+                RecentHealthWorkoutCard(workout: workout)
+                    .inraModuleDetailTheme(kind: .appleWorkout)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+private struct ActivitySportHistoryView: View {
+    let sport: ActivitySportType
+    @EnvironmentObject private var model: InraAppModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let entries = model.activityHistoryEntries(for: sport)
+        let entriesByID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let samples = entries.map { model.activityHistorySample(for: $0) }
+        let months = ActivityHistoryMonthGrouping.months(from: samples)
+        let totals = ActivityHistoryTotals(samples: samples)
+        let sportTint = historySportTint(sport.id)
+
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                historyTotalsCard(totals, monthCount: months.count, tint: sportTint)
+
+                if months.isEmpty {
+                    if isHistoryLoading {
+                        historyLoadingCard
+                    } else {
+                        historyEmptyCard
+                    }
+                } else {
+                    ForEach(months) { month in
+                        historyMonthSection(month, entriesByID: entriesByID, tint: sportTint)
+                    }
+                }
+
+                historyStatusLine
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 40)
+        }
+        .background(InraAmbientBackground())
+        .navigationTitle(sport.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await loadHistoryIfNeeded()
+        }
+        .refreshable {
+            await refreshHistory(force: true)
+        }
+    }
+
+    private var isHistoryLoading: Bool {
+        sport.id == "cycling" ? model.isSyncing : model.isRefreshingActivityHistory
+    }
+
+    private func historySportTint(_ id: String) -> Color {
+        switch id {
+        case "cycling", "indoorCycling": return ActivityPreviewPalette.distance
+        case "strength": return ActivityPreviewPalette.tint(forTitle: "力量训练")
+        case "running", "trailRunning": return ActivityPreviewPalette.tint(forTitle: "跑步")
+        case "walking", "hiking": return ActivityPreviewPalette.tint(forTitle: "徒步")
+        case "swimming": return ActivityPreviewPalette.tint(forTitle: "游泳")
+        default: return Color.inraAccent
+        }
+    }
+
+    private func historyTotalsCard(_ totals: ActivityHistoryTotals, monthCount: Int, tint: Color) -> some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 15) {
+                HStack(spacing: 10) {
+                    Image(systemName: sport.symbol)
+                        .font(.inraSystem(size: 17, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: 36, height: 36)
+                        .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("全部\(sport.title)")
+                            .font(.inraSystem(size: 18, weight: .semibold))
+                            .foregroundStyle(Color.inraText)
+                        Text(monthCount > 0 ? "\(monthCount) 个月有训练记录" : "暂无历史记录")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                    }
+                    Spacer(minLength: 8)
+                }
+
+                if sport.id == "cycling", let distance = totals.distanceM {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("累计骑行里程")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        Text(historyDistanceText(distance))
+                            .font(.inraSystem(size: 36, weight: .heavy))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .accessibilityElement(children: .combine)
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("累计训练时长")
+                            .font(.caption)
+                            .foregroundStyle(Color.inraSecondaryText)
+                        Text(historyDurationText(totals.durationSec))
+                            .font(.inraSystem(size: 34, weight: .heavy))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inraText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+
+                HStack(alignment: .top, spacing: 10) {
+                    historyTotalMetric(value: "\(totals.count)", label: "累计次数")
+                    if sport.id == "cycling" {
+                        historyTotalMetric(value: historyDurationText(totals.durationSec), label: "总时长")
+                    }
+                    if let calories = totals.calories {
+                        historyTotalMetric(value: historyCaloriesText(calories), label: "总热量")
+                    }
+                }
+            }
+        }
+    }
+
+    private func historyTotalMetric(value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value)
+                .font(.inraSystem(size: 19, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Color.inraText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Color.inraSecondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func historyMonthSection(
+        _ month: ActivityHistoryMonth,
+        entriesByID: [String: ActivityRecentEntry],
+        tint: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(month.month)月")
+                        .font(.inraSystem(size: 26, weight: .bold))
+                        .foregroundStyle(Color.inraText)
+                    Text("\(month.year)年")
+                        .font(.caption)
+                        .foregroundStyle(Color.inraSecondaryText)
+                }
+                Spacer(minLength: 8)
+                if sport.id == "cycling", let distance = month.totalDistanceM {
+                    Text(historyDistanceText(distance))
+                        .font(.inraSystem(size: 24, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                } else {
+                    Text(historyDurationText(month.totalDurationSec))
+                        .font(.inraSystem(size: 24, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inraText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
+            }
+            Text("累计 \(month.count) 次 · 共 \(historyDurationText(month.totalDurationSec))")
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(tint.inraAdaptiveInk(for: colorScheme))
+
+            ForEach(month.samples) { sample in
+                if let entry = entriesByID[sample.id] {
+                    ActivityHistoryEntryLink(entry: entry)
+                }
+            }
+        }
+        .padding(.top, 5)
+    }
+
+    private var historyLoadingCard: some View {
+        InraCard {
+            HStack(spacing: 12) {
+                ProgressView()
+                    .tint(Color.inraAccent)
+                Text(sport.id == "cycling" ? "正在读取 iGPSPORT 历史并补齐本地记录…" : "正在读取全部 Apple 健康训练…")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var historyEmptyCard: some View {
+        InraCard {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("还没有可显示的历史记录")
+                    .font(.inraSystem(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.inraText)
+                Text(sport.id == "cycling"
+                     ? "连接 iGPSPORT 后打开这里，会从云端补齐全部骑行并保存在本地。"
+                     : "在 Apple 健康中允许读取这一类训练后，这里会显示全部历史并按月整理。")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inraSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var historyStatusLine: some View {
+        let text = sport.id == "cycling" ? model.syncMessage : model.activityHistoryStatus
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: isHistoryLoading ? "arrow.triangle.2.circlepath" : "clock.arrow.circlepath")
+                .font(.inraSystem(size: 12, weight: .semibold))
+                .foregroundStyle(Color.inraAccent)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(Color.inraSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func loadHistoryIfNeeded() async {
+        if sport.id == "cycling" {
+            guard model.hasIGPSPORTCredentials else { return }
+            await model.syncNow()
+        } else {
+            await model.refreshActivityHistory()
+        }
+    }
+
+    private func refreshHistory(force: Bool) async {
+        if sport.id == "cycling" {
+            guard model.hasIGPSPORTCredentials else { return }
+            await model.syncNow()
+        } else {
+            await model.refreshActivityHistory(force: force)
+        }
+    }
+
+    private func historyDistanceText(_ meters: Double) -> String {
+        String(format: "%.2f km", max(0, meters) / 1000)
+    }
+
+    private func historyDurationText(_ seconds: Double) -> String {
+        let seconds = max(0, seconds)
+        if seconds >= 3600 {
+            return String(format: "%.1f 小时", seconds / 3600)
+        }
+        return "\(Int((seconds / 60).rounded())) 分钟"
+    }
+
+    private func historyCaloriesText(_ calories: Double) -> String {
+        "\(Int(max(0, calories).rounded())) kcal"
     }
 }

@@ -63,6 +63,10 @@ final class InraAppModel: ObservableObject {
     @Published private(set) var healthUpdatedAt: Date?
     @Published private(set) var healthIsShowingCachedSnapshot = false
     @Published private(set) var healthHistoryStatus = "尚未同步健康历史"
+    @Published private(set) var activityHistoryWorkouts: [HealthWorkoutSummary] = []
+    @Published private(set) var activityHistoryUpdatedAt: Date?
+    @Published private(set) var activityHistoryStatus = "尚未读取完整训练历史"
+    @Published private(set) var isRefreshingActivityHistory = false
     @Published private(set) var recovery = RecoveryAssessment.empty
     @Published private(set) var trendData = RecoveryTrendData.empty
     @Published private(set) var sleepNights: [SleepNightSummary] = []
@@ -97,6 +101,7 @@ final class InraAppModel: ObservableObject {
     private let healthWriter = HealthKitWriter()
     private var bootstrapped = false
     private var isRefreshingHealth = false
+    private var lastActivityHistoryAttemptAt: Date?
     private var isPerformingFullRefresh = false
     private var lastAutomaticRefreshAt: Date?
     private static let visibleTabsKey = "inra.visible_tabs.v1"
@@ -111,8 +116,6 @@ final class InraAppModel: ObservableObject {
     private static let activityPreviewMetricsKey = "inra.activity.preview_metrics.v1"
     private static let activityPreviewMetricsBySportKey = "inra.activity.preview_metrics_by_sport.v1"
     private static let activitySportsKey = "inra.activity.enabled_sports.v1"
-
-    private static let newRidesPerSync = 10
 
     init() {
         var opened: RideDatabase?
@@ -204,6 +207,11 @@ final class InraAppModel: ObservableObject {
             self.healthUpdatedAt = cache.updatedAt
             self.healthIsShowingCachedSnapshot = true
             self.healthStatus = "上次快照 · \(Self.snapshotTimestamp(cache.updatedAt))"
+        }
+        if let cache = HealthWorkoutHistoryCacheStore.load() {
+            self.activityHistoryWorkouts = cache.workouts
+            self.activityHistoryUpdatedAt = cache.updatedAt
+            self.activityHistoryStatus = "上次完整历史 · \(cache.workouts.count) 条 · \(Self.snapshotTimestamp(cache.updatedAt))"
         }
     }
 
@@ -306,6 +314,44 @@ final class InraAppModel: ObservableObject {
         }
         await syncHealthHistory()
         rebuildRecoveryState()
+    }
+
+    /// Loads all Apple Health workouts on demand for the sport history pages.
+    /// The normal 42-day `health.recentWorkouts` snapshot stays untouched so
+    /// load and readiness calculations keep their original time window.
+    func refreshActivityHistory(force: Bool = false) async {
+        guard !isRefreshingActivityHistory else { return }
+        let attemptAt = Date()
+        if !force, let previous = lastActivityHistoryAttemptAt,
+           attemptAt.timeIntervalSince(previous) < 300 {
+            return
+        }
+        lastActivityHistoryAttemptAt = attemptAt
+        isRefreshingActivityHistory = true
+        defer { isRefreshingActivityHistory = false }
+        activityHistoryStatus = activityHistoryWorkouts.isEmpty
+            ? "正在读取全部 Apple 健康训练…"
+            : "正在更新全部 Apple 健康训练…"
+        do {
+            let fresh = try await healthService.readAllActivityHistoryWorkouts()
+            if fresh.isEmpty, !activityHistoryWorkouts.isEmpty {
+                activityHistoryStatus = "Apple 健康未返回新记录 · 继续显示上次完整历史"
+                return
+            }
+            let finishedAt = Date()
+            activityHistoryWorkouts = fresh
+            activityHistoryUpdatedAt = finishedAt
+            lastActivityHistoryAttemptAt = finishedAt
+            HealthWorkoutHistoryCacheStore.save(fresh, updatedAt: finishedAt)
+            activityHistoryStatus = "已更新全部历史 · \(fresh.count) 条"
+        } catch {
+            if activityHistoryWorkouts.isEmpty {
+                activityHistoryStatus = "读取完整历史失败：\(error.localizedDescription)"
+            } else {
+                let timestamp = activityHistoryUpdatedAt.map(Self.snapshotTimestamp) ?? "上次"
+                activityHistoryStatus = "读取失败 · 显示上次完整历史（\(timestamp)）：\(error.localizedDescription)"
+            }
+        }
     }
 
     private func syncHealthHistory() async {
@@ -506,7 +552,11 @@ final class InraAppModel: ObservableObject {
             await refreshZoneSettings(using: client)
             try await importNewActivities(using: client)
         } catch {
-            syncMessage = "同步失败：\(Self.describe(error))"
+            if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
+                syncMessage = "已暂停历史回补 · 已保存 \(rides.filter { $0.source == "igpsport" }.count) 条 iGPSPORT 骑行，可再次同步继续"
+            } else {
+                syncMessage = "同步失败：\(Self.describe(error))"
+            }
         }
     }
 
@@ -873,20 +923,51 @@ final class InraAppModel: ObservableObject {
             throw RideDatabaseError.open(storeError ?? "数据仓库不可用")
         }
 
-        let page = try await client.fetchActivities(pageNo: 1, pageSize: 100)
+        // Refresh the published list on every exit path, including user
+        // cancellation halfway through the backfill. Imported rides in the
+        // database are the checkpoint: the next run skips them and continues
+        // with the remaining pages.
+        defer {
+            rides = (try? db.fetchRideSummaries()) ?? rides
+            rebuildRecoveryState()
+        }
+
+        syncMessage = "正在读取 iGPSPORT 历史目录 1/…"
+        let firstPage = try await client.fetchActivities(pageNo: 1, pageSize: IGPSPORTActivityPaging.pageSize)
+        let pageCount = IGPSPORTActivityPaging.pageCount(
+            totalRows: firstPage.totalRows,
+            pageSize: IGPSPORTActivityPaging.pageSize
+        )
+        var pages = [firstPage]
+        if pageCount > 1 {
+            for pageNo in 2...pageCount {
+                try Task.checkCancellation()
+                syncMessage = "正在读取 iGPSPORT 历史目录 \(pageNo)/\(pageCount)…"
+                let nextPage = try await client.fetchActivities(
+                    pageNo: pageNo,
+                    pageSize: IGPSPORTActivityPaging.pageSize
+                )
+                guard !nextPage.rows.isEmpty else { break }
+                pages.append(nextPage)
+            }
+        }
+
         let existing = Set(rides.map(\.sourceRideId))
-        let pending = page.rows.filter { !existing.contains($0.rideId) }
+        let pending = IGPSPORTActivityPaging.pendingActivities(in: pages, excluding: existing)
         guard !pending.isEmpty else {
-            syncMessage = "已是最新 · iGPSPORT 共 \(page.totalRows) 条活动"
+            let igpsportCount = rides.filter { $0.source == "igpsport" }.count
+            syncMessage = "已是最新 · iGPSPORT 共 \(firstPage.totalRows) 条活动 · 本地 \(igpsportCount) 条"
             await autoWriteBackRecentRides()
             return
         }
 
-        let batch = Array(pending.prefix(Self.newRidesPerSync))
+        let batch = pending
         var failures: [String] = []
         var importedIDs: [Int64] = []
+        var importedCount = 0
         for (index, activity) in batch.enumerated() {
-            syncMessage = "正在同步 \(index + 1)/\(batch.count) · \(activity.title)"
+            try Task.checkCancellation()
+            syncMessage = "正在回补全部历史 \(index + 1)/\(batch.count) · 已导入 \(importedCount) 条 · \(activity.title)"
             do {
                 let detail = try await client.fetchActivityDetail(rideId: activity.rideId)
                 guard let fitURL = detail.fitURL else { throw IGPSPORTError.missingFit }
@@ -904,21 +985,24 @@ final class InraAppModel: ObservableObject {
                     rawSHA256: hash
                 )
                 importedIDs.append(savedRide.id)
+                importedCount += 1
+                if importedCount % 5 == 0 {
+                    rides = (try? db.fetchRideSummaries()) ?? rides
+                }
             } catch {
                 failures.append("\(activity.rideId): \(Self.describe(error))")
             }
         }
 
         rides = (try? db.fetchRideSummaries()) ?? rides
-        rebuildRecoveryState()
         await autoWriteBackRecentRides(importedIDs: importedIDs)
-        let imported = batch.count - failures.count
         let failureText = failures.isEmpty ? "" : " · \(failures.count) 条失败（\(failures[0])）"
-        let remaining = max(0, page.totalRows - rides.count)
+        let remaining = max(0, batch.count - importedCount)
+        let igpsportCount = rides.filter { $0.source == "igpsport" }.count
         if remaining > 0 {
-            syncMessage = "新同步 \(imported) 条\(failureText) · 已保存 \(rides.count) 条，iGPSPORT 还有 \(remaining) 条历史，可再次同步"
+            syncMessage = "本次回补 \(importedCount) 条\(failureText) · 仍有 \(remaining) 条失败，可再次同步补齐 · 本地 iGPSPORT \(igpsportCount) 条"
         } else {
-            syncMessage = "同步完成\(failureText) · 共 \(rides.count) 条骑行"
+            syncMessage = "全部历史同步完成\(failureText) · 共 \(igpsportCount) 条 iGPSPORT 骑行"
         }
     }
 
