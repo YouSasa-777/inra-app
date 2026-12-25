@@ -316,13 +316,13 @@ struct ActivityTypesSettingsView: View {
                     Text("已开启 · \(model.enabledActivitySports.count)")
                     Spacer()
                     if !model.enabledActivitySports.isEmpty {
-                        Text("长按拖动排序")
+                        Text("拖动右侧横线排序")
                             .font(.caption2.weight(.regular))
                             .foregroundStyle(Color.inraTertiaryText)
                     }
                 }
             } footer: {
-                Text("已开启的运动显示在前面。长按任意一行即可拖动，松开后新顺序会立刻保存到运动页。")
+            Text("已开启的运动显示在前面。按住右侧三横线拖动排序，松开后新顺序会立刻保存到运动页。")
             }
 
             Section {
