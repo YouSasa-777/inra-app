@@ -387,7 +387,7 @@ private struct RecentHealthWorkoutCard: View {
         case .duration:
             return (InraFormat.compactDuration(workout.durationSec), "时长", ActivityPreviewPalette.time)
         case .heartRate:
-            let suffix = workout.isStrengthTraining ? "" : " 次/分"
+            let suffix = workout.isStrengthTraining == true ? "" : " 次/分"
             return (workout.averageHeartRate.map { "\(Int($0.rounded()))\(suffix)" } ?? "—", "平均心率", ActivityPreviewPalette.heart)
         case .calories:
             return (workout.calories.map { "\(Int($0.rounded())) kcal" } ?? "—", "活动热量", ActivityPreviewPalette.calories)
