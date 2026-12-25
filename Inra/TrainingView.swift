@@ -4793,18 +4793,23 @@ private struct ActivitySportHistoryView: View {
                         .accessibilityHidden(true)
                     Text("筛选")
                         .font(.inraSystem(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(Color.inraText)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(Color.inraCard, in: Capsule())
+                // Overlay instead of an inline HStack item so adding the
+                // active-count badge never shrinks the year chip viewport.
+                .overlay(alignment: .topTrailing) {
                     if filter.additionalCriteriaCount > 0 {
                         Text("\(filter.additionalCriteriaCount)")
                             .font(.inraSystem(size: 10, weight: .bold))
                             .foregroundStyle(Color.white)
                             .frame(minWidth: 17, minHeight: 17)
                             .background(Color.inraAccent, in: Circle())
+                            .offset(x: 4, y: -4)
                     }
                 }
-                .foregroundStyle(Color.inraText)
-                .padding(.horizontal, 12)
-                .frame(height: 34)
-                .background(Color.inraCard, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("筛选训练")

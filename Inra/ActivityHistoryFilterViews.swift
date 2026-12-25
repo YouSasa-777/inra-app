@@ -92,7 +92,7 @@ struct ActivityHistoryFilterSheet: View {
                         dismiss()
                     }
                     .font(.inraSystem(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.inraAccent)
+                    .foregroundStyle(Color.white)
                 }
             }
         }
@@ -136,7 +136,7 @@ struct ActivityHistoryFilterSheet: View {
                             VStack(spacing: 2) {
                                 Text("\(month)月")
                                     .font(.inraSystem(size: 15, weight: .semibold))
-                                Text(count > 0 ? "\(count) 条" : "无记录")
+                                Text(count > 0 ? "\(count) 条" : (isSelected ? "0 条" : "无记录"))
                                     .font(.inraSystem(size: 11, weight: .regular))
                                     .monospacedDigit()
                             }
@@ -151,13 +151,15 @@ struct ActivityHistoryFilterSheet: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .disabled(count == 0)
-                        .opacity(count == 0 ? 0.48 : 1)
-                        .accessibilityLabel("\(year)年\(month)月，\(count > 0 ? "\(count) 条" : "无记录")")
+                        // A selected month that becomes empty after choosing a
+                        // scene/keyword stays tappable so it can be removed.
+                        .disabled(count == 0 && !isSelected)
+                        .opacity(count == 0 && !isSelected ? 0.48 : 1)
+                        .accessibilityLabel("\(year)年\(month)月，\(count > 0 ? "\(count) 条" : (isSelected ? "0 条" : "无记录"))")
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 }
-                Text("不选月份就是全年 \(year)；选多个只留下这些月份。")
+                Text(verbatim: "不选月份就是全年 \(year)；选多个只留下这些月份。")
                     .font(.caption)
                     .foregroundStyle(Color.inraSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
