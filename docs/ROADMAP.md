@@ -542,6 +542,7 @@ M2 的**非阻塞遗留**明确记录在 M2-RESULT：Dynamic Type 全量适配�
 
 ## 9. 版本记录
 
+- **2026-12-25 · Intervals.icu 绑定修复**：用户真实绑定提示「没有返回 Athlete ID」。核对官方 OpenAPI 后确认 `/profile` 返回 `{ athlete: { id, name }, … }`，旧代码误读顶层 `id`。已修复为读取 `athlete.id` 并保留显式 ID fallback；新增六位 ID 与真实嵌套结构回归测试。官方 main CI `51707680011` 全过，已签名安装 `Inra-icu-bind-fix-official-signed.ipa`；详见 [ICU-BIND-FIX.md](ICU-BIND-FIX.md)。真实 Key 需用户在新包上重新点测试。
 - **2026-12-24 · 「我的」页改版上线**：按“健康与运动优先”的原生实现替换旧 iGPSPORT 账号卡入口。头像/昵称/签名/运动偏好/目标等个人资料本机可编辑；健康与活动卡从真实本机骑行、Apple 健康非骑行锻炼和恢复数据计算；骑行专项（FTP、骑行里程）不再占首页。右上角完整设置保留 iGPSPORT 同步/退出。官方 main CI `51563440153` 通过，签名安装 `Inra-profile-home-official-signed.ipa`；详见 [PROFILE-HOME-RESULT.md](PROFILE-HOME-RESULT.md)。
 - **2026-12-24 · M5 前置功能验收**：三项前置功能（AI 设置、可开关骑行教练页、关联应用/数据流与 Intervals.icu 课表双向）验收**通过（带非阻塞遗留）**，新增 [M5-RESULT.md](M5-RESULT.md)。官方 main CI `51553816923` 通过并安装 `Inra-m5-phase2-official-signed.ipa`；真实凭据 live 验证、官方云 API 直连、自动反馈重排等记为后续增强，不阻塞本次阶段验收。
 - **2026-12-24 · M5 自动化测试与恢复周修正（官方 phase2）**：新增 M5 网络客户端与教练计划自动化测试，CI 新增第 5 组测试；测试发现并修复恢复周时长未下降的问题。官方 main CI `51553816923` 通过（含 M5 新测试），已安装 `Inra-m5-phase2-official-signed.ipa`；真机补验 AI 设置页与空 Key 提示。详见 [M5-PROGRESS.md](M5-PROGRESS.md)。
