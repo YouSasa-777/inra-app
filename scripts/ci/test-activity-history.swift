@@ -52,24 +52,50 @@ struct ActivityHistoryTests {
         check(IGPSPORTActivityPaging.pageCount(totalRows: 100) == 5, "100 activities need five 20-row pages")
         check(IGPSPORTActivityPaging.pageCount(totalRows: 510) == 26, "510 activities require all 26 pages")
 
-        func activity(_ rideID: String) -> IGPSPORTActivity {
+        func activity(_ rideID: String, type: Int? = nil) -> IGPSPORTActivity {
             IGPSPORTActivity(
                 rideId: rideID,
                 title: "Ride \(rideID)",
                 dayLabel: nil,
                 distanceM: nil,
                 movingTimeSec: nil,
-                avgSpeedMPS: nil
+                avgSpeedMPS: nil,
+                exerciseType: type
             )
         }
         func page(_ ids: [String], total: Int, number: Int) -> IGPSPORTActivityPage {
-            IGPSPORTActivityPage(rows: ids.map(activity), totalRows: total, pageNo: number, pageSize: 100)
+            IGPSPORTActivityPage(rows: ids.map { activity($0) }, totalRows: total, pageNo: number, pageSize: 20)
         }
         let pending = IGPSPORTActivityPaging.pendingActivities(
             in: [page(["a", "b"], total: 4, number: 1), page(["b", "c"], total: 4, number: 2)],
             excluding: ["b"]
         )
         check(pending.map(\.rideId) == ["a", "c"], "keep page order, exclude existing and deduplicate pages")
+
+        // The account list contains every exercise type (510 rows in the test
+        // account), while the official 骑行 tab had 502. Only exerciseType
+        // 0 (outdoor cycling) and 6 (indoor cycling) belong in the ride store
+        // and the 骑行 history. Previously these non-cycling rows were
+        // imported as rides under iGPSPORT.
+        let typed = IGPSPORTActivityPage(
+            rows: [
+                activity("outdoor", type: 0),
+                activity("indoor", type: 6),
+                activity("run", type: 1),
+                activity("walk", type: 2),
+                activity("hike", type: 3),
+                activity("strength", type: 7),
+                activity("legacy-junk", type: 5),
+                activity("legacy-unknown", type: nil),
+            ],
+            totalRows: 8,
+            pageNo: 1,
+            pageSize: 20
+        )
+        let ridingOnly = IGPSPORTActivityPaging.pendingActivities(in: [typed], excluding: ["outdoor"])
+        check(ridingOnly.map(\.rideId) == ["indoor", "legacy-unknown"], "only cycling types enter the ride history")
+        let excluded = IGPSPORTActivityPaging.nonCyclingActivities(in: [typed])
+        check(excluded.map(\.rideId) == ["run", "walk", "hike", "strength", "legacy-junk"], "identify previously mis-imported non-cycling rows for cleanup")
         print("Activity history tests passed")
     }
 }

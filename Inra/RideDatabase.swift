@@ -358,6 +358,32 @@ final class RideDatabase {
         }
     }
 
+    /// Removes account activities that an earlier importer stored as rides
+    /// although iGPSPORT's exerciseType says they are not cycling. Raw FIT
+    /// files remain in the local archive; only the incorrect ride rows go.
+    @discardableResult
+    func deleteIGPSPORTRides(sourceRideIDs: [String]) throws -> Int {
+        guard !sourceRideIDs.isEmpty else { return 0 }
+        let statement = try prepare("DELETE FROM rides WHERE source = 'igpsport' AND source_ride_id = ?")
+        defer { sqlite3_finalize(statement) }
+        var removed = 0
+        try exec("BEGIN IMMEDIATE")
+        do {
+            for rideID in sourceRideIDs {
+                bindText(statement, 1, rideID)
+                guard sqlite3_step(statement) == SQLITE_DONE else { throw queryError() }
+                removed += Int(sqlite3_changes(db))
+                sqlite3_reset(statement)
+                sqlite3_clear_bindings(statement)
+            }
+            try exec("COMMIT")
+        } catch {
+            _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+            throw error
+        }
+        return removed
+    }
+
     func healthSampleCounts() throws -> [String: Int] {
         let statement = try prepare("SELECT kind, COUNT(*) FROM health_samples GROUP BY kind")
         defer { sqlite3_finalize(statement) }

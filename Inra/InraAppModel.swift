@@ -952,11 +952,21 @@ final class InraAppModel: ObservableObject {
             }
         }
 
+        let nonCycling = IGPSPORTActivityPaging.nonCyclingActivities(in: pages)
+        let excludedCount = nonCycling.count
+        if !nonCycling.isEmpty {
+            let removed = try db.deleteIGPSPORTRides(sourceRideIDs: nonCycling.map(\.rideId))
+            if removed > 0 {
+                rides = (try? db.fetchRideSummaries()) ?? rides
+            }
+        }
+
         let existing = Set(rides.map(\.sourceRideId))
         let pending = IGPSPORTActivityPaging.pendingActivities(in: pages, excluding: existing)
         guard !pending.isEmpty else {
             let igpsportCount = rides.filter { $0.source == "igpsport" }.count
-            syncMessage = "已是最新 · iGPSPORT 共 \(firstPage.totalRows) 条活动 · 本地 \(igpsportCount) 条"
+            let excludedText = excludedCount > 0 ? " · 已排除 \(excludedCount) 条非骑行" : ""
+            syncMessage = "已是最新 · 本地 \(igpsportCount) 条 iGPSPORT 骑行\(excludedText)"
             await autoWriteBackRecentRides()
             return
         }
@@ -1000,9 +1010,11 @@ final class InraAppModel: ObservableObject {
         let remaining = max(0, batch.count - importedCount)
         let igpsportCount = rides.filter { $0.source == "igpsport" }.count
         if remaining > 0 {
-            syncMessage = "本次回补 \(importedCount) 条\(failureText) · 仍有 \(remaining) 条失败，可再次同步补齐 · 本地 iGPSPORT \(igpsportCount) 条"
+            let excludedText = excludedCount > 0 ? " · 排除 \(excludedCount) 条非骑行" : ""
+            syncMessage = "本次回补 \(importedCount) 条\(failureText) · 仍有 \(remaining) 条失败，可再次同步补齐\(excludedText) · 本地 iGPSPORT \(igpsportCount) 条"
         } else {
-            syncMessage = "全部历史同步完成\(failureText) · 共 \(igpsportCount) 条 iGPSPORT 骑行"
+            let excludedText = excludedCount > 0 ? " · 已排除 \(excludedCount) 条非骑行" : ""
+            syncMessage = "全部历史同步完成\(failureText) · 共 \(igpsportCount) 条 iGPSPORT 骑行\(excludedText)"
         }
     }
 

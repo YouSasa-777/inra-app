@@ -44,8 +44,37 @@ struct IGPSPORTActivity: Identifiable, Hashable, Sendable {
     let distanceM: Double?
     let movingTimeSec: Double?
     let avgSpeedMPS: Double?
+    /// iGPSPORT's account-level sport classification. 0 = outdoor cycling,
+    /// 6 = indoor cycling; other values include running, walking and strength.
+    /// Values come from the native list API, not from FIT sub-sport guessing.
+    let exerciseType: Int?
 
     var id: String { rideId }
+
+    init(
+        rideId: String,
+        title: String,
+        dayLabel: String?,
+        distanceM: Double?,
+        movingTimeSec: Double?,
+        avgSpeedMPS: Double?,
+        exerciseType: Int? = nil
+    ) {
+        self.rideId = rideId
+        self.title = title
+        self.dayLabel = dayLabel
+        self.distanceM = distanceM
+        self.movingTimeSec = movingTimeSec
+        self.avgSpeedMPS = avgSpeedMPS
+        self.exerciseType = exerciseType
+    }
+
+    /// Older callers/fixtures without the field remain accepted. Real rows
+    /// from the account API include it and non-cycling sports must stay out
+    /// of the ride database and cycling history.
+    var isCycling: Bool {
+        exerciseType == nil || exerciseType == 0 || exerciseType == 6
+    }
 }
 
 struct IGPSPORTActivityPage: Sendable {
@@ -76,11 +105,24 @@ enum IGPSPORTActivityPaging {
         var seen = existingRideIDs
         var pending: [IGPSPORTActivity] = []
         for page in pages {
-            for activity in page.rows where seen.insert(activity.rideId).inserted {
+            for activity in page.rows where activity.isCycling && seen.insert(activity.rideId).inserted {
                 pending.append(activity)
             }
         }
         return pending
+    }
+
+    /// Every distinct non-cycling account activity in the fetched pages, so
+    /// a previous importer that treated all rows as rides can clean them up.
+    static func nonCyclingActivities(in pages: [IGPSPORTActivityPage]) -> [IGPSPORTActivity] {
+        var seen = Set<String>()
+        var excluded: [IGPSPORTActivity] = []
+        for page in pages {
+            for activity in page.rows where !activity.isCycling && seen.insert(activity.rideId).inserted {
+                excluded.append(activity)
+            }
+        }
+        return excluded
     }
 }
 
@@ -164,7 +206,8 @@ actor IGPSPORTClient {
                 dayLabel: Self.stringValue(row["startTime"]),
                 distanceM: Self.doubleValue(row["rideDistance"]),
                 movingTimeSec: Self.doubleValue(row["totalMovingTime"]),
-                avgSpeedMPS: Self.doubleValue(row["avgSpeed"])
+                avgSpeedMPS: Self.doubleValue(row["avgSpeed"]),
+                exerciseType: Self.intValue(row["exerciseType"])
             )
         }
         let total = Self.intValue(payload["totalRows"]) ?? Self.intValue(payload["total"]) ?? rows.count
