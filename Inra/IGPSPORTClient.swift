@@ -102,14 +102,30 @@ enum IGPSPORTActivityPaging {
         in pages: [IGPSPORTActivityPage],
         excluding existingRideIDs: Set<String>
     ) -> [IGPSPORTActivity] {
-        var seen = existingRideIDs
-        var pending: [IGPSPORTActivity] = []
+        distinctActivities(in: pages).filter {
+            $0.isCycling && !existingRideIDs.contains($0.rideId)
+        }
+    }
+
+    static func distinctActivities(in pages: [IGPSPORTActivityPage]) -> [IGPSPORTActivity] {
+        var seen = Set<String>()
+        var activities: [IGPSPORTActivity] = []
         for page in pages {
-            for activity in page.rows where activity.isCycling && seen.insert(activity.rideId).inserted {
-                pending.append(activity)
+            for activity in page.rows where seen.insert(activity.rideId).inserted {
+                activities.append(activity)
             }
         }
-        return pending
+        return activities
+    }
+
+    /// Temporary verification aid: returns every distinct new account row
+    /// regardless of type. Used only while the target account's exerciseType
+    /// values are being audited on-device.
+    static func pendingAllActivities(
+        in pages: [IGPSPORTActivityPage],
+        excluding existingRideIDs: Set<String>
+    ) -> [IGPSPORTActivity] {
+        distinctActivities(in: pages).filter { !existingRideIDs.contains($0.rideId) }
     }
 
     /// Every distinct non-cycling account activity in the fetched pages, so
