@@ -214,6 +214,15 @@ actor IGPSPORTClient {
         let envelope = try Self.envelope(data)
         let payload = envelope["data"] as? [String: Any] ?? [:]
         let rawRows = payload["rows"] as? [[String: Any]] ?? []
+        // TEMP audit: capture the native list rows so the 502-vs-510
+        // discrepancy in the official cycling totals can be explained from
+        // the actual response fields instead of guessed sport mappings.
+        if let directory = try? RideDatabase.dataDirectory() {
+            let url = directory.appendingPathComponent("igp-activity-audit-page-\(pageNo).json")
+            if let data = try? JSONSerialization.data(withJSONObject: rawRows, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: url, options: .atomic)
+            }
+        }
         let rows: [IGPSPORTActivity] = rawRows.compactMap { row in
             guard let rideId = Self.stringValue(row["rideId"]) else { return nil }
             return IGPSPORTActivity(
