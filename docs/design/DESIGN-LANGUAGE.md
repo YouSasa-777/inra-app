@@ -53,6 +53,7 @@ Inra 是安静、清楚、来源透明的个人健康与训练工具。像高质
 - 内边距、圆角、阴影、发丝边界由批准的 surface 组件拥有。**不新增装饰性描边、发光外框、渐变边框或自定义 card 壳。** 不再在 `InraCard` 里塞第二层同权重卡片；先试标题、留白、分隔和 `InraMetricCell`。
 - 数据密集的记录详情可使用 scoped `RideAppleCard` 或已批准图表壳，但不能为普通设置、说明或营销内容借壳。
 - 摘要模块的信息量由占用格数决定：**1 格只给数值，2 格只给一个比较，4 格给短趋势，8 格给完整摘要**；详细阶梯与各形状约束见 [PAGE-CONTRACTS.md](PAGE-CONTRACTS.md) §2.1。空间不够时减少内容，不能靠缩字硬塞。
+- 摘要圆环的笔触沿用该指标已有的图表样式偏好（`InraChartStyle` 胶囊曲线／普通曲线），不新增全局“按用途”模式；切换画法不改变断口、阈值、数值或比较关系。
 - 主页面使用 `InraPageScaffold` 的原生返回、大标题收拢和背景；滚动磨砂只用批准的 `InraFrostedGradientBackground`。二级页不得另造顶部栏，原生返回手势要保持可用。
 - 玻璃/材质只服务顶栏、拖动读数等覆盖层；不把大段正文放在模糊上。所有 `ultraThinMaterial` 新用法必须有 `accessibilityReduceTransparency` 的不透明降级。
 - 页面背景默认 `InraAmbientBackground`；纯设置页可使用中性 `systemGroupedBackground`，不能随意换第三个背景风格。
