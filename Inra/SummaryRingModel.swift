@@ -28,6 +28,15 @@ struct SummaryStatusRingModel: Equatable {
     let valueFraction: Double?
     let statusLabel: String
 
+    /// Half-open bands match the existing thresholds: exactly 40 is "偏低"
+    /// (orange), exactly 80 is "较充足" (green), and the final endpoint is
+    /// included so 100 still belongs to the last band.
+    func band(containing fraction: Double) -> SummaryStatusBand? {
+        guard fraction.isFinite else { return nil }
+        if fraction >= 1 { return bands.last }
+        return bands.first { fraction >= $0.lowerFraction && fraction < $0.upperFraction }
+    }
+
     static let recoveryBands: [SummaryStatusBand] = [
         SummaryStatusBand(lowerFraction: 0, upperFraction: 0.4, color: .red, label: "较低"),
         SummaryStatusBand(lowerFraction: 0.4, upperFraction: 0.6, color: .orange, label: "偏低"),

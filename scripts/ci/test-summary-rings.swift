@@ -57,7 +57,7 @@ struct SummaryRingTests {
             require(ring.statusLabel == label, "recovery \(score) label: got \(ring.statusLabel)")
             approx(ring.valueFraction, Double(score) / 100.0, "recovery fraction \(score)")
             let f = ring.valueFraction!
-            let band = ring.bands.first { f >= $0.lowerFraction && f <= $0.upperFraction }
+            let band = ring.band(containing: f)
             require(band?.color == role, "recovery \(score) falls in the expected band")
             require(band?.label == label, "recovery \(score) marker band agrees with status label")
         }

@@ -161,7 +161,7 @@ struct SummaryRingGauge: View {
             if model.valueFraction == nil {
                 color = neutral
             } else {
-                color = model.bands.first(where: { t >= $0.lowerFraction && t <= $0.upperFraction })?.color.color
+                color = model.band(containing: t)?.color.color
                     ?? neutral
             }
             strokeTick(
