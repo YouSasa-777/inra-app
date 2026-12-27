@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "standard_version": "1.0",
+  "effective_date": "2026-12-27",
+  "documents": [
+    "docs/design/README.md",
+    "docs/design/DESIGN-LANGUAGE.md",
+    "docs/design/PAGE-CONTRACTS.md",
+    "docs/design/COMPONENT-CATALOG.md",
+    "docs/design/NEW-UI-CONTRACT.md",
+    "docs/design/DECISIONS.md"
+  ],
+  "instructions": {
+    "path": "AGENTS.md",
+    "required_phrases": [
+      "docs/design/README.md",
+      "docs/design/DESIGN-LANGUAGE.md",
+      "docs/design/PAGE-CONTRACTS.md",
+      "docs/design/COMPONENT-CATALOG.md",
+      "NEW-UI-CONTRACT.md",
+      "docs/design/DECISIONS.md"
+    ]
+  },
+  "symbols": [
+    {"name": "inraSystem", "kind": "func", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraDynamic", "kind": "func", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraCard", "kind": "type", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraHeroCard", "kind": "type", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraSectionTitle", "kind": "type", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraEyebrow", "kind": "type", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraMetricCell", "kind": "type", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraGradientButtonStyle", "kind": "type", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraAmbientBackground", "kind": "type", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraCanvas", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraCard", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraModuleCard", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraModuleStroke", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraField", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraBackground", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraText", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraSecondaryText", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraTertiaryText", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraSeparator", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraAccent", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "inraAccentSecondary", "kind": "color_token", "path": "Inra/DesignSystem.swift"},
+    {"name": "InraModulePalette", "kind": "type", "path": "Inra/InraAppearance.swift"},
+    {"name": "InraThemeColor", "kind": "type", "path": "Inra/InraAppearance.swift"},
+    {"name": "InraAppearanceMode", "kind": "type", "path": "Inra/InraAppearance.swift"},
+    {"name": "InraColorMode", "kind": "type", "path": "Inra/InraAppearance.swift"},
+    {"name": "InraChartStyle", "kind": "type", "path": "Inra/InraAppearance.swift"},
+    {"name": "InraPageScaffold", "kind": "type", "path": "Inra/InraPageScaffold.swift"},
+    {"name": "InraFrostedGradientBackground", "kind": "type", "path": "Inra/InraPageScaffold.swift"},
+    {"name": "InraTrustStrip", "kind": "type", "path": "Inra/ChartInteraction.swift"},
+    {"name": "ChartScrubReadout", "kind": "type", "path": "Inra/ChartInteraction.swift"},
+    {"name": "InraLocalInsightCard", "kind": "type", "path": "Inra/LocalInsights.swift"},
+    {"name": "InraFactorLine", "kind": "type", "path": "Inra/RecoveryViews.swift"},
+    {"name": "RecoveryHeroCard", "kind": "type", "path": "Inra/RecoveryViews.swift"},
+    {"name": "RecoveryScoreSummaryCard", "kind": "type", "path": "Inra/ModuleDetailViews.swift"},
+    {"name": "SummarySparkline", "kind": "type", "path": "Inra/SummaryModules.swift"},
+    {"name": "SummaryBodyBatteryDayChart", "kind": "type", "path": "Inra/SummaryModules.swift"},
+    {"name": "TrendLineChart", "kind": "type", "path": "Inra/RecoveryViews.swift"},
+    {"name": "TrendSleepChart", "kind": "type", "path": "Inra/RecoveryViews.swift"},
+    {"name": "CapsuleTrendChart", "kind": "type", "path": "Inra/RecoveryViews.swift"},
+    {"name": "TrainingLoadChart", "kind": "type", "path": "Inra/CapacityView.swift"},
+    {"name": "RideAppleCard", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "RideZoneChartCard", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "RideZoneCapsuleChart", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "RideMultiSeriesCurveChart", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "RideZoneDurationBar", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "RideZonePalette", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "RidePowerZoneLayout", "kind": "type", "path": "Inra/Models.swift"},
+    {"name": "RideSummaryCard", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "RecentHealthWorkoutCard", "kind": "type", "path": "Inra/TrainingView.swift"},
+    {"name": "AppleWorkoutDetailView", "kind": "type", "path": "Inra/ModuleDetailViews.swift"}
+  ],
+  "legacy_debt_budget": {
+    "comment": "Only a ceiling for pre-standard debt. Do not raise it to make new one-off styling pass; move legitimate values into approved token files and record a design decision.",
+    "exempt_token_files": [
+      "Inra/DesignSystem.swift",
+      "Inra/InraAppearance.swift",
+      "Inra/AppearancePresets.swift"
+    ],
+    "patterns": {
+      "raw_rgb_color_literals": "\\bColor\\s*\\(\\s*(?:red|hex|hue|white)\\s*:",
+      "raw_named_colors": "\\bColor\\s*\\.\\s*(?:red|blue|green|orange|pink|purple|gray|black|yellow|indigo|teal|mint|cyan|brown)\\b",
+      "raw_fixed_fonts": "\\.font\\s*\\(\\s*\\.system\\s*\\(\\s*size\\s*:"
+    },
+    "maximum": {
+      "raw_rgb_color_literals": 110,
+      "raw_named_colors": 59,
+      "raw_fixed_fonts": 0
+    }
+  }
+}

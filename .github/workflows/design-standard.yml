@@ -1,0 +1,32 @@
+name: Design standard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "AGENTS.md"
+      - "docs/design/**"
+      - "scripts/ci/check_design_standard.py"
+      - "scripts/ci/design_standard_manifest.json"
+      - "Inra/**"
+      - ".github/workflows/design-standard.yml"
+  pull_request:
+    paths:
+      - "AGENTS.md"
+      - "docs/design/**"
+      - "scripts/ci/check_design_standard.py"
+      - "scripts/ci/design_standard_manifest.json"
+      - "Inra/**"
+      - ".github/workflows/design-standard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check design standard structure and token debt
+        run: python3 scripts/ci/check_design_standard.py

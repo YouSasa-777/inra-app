@@ -1,5 +1,7 @@
 # Inra 二级页面设计规范（v0.3）
 
+> **2026-12-27 注：** 本文件是 v0.3 设计研究背景，不是新界面的最终执行标准。新 UI 先按 [docs/design/README.md](design/README.md) 的 v1.0；本文件与它冲突处以 v1.0 为准。
+>
 > 2026-12-22 · v0.2 已用 frontend-design 与 ui-ux-pro-max 审阅；v0.3 以身体电量详情为样板，新增 §9「新二级页面标准」  
 > 适用：摘要模块详情、运动/体能页面进入的详情、外观与活动编辑页  
 > 前置阅读：[UI Skill 调研与 Inra 设计方向](DESIGN-STUDY-2026-12.md)、[路线图 v0.9](ROADMAP.md)

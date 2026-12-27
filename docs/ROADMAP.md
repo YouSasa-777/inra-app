@@ -1,5 +1,7 @@
 # Inra 产品与开发路线图
 
+> **2026-12-27 状态修正：设计语言 v1.0 已生效，新界面按 [docs/design/README.md](design/README.md) 交付。下方 M4 “完成”只指设计 token、部分页面迁移与视觉基础设施，不等于全 App 已统一；Coach、我的及部分摘要/运动页仍是待重构债务。本文的日历是原排期基线，不是实时进度或无条件承诺。**
+>
 > **版本：v0.9（产品方向与周期重排）+ 2026-12-24 M4 验收状态更新**  
 > **状态：M0 / M1 / M2 / M3 / M4 已完成并通过验收（M4 带非阻塞遗留）。** M3 验收见 [M3-RESULT.md](M3-RESULT.md)；M4 验收见 [M4-RESULT.md](M4-RESULT.md)，过程见 [M4-PROGRESS.md](M4-PROGRESS.md)、设计 token 清单见 [M4-DESIGN-TOKENS.md](M4-DESIGN-TOKENS.md)，二级页面标准见 [SECONDARY-PAGES-DESIGN.md](SECONDARY-PAGES-DESIGN.md)。  
 > 上一版：[v0.8](archive/ROADMAP-v0.8.md) · [竞品调研](COMPETITIVE-RESEARCH-2026-12.md) · [M1 验收](M1-RESULT.md) · [M0 验证](M0-C-RUNBOOK.md)
