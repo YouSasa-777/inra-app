@@ -38,12 +38,14 @@ struct SummaryModuleBody: View {
     let style: SummaryTileStyle
     let size: GridSize
     @Binding var trendWindowDays: Int?
+    @AppStorage("inra.chart_style.v1.recovery") private var recoveryStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.hrv") private var hrvStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.restingHR") private var restingHRStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.sleep") private var sleepStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.fatigue") private var fatigueStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.fitness") private var fitnessStyleRaw = InraChartStyle.capsule.rawValue
     @AppStorage("inra.chart_style.v1.form") private var formStyleRaw = InraChartStyle.capsule.rawValue
+    @AppStorage("inra.chart_style.v1.bodyBattery") private var bodyBatteryStyleRaw = InraChartStyle.capsule.rawValue
 
     var body: some View {
         var snapshot = makeSnapshot()
@@ -57,12 +59,14 @@ struct SummaryModuleBody: View {
     private var sparklineStyle: InraChartStyle {
         let raw: String
         switch kind {
+        case .recovery: raw = recoveryStyleRaw
         case .hrv: raw = hrvStyleRaw
         case .restingHR: raw = restingHRStyleRaw
         case .sleep: raw = sleepStyleRaw
         case .fatigue: raw = fatigueStyleRaw
         case .trainingLoad: raw = fitnessStyleRaw
         case .form: raw = formStyleRaw
+        case .bodyBattery: raw = bodyBatteryStyleRaw
         default: return .capsule
         }
         return InraChartStyle(rawValue: raw) ?? .capsule
@@ -84,6 +88,7 @@ struct SummaryModuleBody: View {
         switch kind {
         case .recovery:
             let score = assessment.recoveryScore
+            let statusRing = SummaryStatusRingModel.recovery(score: score)
             let facts = assessment.factors.prefix(4).map { factor in
                 SummaryFact(
                     title: factor.name,
@@ -103,6 +108,13 @@ struct SummaryModuleBody: View {
                 badge: badge,
                 context: "",
                 gauge: score.map { Double($0) / 100.0 },
+                ring: SummaryRingDescriptor(
+                    kind: .status(statusRing),
+                    valueText: score.map(String.init) ?? "—",
+                    unit: score == nil ? "" : "/100",
+                    accessibilityText: score.map { "恢复，\($0) 分，\(statusRing.statusLabel)" }
+                        ?? "恢复，数据不足，待积累"
+                ),
                 facts: Array(facts)
             )
 
@@ -110,6 +122,13 @@ struct SummaryModuleBody: View {
             let points = Array(trend.hrvRollingMedian.suffix(trendWindow))
             let baseline = assessment.hrvBaselineMedian
             let baselineRange = assessment.hrvBaselineRange
+            let ringCurrent = assessment.hrvRecentMedian == nil ? nil : trend.hrv.last?.value
+            let referenceRing = SummaryReferenceRingModel.make(
+                current: ringCurrent,
+                reference: assessment.hrvRecentMedian,
+                validDays: assessment.hrvRecentDays,
+                spanFraction: 0.15
+            )
             let status: String? = assessment.hrvPosition == .insufficient ? nil : assessment.hrvPosition.label
             let ratioText: String? = {
                 guard let ratio = assessment.hrvRatio, assessment.hrvPosition != .insufficient else { return nil }
@@ -158,6 +177,16 @@ struct SummaryModuleBody: View {
                 badge: status,
                 context: caption,
                 gauge: assessment.hrvRecentMedian.map { min(max($0 / 100.0, 0), 1) },
+                ring: referenceRingDescriptor(
+                    model: referenceRing,
+                    current: ringCurrent,
+                    currentText: ringCurrent.map { String(format: "%.1f", $0) } ?? "—",
+                    unit: "ms",
+                    metric: "HRV",
+                    currentLongText: "当前日值",
+                    referenceName: "近7日中位",
+                    decimals: 1
+                ),
                 points: points,
                 baseline: baseline,
                 baselineRange: baselineRange,
@@ -171,6 +200,14 @@ struct SummaryModuleBody: View {
         case .restingHR:
             let points = Array(trend.restingHR.suffix(trendWindow))
             let baseline = assessment.restingHRBaseline
+            let recentForRing = Array(trend.restingHR.suffix(7)).map(\.value)
+            let ringCurrent = trend.restingHR.last?.value ?? assessment.restingHR
+            let referenceRing = SummaryReferenceRingModel.make(
+                current: ringCurrent,
+                reference: SummaryReferenceStatistic.mean(recentForRing),
+                validDays: SummaryReferenceStatistic.validValues(recentForRing).count,
+                spanFraction: 0.12
+            )
             let status: String? = assessment.restingHRPosition == .insufficient ? nil : assessment.restingHRPosition.label
             let caption: String
             if let delta = assessment.restingHRDelta, assessment.restingHRBaselineDays >= 14 {
@@ -196,6 +233,16 @@ struct SummaryModuleBody: View {
                 badge: status,
                 context: caption,
                 gauge: assessment.restingHR.map { min(max($0 / 100.0, 0), 1) },
+                ring: referenceRingDescriptor(
+                    model: referenceRing,
+                    current: ringCurrent,
+                    currentText: ringCurrent.map { String(format: "%.0f", $0) } ?? "—",
+                    unit: "次/分",
+                    metric: "静息心率",
+                    currentLongText: "当前",
+                    referenceName: "近7日均值",
+                    decimals: 1
+                ),
                 points: points,
                 baseline: baseline,
                 facts: facts,
@@ -208,6 +255,14 @@ struct SummaryModuleBody: View {
         case .sleep:
             let points = Array(trend.sleepHours.suffix(trendWindow))
             let seconds = assessment.lastNightSleepSeconds
+            let recentForRing = Array(trend.sleepHours.suffix(7)).map(\.value)
+            let ringCurrent = seconds.map { $0 / 3600.0 }
+            let referenceRing = SummaryReferenceRingModel.make(
+                current: ringCurrent,
+                reference: SummaryReferenceStatistic.mean(recentForRing),
+                validDays: SummaryReferenceStatistic.validValues(recentForRing).count,
+                spanFraction: 0.15
+            )
             var facts: [SummaryFact] = []
             if let seconds {
                 facts.append(SummaryFact(title: "昨夜睡眠", value: InraFormat.duration(seconds)))
@@ -224,6 +279,16 @@ struct SummaryModuleBody: View {
                 badge: "昨夜",
                 context: "",
                 gauge: seconds.map { min(max($0 / (8 * 3600.0), 0), 1) },
+                ring: referenceRingDescriptor(
+                    model: referenceRing,
+                    current: ringCurrent,
+                    currentText: ringCurrent.map { String(format: "%.1f", $0) } ?? "—",
+                    unit: "小时",
+                    metric: "昨夜睡眠",
+                    currentLongText: "昨夜",
+                    referenceName: "近7日均值",
+                    decimals: 1
+                ),
                 points: points,
                 baseline: 8,
                 facts: facts,
@@ -237,6 +302,7 @@ struct SummaryModuleBody: View {
             let morning = assessment.bodyBatteryMorning
             let current = assessment.bodyBatteryCurrent
             let value = current.map(String.init) ?? morning.map(String.init) ?? "—"
+            let level = SummaryLevelRingModel(progress: (current ?? morning).map { Double($0) / 100.0 })
             let context: String
             if morning == nil && current == nil {
                 context = "需要恢复分、昨夜睡眠与起床时间"
@@ -261,6 +327,13 @@ struct SummaryModuleBody: View {
                 badge: "实验性",
                 context: context,
                 gauge: current.map { Double($0) / 100.0 } ?? morning.map { Double($0) / 100.0 },
+                ring: SummaryRingDescriptor(
+                    kind: .level(level),
+                    valueText: value,
+                    unit: value == "—" ? "" : "/100",
+                    accessibilityText: level.progress.map { _ in "身体电量，\(value) / 100，实验性估算" }
+                        ?? "身体电量，数据不足"
+                ),
                 points: points,
                 forecastPoints: forecast,
                 facts: facts,
@@ -348,16 +421,31 @@ struct SummaryModuleBody: View {
             let gauge: Double? = formValue.map {
                 min(max(0.5 + $0 / (load.isPercent ? 200 : 100), 0), 1)
             }
+            let statusRing = SummaryStatusRingModel.form(
+                value: formValue,
+                ready: ready,
+                isPercent: load.isPercent
+            )
+            let unit = ready ? (load.isPercent ? "%" : "") : ""
+            let valueText = ready ? formValue.map { String(format: "%.0f", $0) } ?? "—" : "—"
             return SummaryModuleSnapshot(
                 title: "状态",
                 shortTitle: "状态",
                 icon: kind.icon,
                 tint: functional ? load.status.tint : Color.inraAccent,
-                value: ready ? formValue.map { String(format: "%.0f", $0) } ?? "—" : "—",
-                unit: ready ? (load.isPercent ? "%" : "") : "",
+                value: valueText,
+                unit: unit,
                 badge: nil,
                 context: "",
                 gauge: ready ? gauge : nil,
+                ring: SummaryRingDescriptor(
+                    kind: .status(statusRing),
+                    valueText: valueText,
+                    unit: unit,
+                    accessibilityText: ready
+                        ? "状态，\(valueText)\(unit)，\(statusRing.statusLabel)"
+                        : "状态，\(statusRing.statusLabel)"
+                ),
                 points: points,
                 chartTitle: "状态趋势",
                 chartMeta: "近 42 天",
@@ -459,6 +547,43 @@ struct SummaryModuleBody: View {
             )
         }
     }
+
+    /// VoiceOver and first-use explanations carry the exact statistic name;
+    /// the two-cell card itself never prints "7 日均值" or another caption.
+    private func referenceRingDescriptor(
+        model: SummaryReferenceRingModel?,
+        current: Double?,
+        currentText: String,
+        unit: String,
+        metric: String,
+        currentLongText: String,
+        referenceName: String,
+        decimals: Int
+    ) -> SummaryRingDescriptor {
+        let shownUnit = current == nil ? "" : unit
+        let accessibilityText: String
+        if let model {
+            let referenceText = String(format: "%.\(decimals)f", model.reference)
+            let deltaText = String(format: "%.\(decimals)f", abs(model.delta))
+            let relation: String
+            switch model.direction {
+            case .above: relation = "，高 \(deltaText) \(unit)"
+            case .below: relation = "，低 \(deltaText) \(unit)"
+            case .equal: relation = "，与参照相同"
+            }
+            accessibilityText = "\(metric)，\(currentLongText) \(currentText) \(unit)，\(referenceName) \(referenceText) \(unit)\(relation)"
+        } else if current != nil {
+            accessibilityText = "\(metric)，\(currentLongText) \(currentText) \(shownUnit)，近 7 日有效数据不足，暂不比较"
+        } else {
+            accessibilityText = "\(metric)，暂无有效数据"
+        }
+        return SummaryRingDescriptor(
+            kind: .reference(model),
+            valueText: currentText,
+            unit: shownUnit,
+            accessibilityText: accessibilityText
+        )
+    }
 }
 
 private struct SummaryFact {
@@ -476,6 +601,7 @@ private struct SummaryModuleSnapshot {
     var badge: String? = nil
     var context: String = ""
     var gauge: Double? = nil
+    var ring: SummaryRingDescriptor? = nil
     var points: [TrendPoint] = []
     var forecastPoints: [TrendPoint] = []
     var baseline: Double? = nil
@@ -568,16 +694,22 @@ private struct SummarySizedModuleContent: View {
         }
     }
 
-    private func valueLine(base: CGFloat, unitSize: CGFloat = 13) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(snapshot.value)
+    private func valueLine(
+        base: CGFloat,
+        unitSize: CGFloat = 13,
+        ringOverride: SummaryRingDescriptor? = nil
+    ) -> some View {
+        let valueText = ringOverride?.valueText ?? snapshot.value
+        let unitText = ringOverride?.unit ?? snapshot.unit
+        return HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(valueText)
                 .font(.inraSystem(size: base, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color.inraText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
-            if !snapshot.unit.isEmpty {
-                Text(snapshot.unit)
+            if !unitText.isEmpty {
+                Text(unitText)
                     .font(.inraSystem(size: unitSize, weight: .regular))
                     .foregroundStyle(Color.inraSecondaryText)
                     .lineLimit(1)
@@ -666,11 +798,40 @@ private struct SummarySizedModuleContent: View {
                     .foregroundStyle(Color.inraSecondaryText)
                     .lineLimit(1)
             }
-            Spacer(minLength: 2)
-            valueLine(base: 25, unitSize: 10.5)
-            Spacer(minLength: 2)
-            SummaryArcGauge(progress: snapshot.gauge, tint: snapshot.tint)
-                .frame(height: 46)
+            if let ring = snapshot.ring {
+                Spacer(minLength: 1)
+                VStack(spacing: 2) {
+                    SummaryRingGauge(
+                        ring: ring,
+                        tint: snapshot.tint,
+                        style: snapshot.chartStyle,
+                        size: 68,
+                        showsCenterValue: true
+                    )
+                    if let label = ring.statusLabel {
+                        Text(label)
+                            .font(.inraSystem(size: 11, weight: .medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                Spacer(minLength: 0)
+            } else {
+                Spacer(minLength: 3)
+                valueLine(base: 25, unitSize: 10.5)
+                if let badge = snapshot.badge, !badge.isEmpty {
+                    Text(badge)
+                        .font(.inraSystem(size: 10.5, weight: .medium))
+                        .foregroundStyle(Color.inraSecondaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.70)
+                        .padding(.top, 2)
+                }
+                Spacer(minLength: 0)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -687,6 +848,13 @@ private struct SummarySizedModuleContent: View {
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
+                    if let label = snapshot.ring?.statusLabel {
+                        Text("· \(label)")
+                            .font(.inraSystem(size: 11, weight: .medium))
+                            .foregroundStyle(Color.inraSecondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
                 }
                 if showsContext, !snapshot.context.isEmpty {
                     Text(snapshot.context)
@@ -696,17 +864,27 @@ private struct SummarySizedModuleContent: View {
                 }
                 if !showsContext {
                     Spacer(minLength: 0)
-                    valueLine(base: 30)
+                    valueLine(
+                        base: snapshot.ring == nil ? 30 : 28,
+                        ringOverride: snapshot.ring
+                    )
                 }
             }
             if showsContext {
                 Spacer(minLength: 4)
-                valueLine(base: 30)
+                valueLine(base: 30, ringOverride: snapshot.ring)
             } else {
                 Spacer(minLength: 4)
             }
-            SummaryArcGauge(progress: snapshot.gauge, tint: snapshot.tint)
-                .frame(width: 42, height: 36)
+            if let ring = snapshot.ring {
+                SummaryRingGauge(
+                    ring: ring,
+                    tint: snapshot.tint,
+                    style: snapshot.chartStyle,
+                    size: 52,
+                    showsCenterValue: false
+                )
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
@@ -939,46 +1117,6 @@ private struct SummaryFactList: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
-private struct SummaryArcGauge: View {
-    let progress: Double?
-    let tint: Color
-
-    private let lineWidth: CGFloat = 3.2
-    private let visibleHeightRatio: CGFloat = 0.8535534
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            let side = min(width, height / visibleHeightRatio)
-            ZStack(alignment: .top) {
-                Circle()
-                    .trim(from: 0, to: 0.75)
-                    .stroke(
-                        Color.inraSeparator.opacity(0.95),
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(135))
-                if let progress {
-                    let clamped = min(max(progress, 0), 1)
-                    if clamped > 0 {
-                        Circle()
-                            .trim(from: 0, to: 0.75 * clamped)
-                            .stroke(
-                                tint,
-                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                            )
-                            .rotationEffect(.degrees(135))
-                    }
-                }
-            }
-            .frame(width: side, height: side)
-            .frame(width: width, height: height, alignment: .top)
-        }
-        .accessibilityHidden(true)
     }
 }
 

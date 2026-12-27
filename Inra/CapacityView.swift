@@ -22,7 +22,7 @@ enum TrainingLoadPalette {
     static let optimal = Color(uiColor: .systemGreen)
     static let grey = Color(uiColor: .systemGray)
     static let fresh = Color(uiColor: .systemBlue)
-    static let transition = Color(uiColor: .systemTeal)
+    static let transition = Color(uiColor: .systemYellow)
 }
 
 struct TrainingLoadZoneBand: Identifiable {

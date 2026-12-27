@@ -156,6 +156,7 @@ enum InraChartStyle: String, CaseIterable, Identifiable {
 
 enum InraChartStyleKey: String, CaseIterable, Identifiable {
     case bodyBattery
+    case recovery
     case hrv
     case restingHR
     case sleep
@@ -176,6 +177,7 @@ enum InraChartStyleKey: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .bodyBattery: return "全天身体电量"
+        case .recovery: return "恢复圆环"
         case .hrv: return "HRV 趋势"
         case .restingHR: return "静息心率趋势"
         case .sleep: return "睡眠趋势"
@@ -195,6 +197,7 @@ enum InraChartStyleKey: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .bodyBattery: return "摘要与身体电量详情"
+        case .recovery: return "摘要里的恢复状态环"
         case .hrv, .restingHR, .sleep, .fatigue, .fitness, .form:
             return "摘要小图与对应详情"
         case .dailyLoad: return "体能页近 28 天训练负荷"
@@ -208,7 +211,7 @@ enum InraChartStyleKey: String, CaseIterable, Identifiable {
     }
 
     static let summaryKeys: [InraChartStyleKey] = [
-        .bodyBattery, .hrv, .restingHR, .sleep, .fatigue, .fitness, .form, .dailyLoad, .ramp, .loadOverview,
+        .bodyBattery, .recovery, .hrv, .restingHR, .sleep, .fatigue, .fitness, .form, .dailyLoad, .ramp, .loadOverview,
     ]
     static let rideKeys: [InraChartStyleKey] = [
         .rideSpeedZone, .rideHeartZone, .ridePowerZone, .rideMultiSeries,

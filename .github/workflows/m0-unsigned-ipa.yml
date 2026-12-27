@@ -67,6 +67,13 @@ jobs:
           swiftc Inra/AIConnection.swift Inra/CoachModels.swift Inra/IntervalsICU.swift scripts/ci/test-m5-network-clients.swift -o "$RUNNER_TEMP/m5-network-tests"
           "$RUNNER_TEMP/m5-network-tests"
 
+      - name: Summary ring semantics and reference tests
+        if: always()
+        run: |
+          set -euo pipefail
+          swiftc Inra/SummaryRingModel.swift scripts/ci/test-summary-rings.swift -o "$RUNNER_TEMP/summary-ring-tests"
+          "$RUNNER_TEMP/summary-ring-tests"
+
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
