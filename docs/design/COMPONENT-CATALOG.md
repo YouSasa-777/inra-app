@@ -54,6 +54,8 @@
 | `InraLocalInsightCard` | `LocalInsights.swift` | 有规则版本、依据和预算的本地洞察；不是任意提示卡 |
 | `InraFactorLine`、`RecoveryHeroCard`、`RecoveryScoreSummaryCard` | `RecoveryViews.swift`、`ModuleDetailViews.swift` | 恢复/身体电量已有因子与结论；重构这些页时仍要按 P2 契约收口 |
 | `SummarySparkline`、`SummaryBodyBatteryDayChart` | `SummaryModules.swift` | 摘要模块里的微图/全天图；不直接搬作其他页大图 |
+| `SummaryRingGauge`、`SummaryRingDescriptor` | `SummaryRingGauge.swift` | 摘要 2 格的正式环形组件：状态分区、个人参照断口、身体电量单色环；笔触只读该指标的 `InraChartStyle`，数值、断口、阈值和比较不随画法改变。不要拿它做无定义的“完成百分比” |
+| `SummaryStatusRingModel`、`SummaryReferenceRingModel`、`SummaryLevelRingModel` | `SummaryRingModel.swift` | 环形组件的纯逻辑：恢复/Form 分区、个人近 7 日参照（至少 3 个有效日）、身体电量范围；修改须跑 Summary ring tests 与设计检查 |
 | `TrendLineChart`、`TrendSleepChart`、`CapsuleTrendChart`、`TrainingLoadChart` | `RecoveryViews.swift`、`CapacityView.swift` 等 | 趋势与训练负荷图表；复用交互读数、缺测和样式规则 |
 | `ChartScrubReadout` | `ChartInteraction.swift` | 图表拖动读数浮层；透明降级由组件负责 |
 | `RideAppleCard`、`RideZoneChartCard`、`RideZoneCapsuleChart`、`RideMultiSeriesCurveChart`、`RideZoneDurationBar` | `TrainingView.swift` | 骑行单次记录详情的卡壳、分区与多序列图；不用于设置/普通说明 |
