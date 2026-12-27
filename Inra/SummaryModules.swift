@@ -417,7 +417,10 @@ struct SummaryModuleBody: View {
             let points = Array(load.points.suffix(trendWindow)).map {
                 TrendPoint(date: $0.date, value: load.formValue(for: $0), segment: 0)
             }
-            let formValue = load.currentFormValue
+            // The status word is decided from the number shown on the card.
+            // Keeping one decimal prevents "-10 · 适宜" when the raw value is
+            // just below the -10 threshold; it also agrees with the marker.
+            let formValue = load.currentFormValue.map { ($0 * 10).rounded() / 10 }
             let gauge: Double? = formValue.map {
                 min(max(0.5 + $0 / (load.isPercent ? 200 : 100), 0), 1)
             }
@@ -427,7 +430,7 @@ struct SummaryModuleBody: View {
                 isPercent: load.isPercent
             )
             let unit = ready ? (load.isPercent ? "%" : "") : ""
-            let valueText = ready ? formValue.map { String(format: "%.0f", $0) } ?? "—" : "—"
+            let valueText = ready ? formValue.map { String(format: "%.1f", $0) } ?? "—" : "—"
             return SummaryModuleSnapshot(
                 title: "状态",
                 shortTitle: "状态",
@@ -837,13 +840,16 @@ private struct SummarySizedModuleContent: View {
     }
 
     private func horizontalInstrument(fullTitle: Bool, showsContext: Bool) -> some View {
-        HStack(alignment: .center, spacing: 8) {
+        // A status word shares the title line on the short 2×1 card. Use the
+        // short name there so "恢复程度 · 平衡" never truncates the identity.
+        let titleForWidth = snapshot.ring?.statusLabel == nil ? snapshot.title : snapshot.shortTitle
+        return HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: snapshot.icon)
                         .font(.inraSystem(size: 13, weight: .semibold))
                         .foregroundStyle(snapshot.tint)
-                    Text(fullTitle ? snapshot.title : snapshot.shortTitle)
+                    Text(fullTitle ? titleForWidth : snapshot.shortTitle)
                         .font(.inraSystem(size: 14, weight: .semibold))
                         .foregroundStyle(Color.inraText)
                         .lineLimit(1)
