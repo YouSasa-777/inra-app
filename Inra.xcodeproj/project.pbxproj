@@ -63,6 +63,7 @@
 		A20000000000000000000048 /* ActivityHistoryFilterViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004A /* ActivityHistoryFilterViews.swift */; };
 		A20000000000000000000049 /* SummaryRingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004B /* SummaryRingModel.swift */; };
 		A2000000000000000000004A /* SummaryRingGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004C /* SummaryRingGauge.swift */; };
+		A2000000000000000000004B /* RHRAuditRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004D /* RHRAuditRunner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -124,6 +125,7 @@
 		A1000000000000000000004A /* ActivityHistoryFilterViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityHistoryFilterViews.swift; sourceTree = "<group>"; };
 		A1000000000000000000004B /* SummaryRingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryRingModel.swift; sourceTree = "<group>"; };
 		A1000000000000000000004C /* SummaryRingGauge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryRingGauge.swift; sourceTree = "<group>"; };
+		A1000000000000000000004D /* RHRAuditRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RHRAuditRunner.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -202,7 +204,8 @@
 				A10000000000000000000049 /* ProfileHomeView.swift */,
 				A1000000000000000000004A /* ActivityHistoryFilterViews.swift */,
 				A1000000000000000000004B /* SummaryRingModel.swift */,
-				A1000000000000000000004C /* SummaryRingGauge.swift */,
+		A1000000000000000000004C /* SummaryRingGauge.swift */,
+		A1000000000000000000004D /* RHRAuditRunner.swift */,
 				A10000000000000000000004 /* Assets.xcassets */,
 				A10000000000000000000007 /* Inra.entitlements */,
 			);
@@ -340,7 +343,8 @@
 				A20000000000000000000047 /* ProfileHomeView.swift in Sources */,
 				A20000000000000000000048 /* ActivityHistoryFilterViews.swift in Sources */,
 				A20000000000000000000049 /* SummaryRingModel.swift in Sources */,
-				A2000000000000000000004A /* SummaryRingGauge.swift in Sources */,
+		A2000000000000000000004A /* SummaryRingGauge.swift in Sources */,
+		A2000000000000000000004B /* RHRAuditRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
